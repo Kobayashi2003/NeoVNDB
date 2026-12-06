@@ -60,3 +60,20 @@ test('an entry vndb no longer has stays visible and removable', async ({ page, u
   };
   expect(left.items.map(i => i.id)).toEqual(['v17']);
 });
+
+test('select mode selects stretched-link cards without following secondary links', async ({
+  page,
+  user,
+}) => {
+  void user;
+  for (const path of ['/c', '/i']) {
+    await page.goto(path);
+    await page.locator('button[data-select]:visible').click();
+    const firstCard = page
+      .locator('[data-results] button[aria-pressed]:not([data-select])')
+      .first();
+    await firstCard.click();
+    await expect(page.getByText('1 selected')).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`${path}$`));
+  }
+});

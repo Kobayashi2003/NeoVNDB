@@ -14,11 +14,21 @@ import { pill } from '@/components/ui/Pill';
 import { ResultsPanel } from '@/components/results/ResultsPanel';
 import { Tabs, type Tab } from '@/components/results/Tabs';
 
+/** Filters empty tabs (keeping the first if all are empty) and resolves the active tab. */
+export function resolveTabs(tabs: [Tab, ...Tab[]], params: Params): { shown: Tab[]; active: Tab } {
+  const offered = tabs.filter(t => t.count > 0);
+  const shown = offered.length > 0 ? offered : [tabs[0]];
+  const wanted = one(params, 'tab');
+  const active = shown.find(t => t.value === wanted) ?? shown[0];
+  return { shown, active };
+}
+
 export async function CatalogPage({
   title,
   subtitle,
   aside,
   action,
+  controls,
   tabs,
   path,
   params,
@@ -28,18 +38,15 @@ export async function CatalogPage({
   subtitle?: React.ReactNode;
   aside: React.ReactNode;
   action?: React.ReactNode;
+  /** Optional tab-specific controls placed inside ResultsPanel's StickyBar before sorts. */
+  controls?: React.ReactNode;
   /** At least one. The first is the default and is left out of the address. */
   tabs: [Tab, ...Tab[]];
   path: string;
   params: Params;
   empty?: React.ReactNode;
 }) {
-  // A tab with nothing behind it is left out; a page whose every tab is
-  // empty keeps the first, to say so.
-  const offered = tabs.filter(t => t.count > 0);
-  const shown = offered.length > 0 ? offered : [tabs[0]];
-  const wanted = one(params, 'tab');
-  const active = shown.find(t => t.value === wanted) ?? shown[0];
+  const { shown, active } = resolveTabs(tabs, params);
   const data = await fetchResults(active.type, params, active.filters);
 
   return (
@@ -76,6 +83,7 @@ export async function CatalogPage({
         path={path}
         params={params}
         data={data}
+        controls={controls}
         column
         empty={empty ?? 'Nothing here yet.'}
       />

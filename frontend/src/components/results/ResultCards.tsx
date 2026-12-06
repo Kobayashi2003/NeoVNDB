@@ -31,7 +31,9 @@ import type {
 
 /* ─── Shared pieces ───────────────────────────────────────────────────────── */
 
-/** The tile frame and its picture, which the two image types share. */
+/** The tile frame and its picture, which the two image types share. When `href`
+ *  is omitted the caller provides a stretched primary link (`after:inset-0`) so
+ *  secondary association links can sit cleanly above it without nesting `<a>`. */
 function Tile({
   href,
   image,
@@ -39,7 +41,7 @@ function Tile({
   ratio,
   children,
 }: {
-  href: string;
+  href?: string;
   image: Image | null;
   alt: string;
   /** Covers are portrait and portraits are nearly square; each keeps its own. */
@@ -49,35 +51,42 @@ function Tile({
   const { sexual, violence } = usePrefs();
   const blur = !!image && shouldBlur(image.sexual, image.violence, sexual, violence);
 
+  const body = (
+    <div
+      className={surface(
+        cn(
+          'flex h-full flex-col overflow-hidden transition-[transform,background-color,border-color] duration-200 hover:scale-[1.02] hover:border-white/20',
+          !href &&
+            'group relative has-[[data-card-link]:focus-visible]:ring-2 has-[[data-card-link]:focus-visible]:ring-accent/60',
+        ),
+        { interactive: true },
+      )}
+    >
+      <div className={cn('relative w-full shrink-0 overflow-hidden bg-well', ratio)}>
+        {image ? (
+          <ImageWithFallback
+            src={thumbnailURL(image)}
+            alt={alt}
+            width={image.dims[0]}
+            height={image.dims[1]}
+            wrapperClassName="h-full w-full"
+            className={cn(
+              'h-full w-full object-cover object-top transition-[filter] duration-300',
+              blur && 'scale-105 blur-xl',
+            )}
+          />
+        ) : (
+          <div className="flex h-full items-center justify-center text-xs text-muted">No image</div>
+        )}
+      </div>
+      <div className="flex min-h-14 flex-1 flex-col gap-0.5 overflow-hidden p-2">{children}</div>
+    </div>
+  );
+
+  if (!href) return body;
   return (
     <Link href={href} className="group block h-full">
-      <div
-        className={surface(
-          'flex h-full flex-col overflow-hidden transition-[transform,background-color,border-color] duration-200 hover:scale-[1.02] hover:border-white/20',
-          { interactive: true },
-        )}
-      >
-        <div className={cn('relative w-full shrink-0 overflow-hidden bg-well', ratio)}>
-          {image ? (
-            <ImageWithFallback
-              src={thumbnailURL(image)}
-              alt={alt}
-              width={image.dims[0]}
-              height={image.dims[1]}
-              wrapperClassName="h-full w-full"
-              className={cn(
-                'h-full w-full object-cover object-top transition-[filter] duration-300',
-                blur && 'scale-105 blur-xl',
-              )}
-            />
-          ) : (
-            <div className="flex h-full items-center justify-center text-xs text-muted">
-              No image
-            </div>
-          )}
-        </div>
-        <div className="flex min-h-14 flex-1 flex-col gap-0.5 overflow-hidden p-2">{children}</div>
-      </div>
+      {body}
     </Link>
   );
 }
@@ -86,13 +95,32 @@ function Tile({
 export const COVER = 'aspect-[2/3]';
 export const PORTRAIT = 'aspect-[17/20]';
 
-/** The row frame the five text types share. */
-function Row({ href, children }: { href: string; children: React.ReactNode }) {
+/** Stretched primary link covering its relative card/row, and elevated secondary
+ *  association links sitting above it without nesting `<a>`. */
+const CARD_PRIMARY_LINK =
+  'after:absolute after:inset-0 hover:text-accent focus-visible:outline-none';
+const CARD_SECONDARY_LINK =
+  'relative z-[1] transition-colors hover:text-accent hover:underline focus-visible:rounded-sm focus-visible:text-accent focus-visible:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent/70';
+
+/** The row frame the five text types share. Omit `href` when the row carries
+ *  both a stretched primary link and a secondary association link. */
+function Row({ href, children }: { href?: string; children: React.ReactNode }) {
+  const cls =
+    'flex items-baseline gap-3 border-b border-white/5 px-3 py-2 transition-colors last:border-0 hover:bg-surface-hover';
+  if (!href) {
+    return (
+      <div
+        className={cn(
+          'group relative has-[[data-card-link]:focus-visible]:ring-2 has-[[data-card-link]:focus-visible]:ring-inset has-[[data-card-link]:focus-visible]:ring-accent/60',
+          cls,
+        )}
+      >
+        {children}
+      </div>
+    );
+  }
   return (
-    <Link
-      href={href}
-      className="flex items-baseline gap-3 border-b border-white/5 px-3 py-2 transition-colors last:border-0 hover:bg-white/[0.04]"
-    >
+    <Link href={href} className={cls}>
       {children}
     </Link>
   );
@@ -179,8 +207,12 @@ export function CharacterCard({ row, sort }: { row: CharacterRow } & Sorted) {
   const measure =
     sort === 'age' ? `Age ${row.age ?? '?'}` : sort === 'height' ? `${row.height ?? '?'} cm` : null;
   return (
-    <Tile href={`/${row.id}`} image={row.image} alt={row.name} ratio={PORTRAIT}>
-      <p className="truncate text-xs font-semibold">{display(row.name, row.original, original)}</p>
+    <Tile image={row.image} alt={row.name} ratio={PORTRAIT}>
+      <p className="truncate text-xs font-semibold">
+        <Link href={`/${row.id}`} data-card-link className={CARD_PRIMARY_LINK}>
+          {display(row.name, row.original, original)}
+        </Link>
+      </p>
       {(row.sex || measure) && (
         <p className="flex items-center gap-1.5 overflow-hidden whitespace-nowrap text-xs text-muted">
           {row.sex && (
@@ -197,7 +229,9 @@ export function CharacterCard({ row, sort }: { row: CharacterRow } & Sorted) {
       )}
       {work && (
         <p className="truncate text-xs text-muted">
-          {display(work.title, work.alttitle, original)}
+          <Link href={`/${work.id}`} className={CARD_SECONDARY_LINK}>
+            {display(work.title, work.alttitle, original)}
+          </Link>
         </p>
       )}
     </Tile>
@@ -313,15 +347,26 @@ export function TraitCard({ row }: { row: TraitRow }) {
   const description = (original && row.translation?.description) || row.description;
 
   return (
-    <Row href={`/${row.id}`}>
+    <Row>
       <span className="min-w-0 flex-1">
         <span className="text-sm">
           {row.group_name && (
-            <span className="text-muted">
-              {display(row.group_name, row.group_translation, original)} /{' '}
-            </span>
+            <>
+              {row.group_id && row.group_id !== row.id ? (
+                <Link href={`/${row.group_id}`} className={cn('text-muted', CARD_SECONDARY_LINK)}>
+                  {display(row.group_name, row.group_translation, original)}
+                </Link>
+              ) : (
+                <span className="text-muted">
+                  {display(row.group_name, row.group_translation, original)}
+                </span>
+              )}
+              <span className="text-muted"> / </span>
+            </>
           )}
-          {display(row.name, row.translation?.name ?? null, original)}
+          <Link href={`/${row.id}`} data-card-link className={CARD_PRIMARY_LINK}>
+            {display(row.name, row.translation?.name ?? null, original)}
+          </Link>
         </span>
         {description && (
           <span className="ml-2 line-clamp-1 text-xs text-muted">{plain(description)}</span>

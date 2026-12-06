@@ -38,7 +38,7 @@ export function ReleaseRow({ release: r, striped }: { release: Release; striped:
   return (
     <div
       className={cn(
-        'flex flex-col gap-1 border-b border-white/5 px-3 py-2 text-xs transition-colors last:border-0 hover:bg-white/[0.03]',
+        'flex flex-col gap-1 border-b border-white/5 px-3 py-2 text-xs transition-colors last:border-0 hover:bg-surface-hover',
         'sm:grid sm:grid-cols-[auto_auto_auto_1fr_auto] sm:items-baseline sm:gap-x-3 sm:gap-y-0',
         striped && 'bg-black/20',
         (mtl || !r.official) && 'opacity-60',
@@ -80,7 +80,12 @@ export function ReleaseRow({ release: r, striped }: { release: Release; striped:
             {r.producers.map((p, i) => (
               <span key={p.id}>
                 {i > 0 && ' · '}
-                <Name name={p.name} original={p.original} />
+                <Link
+                  href={`/${p.id}`}
+                  className="transition-colors hover:text-accent hover:underline coarse:py-1"
+                >
+                  <Name name={p.name} original={p.original} />
+                </Link>
                 {p.developer && !p.publisher && ' (dev)'}
                 {p.publisher && !p.developer && ' (pub)'}
               </span>

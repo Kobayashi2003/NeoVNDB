@@ -398,6 +398,7 @@ export interface TraitRow {
   id: string;
   name: string;
   translation: Translation | null;
+  group_id?: string | null;
   group_name: string | null;
   group_translation: string | null;
   description: string | null;

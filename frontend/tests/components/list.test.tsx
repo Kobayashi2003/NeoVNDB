@@ -136,7 +136,7 @@ describe('Tabs', () => {
     render(
       <Tabs
         path="/p1"
-        params={{ page: '2', sort: 'title' }}
+        params={{ page: '2', sort: 'title', role: 'primary' }}
         tabs={[tab('dev', 'Developed', 5), tab('pub', 'Published', 1234)]}
         active="pub"
       />,
@@ -279,6 +279,71 @@ describe('Results', () => {
     expect(screen.getByText('158 cm')).toBeInTheDocument();
     rerender(<Results type="c" rows={[cast]} sort="name" />);
     expect(screen.queryByText(/Age|cm$/)).toBeNull();
+  });
+
+  it('links a character card’s main work and a trait row’s group without nesting links', () => {
+    const cast = {
+      id: 'c1',
+      name: 'Touko',
+      original: null,
+      sex: 'f',
+      age: 17,
+      height: 158,
+      image: null,
+      vns: [{ id: 'v66', title: 'CROSS†CHANNEL', alttitle: null, role: 'primary', spoiler: 0 }],
+    };
+    const { container, rerender } = render(<Results type="c" rows={[cast]} />);
+    expect(container.querySelector('a a')).toBeNull();
+    expect(screen.getByRole('link', { name: 'Touko' })).toHaveAttribute('href', '/c1');
+    expect(screen.getByRole('link', { name: 'CROSS†CHANNEL' })).toHaveAttribute('href', '/v66');
+
+    rerender(
+      <Results
+        type="i"
+        rows={[
+          {
+            id: 'i10',
+            name: 'Red Hair',
+            translation: null,
+            group_id: 'i1',
+            group_name: 'Hair',
+            group_translation: null,
+            description: null,
+            char_count: 42,
+            sexual: false,
+          },
+          {
+            id: 'i1',
+            name: 'Hair',
+            translation: null,
+            group_id: 'i1',
+            group_name: 'Hair',
+            group_translation: null,
+            description: null,
+            char_count: 100,
+            sexual: false,
+          },
+          {
+            id: 'i20',
+            name: 'Legacy Trait',
+            translation: null,
+            group_id: null,
+            group_name: 'Old Group',
+            group_translation: null,
+            description: null,
+            char_count: 3,
+            sexual: false,
+          },
+        ]}
+      />,
+    );
+    expect(container.querySelector('a a')).toBeNull();
+    expect(screen.getByRole('link', { name: 'Red Hair' })).toHaveAttribute('href', '/i10');
+    // Hair appears both as group link on i10 and as the trait link on i1 (not duplicated as a self-link).
+    expect(screen.getAllByRole('link', { name: 'Hair' })).toHaveLength(2);
+    expect(screen.getByRole('link', { name: 'Legacy Trait' })).toHaveAttribute('href', '/i20');
+    expect(screen.queryByRole('link', { name: 'Old Group' })).toBeNull();
+    expect(screen.getByText('Old Group')).toBeInTheDocument();
   });
 });
 

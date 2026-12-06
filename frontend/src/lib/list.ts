@@ -138,6 +138,7 @@ export const LIST: Record<string, ListSpec> = {
     label: 'Traits',
     fields: [
       'name',
+      'group_id',
       'group_name',
       'description',
       'char_count',

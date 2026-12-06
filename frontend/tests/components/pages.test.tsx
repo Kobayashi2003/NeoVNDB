@@ -144,6 +144,24 @@ describe('VNCharacters', () => {
     expect(screen.getAllByRole('link')).toHaveLength(1);
     expect(screen.getByRole('link', { name: /Character c1/ })).toBeInTheDocument();
   });
+
+  it('links voice actors directly from each tile without nesting links', async () => {
+    const { container } = render(
+      <VNCharacters
+        characters={[
+          character('c1', {
+            seiyuu: [{ id: 's83', name: 'Tomonaga Akane', original: null, note: 'PC version' }],
+          }),
+        ]}
+      />,
+    );
+    expect(container.querySelector('a a')).toBeNull();
+    expect(screen.getByRole('link', { name: 'Character c1' })).toHaveAttribute('href', '/c1');
+    const cv = screen.getByRole('link', { name: 'Tomonaga Akane' });
+    expect(cv).toHaveAttribute('href', '/s83');
+    await userEvent.hover(cv);
+    expect(screen.getByRole('tooltip')).toHaveTextContent('PC version');
+  });
 });
 
 describe('VNCharacterCard', () => {
@@ -237,6 +255,25 @@ describe('VNReleases', () => {
     expect(screen.getByRole('img', { name: 'Trial' })).toHaveClass('icon-rttrial');
     expect(screen.getByRole('img', { name: 'Fully voiced' })).toHaveClass('icon-rel-v4');
     expect(screen.getByRole('img', { name: 'Windows' })).toBeInTheDocument();
+  });
+
+  it('links each producer with its developer or publisher role', () => {
+    const { container } = render(
+      <ReleaseRow
+        release={release('r1', {
+          producers: [
+            { id: 'p1', name: 'KID', original: null, developer: true, publisher: false },
+            { id: 'p2', name: 'Cyberfront', original: null, developer: false, publisher: true },
+          ],
+        })}
+        striped={false}
+      />,
+    );
+    expect(container.querySelector('a a')).toBeNull();
+    expect(screen.getByRole('link', { name: 'Release r1' })).toHaveAttribute('href', '/r1');
+    expect(screen.getByRole('link', { name: 'KID' })).toHaveAttribute('href', '/p1');
+    expect(screen.getByRole('link', { name: 'Cyberfront' })).toHaveAttribute('href', '/p2');
+    expect(container).toHaveTextContent('KID (dev) · Cyberfront (pub)');
   });
 });
 

@@ -56,6 +56,7 @@ export function Tabs({
             key={tab.value}
             href={withParams(path, params, {
               tab: i === 0 ? null : tab.value,
+              role: null,
               page: null,
               sort: null,
               reverse: null,
