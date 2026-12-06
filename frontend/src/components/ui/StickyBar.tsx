@@ -18,6 +18,7 @@ export function StickyBar({
   column = false,
   gapCancel = '-mb-4',
   end,
+  trailing,
   startClassName,
   stillName,
   barRef,
@@ -33,14 +34,18 @@ export function StickyBar({
   /** Optional right-aligned group rendered as its own compact floating island,
    *  leaving the space between left and right transparent and click-through. */
   end?: React.ReactNode;
+  /** Optional second independent right-aligned island beside `end` (e.g. a
+   *  standalone Select island next to SearchInList so search focus rings stay
+   *  scoped to the search capsule). */
+  trailing?: React.ReactNode;
   /** Extra classes on the left island (e.g. hiding it on phones when empty). */
   startClassName?: string;
-  /** View-transition `still` key. Applied directly onto the frosted island
-   *  element(s) — never onto an ancestor wrapper, because `view-transition-name`
+  /** View-transition `still` key. Applied directly onto each frosted island
+   *  element — never onto an ancestor wrapper, because `view-transition-name`
    *  creates a Backdrop Root that would suppress `backdrop-blur` on descendants. */
   stillName?: string;
   /** Optional ref callback to observe the sticky bar's outer box (e.g. measuring
-   *  its height in Dashboard for `--bar-h`). */
+   *  its height in Dashboard for `--bar-h` or UpdatesPanel for `--controls-h`). */
   barRef?: (el: HTMLDivElement | null) => void;
   className?: string;
   children: React.ReactNode;
@@ -56,12 +61,13 @@ export function StickyBar({
   );
   const stuck = useStuck(spot, bar, 'top');
 
-  if (!end) {
+  if (!end && !trailing) {
     return (
       <>
         <div ref={setSpot} aria-hidden className={gapCancel} />
         <div
           ref={attachBar}
+          data-island
           style={stillName ? still(stillName) : undefined}
           data-stuck={stuck || undefined}
           className={cn(
@@ -92,6 +98,7 @@ export function StickyBar({
         )}
       >
         <div
+          data-island
           style={stillName ? still(`${stillName}-start`) : undefined}
           className={cn(
             ISLAND,
@@ -102,15 +109,34 @@ export function StickyBar({
         >
           {children}
         </div>
-        <div
-          style={stillName ? still(`${stillName}-end`) : undefined}
-          className={cn(
-            ISLAND,
-            'ml-auto -mr-2.5 flex items-center gap-3 px-2.5 py-1.5 empty:hidden',
-            stuck ? cn(FROSTED, 'focus-within:border-white/30') : 'border-transparent',
+
+        <div className="pointer-events-none -mr-2.5 ml-auto flex max-w-[calc(100%+0.625rem)] flex-wrap items-center justify-end gap-2">
+          {end && (
+            <div
+              data-island
+              style={stillName ? still(`${stillName}-end`) : undefined}
+              className={cn(
+                ISLAND,
+                'flex items-center gap-3 px-2.5 py-1.5 empty:hidden',
+                stuck ? cn(FROSTED, 'focus-within:border-white/30') : 'border-transparent',
+              )}
+            >
+              {end}
+            </div>
           )}
-        >
-          {end}
+          {trailing && (
+            <div
+              data-island
+              style={stillName ? still(`${stillName}-trailing`) : undefined}
+              className={cn(
+                ISLAND,
+                'flex items-center gap-2 px-2.5 py-1.5 empty:hidden',
+                stuck ? FROSTED : 'border-transparent',
+              )}
+            >
+              {trailing}
+            </div>
+          )}
         </div>
       </div>
     </>

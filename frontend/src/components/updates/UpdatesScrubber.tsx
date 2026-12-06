@@ -186,7 +186,7 @@ export function UpdatesScrubber({
     <nav
       aria-label="Jump to year"
       data-scrubber
-      className="sticky top-[calc(var(--header-h)+4.5rem)] z-20 hidden w-14 shrink-0 select-none self-start py-1 md:flex lg:top-16"
+      className="sticky top-[calc(var(--header-h)+var(--controls-h,42px)+1rem)] z-20 hidden w-14 shrink-0 select-none self-start py-1 md:flex lg:top-[calc(var(--controls-h,42px)+1rem)]"
     >
       <div
         ref={trackRef}
@@ -196,8 +196,8 @@ export function UpdatesScrubber({
         onPointerCancel={e => finishDrag(e, true)}
         onMouseLeave={() => setHoveredKey(null)}
         className={cn(
-          'relative flex max-h-[calc(100vh-var(--header-h)-10rem)] w-full touch-none flex-col border-l border-white/10',
-          compact && 'h-[min(28rem,calc(100vh-var(--header-h)-10rem))]',
+          'relative flex max-h-[calc(100vh-var(--header-h)-var(--controls-h,42px)-6rem)] w-full touch-none flex-col border-l border-white/10',
+          compact && 'h-[min(28rem,calc(100vh-var(--header-h)-var(--controls-h,42px)-6rem))]',
         )}
       >
         {buckets.map((bucket, index) => {

@@ -4,9 +4,10 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { Check, ListChecks, Pencil, Plus, Trash2, X } from 'lucide-react';
+import { Check, ListChecks, Pencil, Plus, Rss, Trash2, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { LIST, TYPES } from '@/lib/list';
+import { isTrackableType } from '@/lib/updates';
 import {
   createCollection,
   deleteCollection,
@@ -132,14 +133,25 @@ function Shelf({
     <section className="flex flex-col gap-2">
       <div className="flex items-baseline justify-between gap-3">
         <h2 className="text-sm font-semibold">{LIST[type].label}</h2>
-        <button
-          type="button"
-          onClick={() => setNaming(on => !on)}
-          className="flex shrink-0 items-center gap-1 text-xs text-muted transition-colors hover:text-white"
-        >
-          <Plus className="icon-text h-3 w-3" aria-hidden />
-          New collection
-        </button>
+        <div className="flex shrink-0 items-center gap-3">
+          {isTrackableType(type) && lists && lists.length > 0 && (
+            <Link
+              href={`/u/updates/${type}`}
+              className="flex shrink-0 items-center gap-1 text-xs text-muted transition-colors hover:text-white"
+            >
+              <Rss className="icon-text h-3 w-3" aria-hidden />
+              Updates
+            </Link>
+          )}
+          <button
+            type="button"
+            onClick={() => setNaming(on => !on)}
+            className="flex shrink-0 items-center gap-1 text-xs text-muted transition-colors hover:text-white"
+          >
+            <Plus className="icon-text h-3 w-3" aria-hidden />
+            New collection
+          </button>
+        </div>
       </div>
 
       {naming && (
@@ -263,6 +275,16 @@ function Row({
         </>
       ) : (
         <>
+          {isTrackableType(list.type) && (
+            <Link
+              href={`/u/updates/${list.id}`}
+              aria-label={`Track updates for ${list.name}`}
+              title={`Track updates for ${list.name}`}
+              className="shrink-0 rounded p-1 text-muted transition-colors hover:bg-white/10 hover:text-white"
+            >
+              <Rss className="h-3.5 w-3.5" aria-hidden />
+            </Link>
+          )}
           <IconButton label={`Rename ${list.name}`} onClick={() => setEditing(true)}>
             <Pencil className="h-3.5 w-3.5" aria-hidden />
           </IconButton>

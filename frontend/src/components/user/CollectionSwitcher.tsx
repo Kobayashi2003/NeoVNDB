@@ -54,12 +54,14 @@ export function CollectionColumn({
           ))}
         </div>
       ))}
-      <Link
-        href="/u/collections"
-        className="border-t border-white/5 px-2.5 pt-3 text-xs text-muted transition-colors hover:text-white"
-      >
-        Manage collections
-      </Link>
+      <div className="flex flex-col gap-1.5 border-t border-white/5 px-2.5 pt-3 text-xs">
+        <Link href="/u/collections" className="text-muted transition-colors hover:text-white">
+          Manage collections
+        </Link>
+        <Link href="/u/updates" className="text-muted transition-colors hover:text-white">
+          Updates
+        </Link>
+      </div>
     </nav>
   );
 }
@@ -113,6 +115,13 @@ export function CollectionPicker({
             className={menuItem({ className: 'text-muted' })}
           >
             Manage collections
+          </Link>
+          <Link
+            href="/u/updates"
+            onClick={() => setOpen(false)}
+            className={menuItem({ className: 'text-muted' })}
+          >
+            Updates
           </Link>
         </MenuPanel>
       )}

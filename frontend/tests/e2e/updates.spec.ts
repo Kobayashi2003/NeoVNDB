@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures';
 
-test('user menu, legacy redirects, and clean separation between Collections and Updates', async ({
+test('user menu order, legacy redirects, and bidirectional Collections <-> Updates links', async ({
   page,
   user,
 }) => {
@@ -9,30 +9,71 @@ test('user menu, legacy redirects, and clean separation between Collections and 
   ).json()) as { id: number };
   await user.call('POST', `/collections/${list.id}/marks/add`, { items: ['p24'] });
 
+  const charList = (await (
+    await user.call('POST', '/collections', { type: 'c', name: 'Fav chars' })
+  ).json()) as { id: number };
+
   // Legacy /u -> /u/collections and /u/[id] -> /u/collections/[id] (preserving query).
   await page.goto('/u');
   await expect(page).toHaveURL(/\/u\/collections$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Collections' })).toBeVisible();
-  // Collections stays clean without injected Updates links.
-  await expect(page.locator('main a[href^="/u/updates"]')).toHaveCount(0);
 
+  // Collections index links cleanly to Updates (header, trackable type, trackable row),
+  // while non-trackable Character collections do not get an Updates link.
+  await expect(page.locator('main a[href="/u/updates"]').first()).toBeVisible();
+  await expect(page.locator('main a[href="/u/updates/p"]')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Track updates for Studios' })).toHaveAttribute(
+    'href',
+    `/u/updates/${list.id}`,
+  );
+  await expect(page.getByRole('link', { name: 'Track updates for Fav chars' })).toHaveCount(0);
+
+  // Single trackable collection links directly to its Updates feed (and sidebar footer links to /u/updates).
   await page.goto(`/u/${list.id}?sort=added`);
   await expect(page).toHaveURL(new RegExp(`/u/collections/${list.id}\\?sort=added$`));
-  await expect(page.locator('main a[href^="/u/updates"]')).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'View updates' })).toHaveAttribute(
+    'href',
+    `/u/updates/${list.id}`,
+  );
+  // Non-trackable collection hides "View updates".
+  await page.goto(`/u/collections/${charList.id}`);
+  await expect(page.getByRole('link', { name: 'View updates' })).toHaveCount(0);
 
-  // Legacy /u/updates?list= and ?source= redirect to /u/updates/[scope].
+  // Legacy /u/updates?list= and ?source= redirect to /u/updates/[scope],
+  // and Updates links back to Collections on both single-list and all-type feeds.
   await page.goto(`/u/updates?list=${list.id}&view=recent`);
   await expect(page).toHaveURL(new RegExp(`/u/updates/${list.id}\\?view=recent$`));
+  await expect(page.getByRole('link', { name: 'View collection' })).toHaveAttribute(
+    'href',
+    `/u/collections/${list.id}`,
+  );
 
   await page.goto('/u/updates?source=p&target=r');
   await expect(page).toHaveURL(/\/u\/updates\/p\?target=r$/);
+  await expect(page.getByRole('link', { name: 'Collections' }).first()).toHaveAttribute(
+    'href',
+    '/u/collections',
+  );
 
-  // User menu shows the renamed entries and the Updates link.
+  // Updates index links back to Collections in header and per-collection row.
+  await page.goto('/u/updates');
+  await expect(page.locator('main a[href="/u/collections"]').first()).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Open collection Studios' })).toHaveAttribute(
+    'href',
+    `/u/collections/${list.id}`,
+  );
+
+  // User menu places Updates directly below Collections.
   await page.getByRole('button', { name: user.name }).click();
-  await expect(page.locator('header a[href="/u/collections"]')).toHaveText('Collections');
-  await expect(page.locator('header a[href="/u/ratings"]')).toHaveText('Ratings');
-  await expect(page.locator('header a[href="/u/dashboard"]')).toHaveText('Dashboard');
-  await expect(page.locator('header a[href="/u/updates"]')).toHaveText('Updates');
+  const menuHrefs = await page
+    .locator('header a[href^="/u/"]')
+    .evaluateAll(els => els.map(el => [el.getAttribute('href'), el.textContent?.trim()]));
+  expect(menuHrefs).toEqual([
+    ['/u/collections', 'Collections'],
+    ['/u/updates', 'Updates'],
+    ['/u/ratings', 'Ratings'],
+    ['/u/dashboard', 'Dashboard'],
+  ]);
 });
 
 test('updates index page and dedicated feeds track producers, VNs, and traits without remounting the sidebar', async ({
@@ -111,7 +152,11 @@ test('updates index page and dedicated feeds track producers, VNs, and traits wi
     page.locator('[data-virtual-timeline] h2', { hasText: new RegExp(`^${oldestKey}`) }).first(),
   ).toBeVisible();
 
-  // No horizontal overflow with the right-edge Year Scrubber mounted.
+  // No horizontal overflow with the right-edge Year Scrubber mounted, and Select
+  // stays floating inside the stuck StickyBar island even after jumping far down.
+  const stuckBar = page.locator('main div[data-stuck="true"]').first();
+  await expect(stuckBar).toBeVisible();
+  await expect(stuckBar.locator('[data-island] button[data-select]')).toBeVisible();
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
   );

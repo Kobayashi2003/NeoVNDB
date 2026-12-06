@@ -108,12 +108,14 @@ export function UpdatesColumn({
           ))}
         </div>
       ))}
-      <Link
-        href="/u/updates"
-        className="border-t border-white/5 px-2.5 pt-3 text-xs text-muted transition-colors hover:text-white"
-      >
-        All updates
-      </Link>
+      <div className="flex flex-col gap-1.5 border-t border-white/5 px-2.5 pt-3 text-xs">
+        <Link href="/u/updates" className="text-muted transition-colors hover:text-white">
+          All updates
+        </Link>
+        <Link href="/u/collections" className="text-muted transition-colors hover:text-white">
+          Collections
+        </Link>
+      </div>
     </nav>
   );
 }
@@ -176,6 +178,13 @@ export function UpdatesPicker({
             className={menuItem({ className: 'text-muted' })}
           >
             All updates
+          </Link>
+          <Link
+            href="/u/collections"
+            onClick={() => setOpen(false)}
+            className={menuItem({ className: 'text-muted' })}
+          >
+            Collections
           </Link>
         </MenuPanel>
       )}

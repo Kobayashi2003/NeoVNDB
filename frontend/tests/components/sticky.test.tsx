@@ -54,6 +54,39 @@ describe('StickyBar & floating Pagination', () => {
     expect(bar).toHaveAttribute('data-stuck', 'true');
   });
 
+  it('renders separate start, end, and trailing islands without putting view-transition-name on the outer track', () => {
+    const { container } = render(
+      <div className="flex flex-col gap-4">
+        <StickyBar
+          stillName="controls/u/collections/1"
+          end={<span>Search</span>}
+          trailing={<button type="button">Select</button>}
+        >
+          <span>Sort</span>
+        </StickyBar>
+      </div>,
+    );
+
+    const [spot, bar] = container.firstElementChild!.children as unknown as [
+      HTMLElement,
+      HTMLElement,
+    ];
+    spot.getBoundingClientRect = () => rect(10, 0);
+    bar.getBoundingClientRect = () => rect(60, 42);
+
+    act(() => {
+      fireEvent.scroll(window);
+    });
+    expect(bar).toHaveAttribute('data-stuck', 'true');
+    expect(bar.style.viewTransitionName).toBe('');
+
+    const islands = bar.querySelectorAll<HTMLElement>('[data-island]');
+    expect(islands).toHaveLength(3);
+    for (const island of islands) {
+      expect(island.className).toContain('backdrop-blur-md');
+    }
+  });
+
   it('toggles data-paged on <html> while Pagination floats, and clears it when settled or unmounted', () => {
     const { container, rerender } = render(
       <div className="flex flex-col gap-4">

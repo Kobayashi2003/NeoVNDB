@@ -3,7 +3,7 @@
 'use client';
 
 import Link from 'next/link';
-import { Rss, TriangleAlert } from 'lucide-react';
+import { ListChecks, Rss, TriangleAlert } from 'lucide-react';
 import { commas } from '@/lib/format';
 import { LIST } from '@/lib/list';
 import { allLabel, TRACKABLE_TYPES, type TrackableType } from '@/lib/updates';
@@ -59,8 +59,10 @@ export function UpdatesIndexPanel() {
 /** Matches a real row's height so the waiting state holds the page still. */
 function RowWaiting() {
   return (
-    <div className="skeleton flex items-center rounded-lg bg-white/5 px-3 py-2" aria-hidden>
-      <span className="block h-4" />
+    <div className="skeleton flex items-center rounded-lg bg-white/5 px-3 py-1.5" aria-hidden>
+      <span className="p-1">
+        <span className="block h-3.5 w-3.5" />
+      </span>
     </div>
   );
 }
@@ -108,13 +110,24 @@ function FeedGroup({ type, lists }: { type: TrackableType; lists: Collection[] }
             </Link>
           </li>
           {lists.map(list => (
-            <li key={list.id}>
+            <li
+              key={list.id}
+              className="group flex items-center gap-2 rounded-lg bg-surface px-3 py-1.5 transition-colors hover:bg-surface-hover"
+            >
               <Link
                 href={`/u/updates/${list.id}`}
-                className="flex items-center gap-2 rounded-lg bg-surface px-3 py-2 text-xs transition-colors hover:bg-surface-hover hover:text-accent"
+                className="min-w-0 flex-1 truncate text-xs hover:text-accent"
               >
-                <span className="min-w-0 flex-1 truncate">{list.name}</span>
-                <span className="shrink-0 tabular-nums text-muted">{commas(list.count)}</span>
+                {list.name}
+              </Link>
+              <span className="shrink-0 tabular-nums text-xs text-muted">{commas(list.count)}</span>
+              <Link
+                href={`/u/collections/${list.id}`}
+                aria-label={`Open collection ${list.name}`}
+                title={`Open collection ${list.name}`}
+                className="shrink-0 rounded p-1 text-muted transition-colors hover:bg-white/10 hover:text-white"
+              >
+                <ListChecks className="h-3.5 w-3.5" aria-hidden />
               </Link>
             </li>
           ))}

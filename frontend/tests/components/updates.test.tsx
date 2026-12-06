@@ -59,8 +59,12 @@ describe('UpdatesIndexPanel', () => {
       'href',
       '/u/updates/p',
     );
-    expect(screen.getByRole('link', { name: /Studios/ })).toHaveAttribute('href', '/u/updates/10');
-    expect(screen.getByRole('link', { name: /Publishers/ })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Studios' })).toHaveAttribute('href', '/u/updates/10');
+    expect(screen.getByRole('link', { name: 'Open collection Studios' })).toHaveAttribute(
+      'href',
+      '/u/collections/10',
+    );
+    expect(screen.getByRole('link', { name: 'Publishers' })).toHaveAttribute(
       'href',
       '/u/updates/11',
     );
@@ -223,12 +227,15 @@ describe('UpdatesPanel', () => {
       '/u/collections/10',
     );
 
-    // Updates uses a virtualized timeline with a Year Scrubber instead of Pagination.
+    // Updates uses a virtualized timeline with a Year Scrubber instead of Pagination,
+    // and mounts Select inside a StickyBar island so it stays floating while scrolling.
     expect(screen.queryByRole('navigation', { name: 'Pages' })).not.toBeInTheDocument();
     expect(screen.getByRole('navigation', { name: 'Jump to year' })).toBeInTheDocument();
+    const selectBtn = screen.getByRole('button', { name: /^Select$/ });
+    expect(selectBtn.closest('[data-island]')).not.toBeNull();
 
     // Selecting spans all month groups on the page (both v12 and v14).
-    await userEvent.click(screen.getByRole('button', { name: /^Select$/ }));
+    await userEvent.click(selectBtn);
     await userEvent.click(screen.getByRole('button', { name: 'Select this page' }));
     expect(screen.getByText('2 selected')).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: 'Done selecting' }));

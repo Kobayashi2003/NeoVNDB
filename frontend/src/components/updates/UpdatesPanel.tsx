@@ -33,7 +33,7 @@ import { useSession } from '@/hooks/useSession';
 import { Notice, noticeAction } from '@/components/ui/Notice';
 import { Placeholder } from '@/components/ui/Surface';
 import { TabBar } from '@/components/ui/TabBar';
-import { Collecting, SelectToggle } from '@/components/results/Collecting';
+import { Collecting } from '@/components/results/Collecting';
 import { ResultsWaiting } from '@/components/results/Results';
 import { UpdatesControls } from './UpdatesControls';
 import { UpdatesScrubber } from './UpdatesScrubber';
@@ -117,11 +117,26 @@ function UpdatesBody({
   const timelineRef = useRef<TimelineHandle | null>(null);
   const prevFeedKeyRef = useRef<string | null>(null);
 
+  const [controlsBarEl, setControlsBarEl] = useState<HTMLDivElement | null>(null);
+  const [controlsHeight, setControlsHeight] = useState(42);
   const [activeBucket, setActiveBucket] = useState<{ feedKey: string; key: string } | null>(null);
 
   const attachControlsBar = useCallback((el: HTMLDivElement | null) => {
     controlsBarRef.current = el;
+    setControlsBarEl(el);
   }, []);
+
+  // Measure the sticky toolbar's live height (matching Dashboard's --bar-h)
+  // so UpdatesScrubber always clears it cleanly even when filter pills wrap.
+  useEffect(() => {
+    if (!controlsBarEl || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => {
+      const h = Math.round(controlsBarEl.getBoundingClientRect().height);
+      if (h > 0) setControlsHeight(cur => (cur === h ? cur : h));
+    });
+    ro.observe(controlsBarEl);
+    return () => ro.disconnect();
+  }, [controlsBarEl]);
 
   const heldKey = held?.key ?? null;
   const handleActiveBucket = useCallback(
@@ -173,7 +188,11 @@ function UpdatesBody({
 
   return (
     <Collecting type={state.target}>
-      <div ref={bodyRef} className="flex flex-col gap-4">
+      <div
+        ref={bodyRef}
+        style={{ '--controls-h': `${controlsHeight}px` } as React.CSSProperties}
+        className="flex flex-col gap-4"
+      >
         <div style={still(`head${path}`)} className="relative z-30 flex flex-col gap-3">
           {/* Heading row */}
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -193,16 +212,13 @@ function UpdatesBody({
 
             <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
               <UpdatesPicker lists={lists} current={scope} className="lg:hidden" />
-              {activeList && (
-                <Link
-                  href={`/u/collections/${activeList.id}`}
-                  className="flex h-7 shrink-0 items-center gap-1 rounded-full px-2.5 text-xs text-muted transition-colors hover:bg-white/10 hover:text-white"
-                >
-                  View collection
-                  <ArrowUpRight className="icon-text h-3.5 w-3.5" aria-hidden />
-                </Link>
-              )}
-              {held && held.count > 0 && <SelectToggle />}
+              <Link
+                href={activeList ? `/u/collections/${activeList.id}` : '/u/collections'}
+                className="inline-flex h-7 shrink-0 items-center gap-1 rounded-full px-2.5 text-xs text-muted transition-colors hover:bg-white/10 hover:text-white"
+              >
+                {activeList ? 'View collection' : 'Collections'}
+                <ArrowUpRight className="icon-text h-3.5 w-3.5" aria-hidden />
+              </Link>
             </div>
           </div>
 
@@ -233,6 +249,7 @@ function UpdatesBody({
           path={path}
           state={state}
           hasOwnedTargets={hasOwnedTargets}
+          canSelect={!!held && held.count > 0}
           buckets={buckets}
           activeBucketKey={currentBucketKey}
           barRef={attachControlsBar}

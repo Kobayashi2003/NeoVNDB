@@ -246,36 +246,41 @@ test('toolbars and pagination float cleanly while scrolling and settle at the en
   const stuckRow = page.locator('main div[data-stuck="true"]').first();
   await expect(stuckRow).toBeVisible();
   const rowBox = (await stuckRow.boundingBox())!;
-  const leftIslandBox = (await stuckRow.locator('> div').first().boundingBox())!;
-  const rightIslandBox = (await stuckRow.locator('> div').last().boundingBox())!;
+  const islands = stuckRow.locator('[data-island]');
+  await expect(islands).toHaveCount(3);
+  const leftIslandBox = (await islands.nth(0).boundingBox())!;
+  const searchIslandBox = (await islands.nth(1).boundingBox())!;
+  const selectIslandBox = (await islands.nth(2).boundingBox())!;
   expect(leftIslandBox.width).toBeLessThan(rowBox.width - 120);
-  // Left sort island and right search island must share the exact same height.
-  expect(Math.abs(leftIslandBox.height - rightIslandBox.height)).toBeLessThanOrEqual(1);
+  // Left sort island, right search island, and trailing select island share exact height.
+  expect(Math.abs(leftIslandBox.height - searchIslandBox.height)).toBeLessThanOrEqual(1);
+  expect(Math.abs(leftIslandBox.height - selectIslandBox.height)).toBeLessThanOrEqual(1);
   await expect(pages).toHaveAttribute('data-stuck', 'true');
 
-  // Left sort island, right search island, and floating Pagination must share
-  // the exact same frosted surface & blur once their 200ms transition settles,
-  // the outer track must not set view-transition-name (which would create a
-  // Backdrop Root killing child backdrop-blur), and StickyBar must stack above Pagination.
+  // Every floating island and floating Pagination must share the exact same
+  // frosted surface & blur once their 200ms transition settles, the outer track
+  // must not set view-transition-name (which would create a Backdrop Root killing
+  // child backdrop-blur), and StickyBar must stack above Pagination.
   await expect
     .poll(async () =>
       page.evaluate(() => {
         const row = document.querySelector<HTMLElement>('main div[data-stuck="true"]');
-        const left = row?.firstElementChild as HTMLElement | null;
-        const right = row?.lastElementChild as HTMLElement | null;
+        const islandEls = row ? [...row.querySelectorAll<HTMLElement>('[data-island]')] : [];
         const nav = document.querySelector<HTMLElement>('nav[aria-label="Pages"]');
         const rowVtn = row ? getComputedStyle(row).viewTransitionName : '';
         if (rowVtn !== 'none') return `vtn:${rowVtn}`;
-        const blurs = [left, right, nav].map(el => (el ? getComputedStyle(el).backdropFilter : ''));
+        if (islandEls.length !== 3 || !nav) return `count:${islandEls.length}`;
+        const targets = [...islandEls, nav];
+        const blurs = targets.map(el => getComputedStyle(el).backdropFilter);
         if (!blurs.every(b => b.includes('blur('))) return `blur:${blurs.join('|')}`;
-        const bgs = [left, right, nav].map(el => (el ? getComputedStyle(el).backgroundColor : ''));
+        const bgs = targets.map(el => getComputedStyle(el).backgroundColor);
         const rowZ = row ? Number(getComputedStyle(row).zIndex) : 0;
-        const navZ = nav ? Number(getComputedStyle(nav).zIndex) : 0;
+        const navZ = Number(getComputedStyle(nav).zIndex);
         if (!(rowZ > navZ)) return `z:${rowZ}<=${navZ}`;
-        return bgs[0] && bgs[0] === bgs[1] && bgs[1] === bgs[2] ? bgs[0] : bgs.join(' | ');
+        return bgs[0] && bgs.every(bg => bg === bgs[0]) ? bgs[0] : bgs.join(' | ');
       }),
     )
-    .not.toMatch(/\||^(?:z|vtn|blur):/);
+    .not.toMatch(/\||^(?:z|vtn|blur|count):/);
 
   // Scroll all the way to the end of the column -> pagination embeds in place.
   await page.evaluate(() => {
@@ -289,9 +294,15 @@ test('toolbars and pagination float cleanly while scrolling and settle at the en
     if (col) col.scrollTop = 360;
   });
   await expect(pages).toHaveAttribute('data-stuck', 'true');
-  await page.getByRole('button', { name: 'Select', exact: true }).click();
+  // Select button floats inside the trailing island and toggles Select <-> Selecting in place.
+  const floatingSelect = stuckRow.locator('[data-island] button[data-select]');
+  await expect(floatingSelect).toBeVisible();
+  await floatingSelect.click();
+  await expect(floatingSelect).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByRole('button', { name: 'Done selecting' })).toBeVisible();
   await expect(pages).not.toHaveAttribute('data-stuck');
+  await floatingSelect.click();
+  await expect(floatingSelect).toHaveAttribute('aria-pressed', 'false');
 
   // 3. Narrow phone viewport: ToTop rises above floating pagination without overlapping.
   await page.setViewportSize({ width: 390, height: 700 });

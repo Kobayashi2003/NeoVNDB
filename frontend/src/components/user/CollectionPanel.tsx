@@ -4,8 +4,9 @@
 
 import { useMemo } from 'react';
 import Link from 'next/link';
-import { SearchX, TriangleAlert } from 'lucide-react';
+import { ArrowUpRight, SearchX, TriangleAlert } from 'lucide-react';
 import { LIST } from '@/lib/list';
+import { isTrackableType } from '@/lib/updates';
 import { items, marks, moveMarks, removeMarks, type Mark } from '@/lib/user';
 import type { Params } from '@/lib/href';
 import { refreshCollections, useCollections } from '@/hooks/useCollections';
@@ -81,7 +82,20 @@ export function CollectionPanel({
       page={page}
       noun="this collection"
       title={list?.name ?? ' '}
-      aside={lists && <CollectionPicker lists={lists} current={id} className="lg:hidden" />}
+      aside={
+        <>
+          {lists && <CollectionPicker lists={lists} current={id} className="lg:hidden" />}
+          {list && isTrackableType(list.type) && (
+            <Link
+              href={`/u/updates/${list.id}`}
+              className="inline-flex h-7 shrink-0 items-center gap-1 rounded-full px-2.5 text-xs text-muted transition-colors hover:bg-white/10 hover:text-white"
+            >
+              View updates
+              <ArrowUpRight className="icon-text h-3.5 w-3.5" aria-hidden />
+            </Link>
+          )}
+        </>
+      }
       empty={
         <>
           Nothing on this list yet. Saving something from its own page puts it here

@@ -61,9 +61,9 @@ export async function CatalogPage({
             its text is its edge, and that lines up with the list below. */}
         <Link
           href={`/${active.type}?f=${encodeURIComponent(asExpression(active.filters))}`}
-          className="-mr-3 ml-auto inline-flex items-center gap-1 h-7 rounded-full px-3 text-xs text-muted transition-colors hover:bg-white/10 hover:text-white"
+          className="-mr-2.5 ml-auto inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-xs text-muted transition-colors hover:bg-white/10 hover:text-white"
         >
-          <ListFilter className="icon-text size-3" aria-hidden />
+          <ListFilter className="icon-text size-3.5" aria-hidden />
           Refine in {LIST[active.type].label}
         </Link>
       </div>

@@ -20,12 +20,14 @@ import { ChoiceMenu, type MenuChoice } from '@/components/ui/ChoiceMenu';
 import { ControlLabel } from '@/components/ui/ControlLabel';
 import { pill } from '@/components/ui/Pill';
 import { StickyBar } from '@/components/ui/StickyBar';
+import { SelectToggle } from '@/components/results/Collecting';
 import { YearJumpMenu } from './UpdatesScrubber';
 
 export function UpdatesControls({
   path,
   state,
   hasOwnedTargets,
+  canSelect,
   buckets,
   activeBucketKey,
   barRef,
@@ -35,6 +37,7 @@ export function UpdatesControls({
   path: string;
   state: UpdatesState;
   hasOwnedTargets: boolean;
+  canSelect: boolean;
   buckets: UpdateBucket[];
   activeBucketKey: string;
   barRef?: (el: HTMLDivElement | null) => void;
@@ -61,7 +64,12 @@ export function UpdatesControls({
     hasOwnedTargets;
 
   return (
-    <StickyBar column stillName={`controls${path}`} barRef={barRef}>
+    <StickyBar
+      column
+      stillName={`controls${path}`}
+      barRef={barRef}
+      end={canSelect ? <SelectToggle /> : undefined}
+    >
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
         <div
           className="flex flex-wrap items-center gap-1"

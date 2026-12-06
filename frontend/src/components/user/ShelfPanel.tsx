@@ -6,7 +6,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { ListChecks, TriangleAlert } from 'lucide-react';
+import { TriangleAlert } from 'lucide-react';
 import { commas } from '@/lib/format';
 import { LIST, PAGE_SIZE, readsDown, type Sort } from '@/lib/list';
 import { one, withParams, type Params } from '@/lib/href';
@@ -16,7 +16,7 @@ import { still } from '@/lib/viewTransitions';
 import { Results, ResultsWaiting } from '@/components/results/Results';
 import { Pagination } from '@/components/results/Pagination';
 import { SortLinks } from '@/components/results/SortLinks';
-import { Selectable } from '@/components/ui/Selection';
+import { Selectable, SelectButton } from '@/components/ui/Selection';
 import { useNavigate } from '@/hooks/useNavigate';
 import { useShelfChoice, type Choosing } from '@/hooks/useShelfChoice';
 import { Notice, noticeAction } from '@/components/ui/Notice';
@@ -176,18 +176,8 @@ export function ShelfPanel({
             <h1 className="truncate text-xl font-bold sm:text-2xl">{title}</h1>
             <span className="shrink-0 text-sm tabular-nums text-muted">{commas(held.count)}</span>
           </div>
-          <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
+          <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2 empty:hidden">
             {aside}
-            {rows.length > 0 && !choice.selecting && (
-              <button
-                type="button"
-                onClick={choice.start}
-                className="flex h-7 shrink-0 items-center gap-1 rounded-full px-2 text-xs text-muted transition-colors hover:bg-white/10 hover:text-white"
-              >
-                <ListChecks className="icon-text h-3.5 w-3.5" aria-hidden />
-                Select
-              </button>
-            )}
           </div>
         </div>
 
@@ -199,6 +189,15 @@ export function ShelfPanel({
           column={column}
           stillName={`controls${path}`}
           end={<SearchInList path={path} params={params} initial={search} noun={noun} />}
+          trailing={
+            rows.length > 0 ? (
+              <SelectButton
+                active={choice.selecting}
+                onClick={choice.selecting ? choice.bar.onClose : choice.start}
+                title={choice.selecting ? 'Done selecting' : `Select entries in ${noun}`}
+              />
+            ) : undefined
+          }
         >
           <SortLinks path={path} params={params} sorts={sorts} active={showing} reverse={reverse} />
         </StickyBar>

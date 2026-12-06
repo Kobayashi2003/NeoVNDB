@@ -1,5 +1,7 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { redirect } from 'next/navigation';
+import { ArrowUpRight } from 'lucide-react';
 import { one, withParams } from '@/lib/href';
 import { isTrackableType, parseUpdateScope, scopePath } from '@/lib/updates';
 import { UpdatesIndexPanel } from '@/components/updates/UpdatesIndexPanel';
@@ -29,7 +31,16 @@ export default async function UpdatesIndexPage({
     // never rescale the page snapshot; the inner box holds the 3xl cap.
     <main className="mx-auto w-full max-w-page">
       <div className="mx-auto flex w-full max-w-3xl flex-col px-4 py-6 pb-12">
-        <h1 className="mb-4 text-xl font-bold sm:text-2xl">Updates</h1>
+        <div className="mb-4 flex items-center justify-between gap-3">
+          <h1 className="text-xl font-bold sm:text-2xl">Updates</h1>
+          <Link
+            href="/u/collections"
+            className="inline-flex h-7 shrink-0 items-center gap-1 rounded-full px-2.5 text-xs text-muted transition-colors hover:bg-white/10 hover:text-white"
+          >
+            Collections
+            <ArrowUpRight className="icon-text h-3.5 w-3.5" aria-hidden />
+          </Link>
+        </div>
         <UpdatesIndexPanel />
       </div>
     </main>

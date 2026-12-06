@@ -4,8 +4,39 @@
 'use client';
 
 import { useEffect } from 'react';
-import { Check, CheckSquare, Square, X } from 'lucide-react';
+import { Check, CheckSquare, ListChecks, Square, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { CONTROL_H } from './Pill';
+
+/** Shared Select / Selecting toggle button used inside every StickyBar right
+ *  island (ResultsPanel, ShelfPanel, UpdatesControls) and search sections. */
+export function SelectButton({
+  active,
+  onClick,
+  title,
+}: {
+  active: boolean;
+  onClick: () => void;
+  title?: string;
+}) {
+  return (
+    <button
+      type="button"
+      data-select
+      onClick={onClick}
+      aria-pressed={active}
+      title={title ?? (active ? 'Done selecting' : 'Select entries')}
+      className={cn(
+        'inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-colors',
+        CONTROL_H,
+        active ? 'bg-accent text-background' : 'text-muted hover:bg-white/10 hover:text-white',
+      )}
+    >
+      <ListChecks className="icon-text size-3.5 shrink-0" aria-hidden />
+      {active ? 'Selecting' : 'Select'}
+    </button>
+  );
+}
 
 /** A card with a checkbox; clicks select rather than navigate. Tiles put
  *  the box over the picture, rows indent to make room for it.

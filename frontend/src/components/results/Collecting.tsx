@@ -5,10 +5,9 @@
 'use client';
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { Bookmark, ListChecks, Loader2 } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { Bookmark, Loader2 } from 'lucide-react';
 import { MenuLabel, MenuPanel, menuItem } from '@/components/ui/Menu';
-import { ActionBar } from '@/components/ui/Selection';
+import { ActionBar, SelectButton } from '@/components/ui/Selection';
 import { NewList } from '@/components/ui/NewList';
 import { addMarks, collections, createCollection, errorText, type Collection } from '@/lib/user';
 import { refreshCollections } from '@/hooks/useCollections';
@@ -111,20 +110,11 @@ export function SelectToggle() {
   if (!s || !signedIn) return null;
 
   return (
-    <button
-      type="button"
-      data-select
+    <SelectButton
+      active={s.selecting}
       onClick={s.selecting ? s.stop : s.start}
-      aria-pressed={s.selecting}
       title={s.selecting ? 'Done selecting' : 'Select results to save them to a list'}
-      className={cn(
-        'inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-colors',
-        s.selecting ? 'bg-accent text-background' : 'text-muted hover:bg-white/10 hover:text-white',
-      )}
-    >
-      <ListChecks className="icon-text size-3.5 shrink-0" aria-hidden />
-      {s.selecting ? 'Selecting' : 'Select'}
-    </button>
+    />
   );
 }
 

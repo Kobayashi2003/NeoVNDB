@@ -162,7 +162,9 @@ test('the page of lists and a list fade into each other without scaling', async 
   // /u/collections is a narrower column than a list's page: the old page was
   // drawn at the new one's width, one frame blown up going in and shrunk coming out.
   await page.goto('/u/collections', { waitUntil: 'networkidle' });
-  let { before, held } = await midway(page, () => page.getByRole('link', { name: 'Kept' }).click());
+  let { before, held } = await midway(page, () =>
+    page.getByRole('link', { name: 'Kept', exact: true }).click(),
+  );
   expect(held.page).toEqual(before);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Kept');
 
