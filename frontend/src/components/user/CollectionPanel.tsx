@@ -72,6 +72,7 @@ export function CollectionPanel({
     <ShelfPanel
       type={list?.type ?? null}
       waiting={!signedIn}
+      column
       source={source}
       sourceKey={`list:${id}`}
       own={OWN}

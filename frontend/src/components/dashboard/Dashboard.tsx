@@ -37,6 +37,7 @@ import { cn } from '@/lib/utils';
 import { usePrefs } from '@/hooks/usePrefs';
 import { useHoldings } from '@/hooks/useHoldings';
 import { useSession } from '@/hooks/useSession';
+import { useStuck } from '@/hooks/useStuck';
 import { SignInFirst } from '@/components/user/SignInFirst';
 import { ChoiceMenu, type MenuChoice } from '@/components/ui/ChoiceMenu';
 import { ControlLabel } from '@/components/ui/ControlLabel';
@@ -393,20 +394,6 @@ function useHeight(el: HTMLElement | null): number {
     return () => seen.disconnect();
   }, [el]);
   return height;
-}
-
-/** Whether `pinned` has left `spot`, its place in the flow, held by `sticky`. */
-function useStuck(spot: HTMLElement | null, pinned: HTMLElement | null): boolean {
-  const [stuck, setStuck] = useState(false);
-  useEffect(() => {
-    if (!spot || !pinned) return;
-    const read = () =>
-      setStuck(spot.getBoundingClientRect().top < pinned.getBoundingClientRect().top - 1);
-    read();
-    window.addEventListener('scroll', read, { passive: true });
-    return () => window.removeEventListener('scroll', read);
-  }, [spot, pinned]);
-  return stuck;
 }
 
 /** Titles fetched for the ids in scope, a chunk at a time, kept across changes

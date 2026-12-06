@@ -185,6 +185,58 @@ test('the selection bar never sits on the page links', async ({ page, user }) =>
   }
 });
 
+test('toolbars and pagination float cleanly while scrolling and settle at the end', async ({
+  page,
+  user,
+}) => {
+  const list = (await (
+    await user.call('POST', '/collections', { type: 'v', name: 'Floating' })
+  ).json()) as { id: number };
+  await user.call('POST', `/collections/${list.id}/marks/add`, {
+    items: Array.from({ length: 48 }, (_, i) => `v${i + 1}`),
+  });
+
+  // 1. Desktop list page: top toolbar & bottom pagination both float mid-scroll,
+  // and pagination settles at the bottom of the page.
+  await page.setViewportSize({ width: 1280, height: 700 });
+  await page.goto('/v');
+  await page.waitForLoadState('networkidle');
+  await page.evaluate(() => window.scrollTo(0, 420));
+  await expect(page.locator('main div[data-stuck="true"]').first()).toBeVisible();
+  const pages = page.getByRole('navigation', { name: 'Pages' });
+  await expect(pages).toHaveAttribute('data-stuck', 'true');
+
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await expect(pages).not.toHaveAttribute('data-stuck');
+
+  // 2. Desktop collection page (column scroller): top toolbar & pagination float
+  // inside [data-scroll-top], and selecting yields pagination to ActionBar.
+  await page.goto(`/u/collections/${list.id}`);
+  await expect(page.locator("[data-results] a[href^='/v']").first()).toBeVisible();
+  await page.evaluate(() => {
+    const col = document.querySelector<HTMLElement>('[data-scroll-top]');
+    if (col) col.scrollTop = 360;
+  });
+  await expect(page.locator('main div[data-stuck="true"]').first()).toBeVisible();
+  await expect(pages).toHaveAttribute('data-stuck', 'true');
+
+  await page.getByRole('button', { name: 'Select', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Done selecting' })).toBeVisible();
+  await expect(pages).not.toHaveAttribute('data-stuck');
+
+  // 3. Narrow phone viewport: ToTop rises above floating pagination without overlapping.
+  await page.setViewportSize({ width: 390, height: 700 });
+  await page.goto('/v');
+  await page.waitForLoadState('networkidle');
+  await page.evaluate(() => window.scrollTo(0, 900));
+  const toTop = page.getByRole('button', { name: 'Back to the top' });
+  await expect(toTop).toBeVisible();
+  await expect(pages).toHaveAttribute('data-stuck', 'true');
+  const topBox = (await toTop.boundingBox())!;
+  const pageBox = (await pages.boundingBox())!;
+  expect(topBox.y + topBox.height).toBeLessThanOrEqual(pageBox.y);
+});
+
 test('the admin page fits at every width', async ({ page, admin }) => {
   void admin;
   await walk(page, 'admin', '/admin');

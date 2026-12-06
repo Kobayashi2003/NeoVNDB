@@ -46,7 +46,7 @@ export async function CatalogPage({
     // raised so its action's menu opens over the results.
     <DetailShell
       header={
-        <div style={still(`head${path}`)} className="relative z-20">
+        <div style={still(`head${path}`)} className="relative z-30">
           <DetailHeader title={title} subtitle={subtitle} action={action} />
         </div>
       }
@@ -72,6 +72,7 @@ export async function CatalogPage({
         path={path}
         params={params}
         data={data}
+        column
         empty={empty ?? 'Nothing here yet.'}
       />
     </DetailShell>

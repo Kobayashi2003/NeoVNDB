@@ -44,6 +44,7 @@ import { ChoiceMenu, type MenuChoice } from '@/components/ui/ChoiceMenu';
 import { ControlLabel } from '@/components/ui/ControlLabel';
 import { Notice, noticeAction } from '@/components/ui/Notice';
 import { pill } from '@/components/ui/Pill';
+import { StickyBar } from '@/components/ui/StickyBar';
 import { Placeholder } from '@/components/ui/Surface';
 import { TabBar } from '@/components/ui/TabBar';
 import { Collecting, SelectToggle } from '@/components/results/Collecting';
@@ -358,7 +359,7 @@ function UpdatesBody({
   return (
     <Collecting type={state.target}>
       <div className="flex flex-col gap-4">
-        <div style={still(`head${path}`)} className="relative z-20 flex flex-col gap-3">
+        <div style={still(`head${path}`)} className="relative z-30 flex flex-col gap-3">
           {/* Heading row */}
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex min-w-0 items-baseline gap-3">
@@ -411,8 +412,10 @@ function UpdatesBody({
               }}
             />
           )}
+        </div>
 
-          {/* View & contextual filter row, matching SortLinks + FilterBar */}
+        {/* View & contextual filter toolbar, pinned onto a frosted bar as you scroll */}
+        <StickyBar column style={still(`controls${path}`)}>
           <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
             <div
               className="flex flex-wrap items-center gap-1"
@@ -523,7 +526,7 @@ function UpdatesBody({
               </div>
             )}
           </div>
-        </div>
+        </StickyBar>
 
         {held?.sourceTruncated && (
           <p className="text-xs text-muted">
@@ -574,6 +577,7 @@ function UpdatesBody({
               page={state.page}
               count={held.count}
               pageSize={PAGE_SIZE}
+              gapCancel="-mt-6"
             />
           </div>
         )}

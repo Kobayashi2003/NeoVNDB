@@ -68,7 +68,7 @@ export function ToTop() {
         // Above the selection bar while it is up (components/ui/Selection).
         // Hidden by visibility, so it is out of reach for the pointer, the tab
         // key and screen readers; that switches at the end of the fade.
-        'fixed bottom-4 right-4 z-30 flex size-10 items-center justify-center rounded-full border border-white/15 bg-[var(--overlay)] text-white/80 shadow-lg shadow-black/40 transition-[opacity,translate,visibility,color] duration-200 hover:text-accent in-data-selecting:bottom-24 motion-reduce:transition-none',
+        'fixed bottom-4 right-4 z-30 flex size-10 items-center justify-center rounded-full border border-white/15 bg-[var(--overlay)] text-white/80 shadow-lg shadow-black/40 transition-[opacity,translate,visibility,color,bottom] duration-200 hover:text-accent in-data-paged:bottom-16 sm:in-data-paged:bottom-4 in-data-selecting:bottom-24 motion-reduce:transition-none',
         !shown && 'invisible translate-y-2 opacity-0',
       )}
     >

@@ -25,7 +25,7 @@ export async function ListPage({ type, params }: { type: string; params: Params 
     <main className="mx-auto flex w-full max-w-page flex-col gap-4 px-4 py-4 pb-12">
       {/* Still across pages of results; raised so the filter menus and the
           condition builder open over what follows. */}
-      <div style={still(`head${path}`)} className="relative z-20 flex flex-col gap-4">
+      <div style={still(`head${path}`)} className="relative z-30 flex flex-col gap-4">
         <div className="flex flex-wrap items-baseline justify-between gap-3">
           <h1 className="text-xl font-bold sm:text-2xl">
             {LIST[type].label}

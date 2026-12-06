@@ -64,7 +64,7 @@ export function PageJump({
         aria-label={`Page, 1 to ${last}`}
         onBlur={() => setOpen(false)}
         onKeyDown={e => e.key === 'Escape' && setOpen(false)}
-        className="h-8 w-20 rounded border border-white/10 bg-white/[0.06] px-2 text-xs tabular-nums text-white outline-none [appearance:textfield] [color-scheme:dark] placeholder:text-muted focus:border-white/30 [&::-webkit-inner-spin-button]:appearance-none"
+        className="h-8 w-20 rounded-full border border-white/10 bg-white/[0.06] px-2.5 text-xs tabular-nums text-white outline-none [appearance:textfield] [color-scheme:dark] placeholder:text-muted focus:border-white/30 [&::-webkit-inner-spin-button]:appearance-none"
       />
     </form>
   );

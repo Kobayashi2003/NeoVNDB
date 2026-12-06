@@ -20,6 +20,7 @@ import { Selectable } from '@/components/ui/Selection';
 import { useNavigate } from '@/hooks/useNavigate';
 import { useShelfChoice, type Choosing } from '@/hooks/useShelfChoice';
 import { Notice, noticeAction } from '@/components/ui/Notice';
+import { StickyBar } from '@/components/ui/StickyBar';
 import { Placeholder } from '@/components/ui/Surface';
 import { Mine, Missing, SearchInList } from './ShelfParts';
 
@@ -57,11 +58,14 @@ export function ShelfPanel({
   reloads = 0,
   noun,
   waiting = false,
+  column = false,
 }: {
   /** The vndb type letter of what is held; null until known. */
   type: string | null;
   /** Not to be read yet: the session is still being asked about. */
   waiting?: boolean;
+  /** True inside a Shelf column that scrolls on its own from lg up. */
+  column?: boolean;
   source: ShelfSource;
   /** Names the set: a new one drops the selection and leaves select mode. */
   sourceKey: string;
@@ -165,8 +169,8 @@ export function ShelfPanel({
   return (
     <div className="flex flex-col gap-4">
       {/* Still across pages, orders and searches of one list; raised so the
-          sort menu opens over the results. */}
-      <div style={still(`head${path}`)} className="relative z-20 flex flex-col gap-4">
+          list picker opens over the sticky toolbar and results. */}
+      <div style={still(`head${path}`)} className="relative z-30 flex flex-col gap-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
             <h1 className="truncate text-xl font-bold sm:text-2xl">{title}</h1>
@@ -188,8 +192,10 @@ export function ShelfPanel({
         </div>
 
         {tabs}
+      </div>
 
-        {(held.count > 0 || search) && (
+      {(held.count > 0 || search) && (
+        <StickyBar column={column} style={still(`controls${path}`)}>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <SortLinks
               path={path}
@@ -200,8 +206,8 @@ export function ShelfPanel({
             />
             <SearchInList path={path} params={params} initial={search} noun={noun} />
           </div>
-        )}
-      </div>
+        </StickyBar>
+      )}
 
       {held.missing ? (
         <Missing

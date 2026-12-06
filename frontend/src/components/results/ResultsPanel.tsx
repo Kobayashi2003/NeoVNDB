@@ -7,6 +7,7 @@ import { cn } from '@/lib/utils';
 import { still } from '@/lib/viewTransitions';
 import { withParams, type Params } from '@/lib/href';
 import type { Results as ResultsData } from '@/lib/results';
+import { StickyBar } from '@/components/ui/StickyBar';
 import { Pagination } from './Pagination';
 import { Results } from './Results';
 import { SortLinks } from './SortLinks';
@@ -23,6 +24,7 @@ export function ResultsPanel({
   controls,
   action,
   sortMenu = true,
+  column = false,
 }: {
   /** The type letter, which names both the spec and the result shape. */
   type: string;
@@ -36,19 +38,20 @@ export function ResultsPanel({
   action?: React.ReactNode;
   /** False where the page puts the narrow-screen sort menu elsewhere. */
   sortMenu?: boolean;
+  /** True inside a DetailShell column that scrolls on its own from lg up. */
+  column?: boolean;
 }) {
   return (
     <Collecting type={type}>
       <div className="flex flex-col gap-4">
         {/* One row if it fits, else one group per line (sized by the row
             itself). Select sits top right, or below the page's own controls. */}
-        <div
+        <StickyBar
+          column={column}
           // By page, not type: a catalog page's tabs change the type.
           style={still(`controls${path}`)}
           className={cn(
-            // A stacking context (transition layer, container query): raised
-            // so its menus open over the results.
-            'relative z-10 @container',
+            '@container',
             // A phone shows the row only for Select, when signed in.
             !sortMenu && !controls && !action && 'hidden has-[[data-select]]:block sm:block',
           )}
@@ -83,7 +86,7 @@ export function ResultsPanel({
               <SelectToggle />
             </div>
           </div>
-        </div>
+        </StickyBar>
 
         {data.failure ? (
           <p className="rounded-lg border border-red-500/20 bg-red-500/5 px-3 py-2 text-sm text-red-300">
