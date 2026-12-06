@@ -329,7 +329,74 @@ func TestUpdates(t *testing.T) {
 		t.Errorf("past-last-page should keep exact count=6: %+v", past)
 	}
 
-	// 10. Trailing garbage after JSON body is rejected with 400.
+	// 10. Direct offset positioning and year-bucket index (upcoming with TBA, recent, added).
+	zeroOff := 0
+	upBuckets := ask(true, updates.Input{
+		Source:         "p",
+		Target:         "v",
+		IDs:            []string{"p1"},
+		View:           "upcoming",
+		Dates:          "all",
+		Today:          "2026-12-03",
+		Offset:         &zeroOff,
+		Limit:          2,
+		IncludeBuckets: true,
+	})
+	if len(upBuckets.Buckets) != 3 ||
+		upBuckets.Buckets[0] != (updates.Bucket{Key: "2026", Label: "2026", Offset: 0, Count: 2}) ||
+		upBuckets.Buckets[1] != (updates.Bucket{Key: "2027", Label: "2027", Offset: 2, Count: 2}) ||
+		upBuckets.Buckets[2] != (updates.Bucket{Key: "tba", Label: "TBA", Offset: 4, Count: 1}) {
+		t.Errorf("upcoming buckets=%+v", upBuckets.Buckets)
+	}
+	// Jump directly to the TBA bucket's offset without fetching intermediate slices.
+	tbaOff := upBuckets.Buckets[2].Offset
+	jumped := ask(true, updates.Input{
+		Source: "p",
+		Target: "v",
+		IDs:    []string{"p1"},
+		View:   "upcoming",
+		Dates:  "all",
+		Today:  "2026-12-03",
+		Offset: &tbaOff,
+		Limit:  2,
+	})
+	eq(idsOf(jumped), []string{"v15"}, "offset jump to TBA bucket")
+	if len(jumped.Buckets) != 0 {
+		t.Errorf("non-bucket request should omit buckets, got %+v", jumped.Buckets)
+	}
+
+	// Recent view orders year buckets descending (2027 then 2026).
+	recentBuckets := ask(true, updates.Input{
+		Source:         "p",
+		Target:         "v",
+		IDs:            []string{"p1"},
+		View:           "recent",
+		Today:          "2028-01-01",
+		Offset:         &zeroOff,
+		Limit:          2,
+		IncludeBuckets: true,
+	})
+	if len(recentBuckets.Buckets) != 2 ||
+		recentBuckets.Buckets[0] != (updates.Bucket{Key: "2027", Label: "2027", Offset: 0, Count: 2}) ||
+		recentBuckets.Buckets[1] != (updates.Bucket{Key: "2026", Label: "2026", Offset: 2, Count: 4}) {
+		t.Errorf("recent buckets=%+v", recentBuckets.Buckets)
+	}
+
+	addedBuckets := ask(false, updates.Input{
+		Source:         "p",
+		Target:         "v",
+		IDs:            []string{"p1"},
+		View:           "added",
+		Today:          "2026-12-03",
+		Offset:         &zeroOff,
+		Limit:          2,
+		IncludeBuckets: true,
+	})
+	if len(addedBuckets.Buckets) != 1 || addedBuckets.Buckets[0] != (updates.Bucket{Key: "2026", Label: "2026", Offset: 0, Count: 6}) {
+		t.Errorf("added buckets=%+v", addedBuckets.Buckets)
+	}
+
+	// 11. Trailing garbage after JSON body is rejected with 400.
 	badReq := httptest.NewRequest(http.MethodPost, "/updates", strings.NewReader(`{"source":"p","target":"v","ids":["p1"]} trailing`))
 	badW := httptest.NewRecorder()
 	handler.ServeHTTP(badW, badReq)

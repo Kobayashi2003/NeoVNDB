@@ -136,6 +136,10 @@ describe('UpdatesPanel', () => {
             ],
             count: 2,
             more: false,
+            buckets: [
+              { key: '2026', label: '2026', offset: 0, count: 1 },
+              { key: '2027', label: '2027', offset: 1, count: 1 },
+            ],
           });
         }
         if (url.pathname === '/vndbserve/vn') {
@@ -172,6 +176,10 @@ describe('UpdatesPanel', () => {
             ],
             count: 2,
             more: false,
+            buckets: [
+              { key: '2026', label: '2026', offset: 0, count: 1 },
+              { key: '2027', label: '2027', offset: 1, count: 1 },
+            ],
           });
         }
         if (url.pathname === '/vndbserve/release') {
@@ -215,6 +223,10 @@ describe('UpdatesPanel', () => {
       '/u/collections/10',
     );
 
+    // Updates uses a virtualized timeline with a Year Scrubber instead of Pagination.
+    expect(screen.queryByRole('navigation', { name: 'Pages' })).not.toBeInTheDocument();
+    expect(screen.getByRole('navigation', { name: 'Jump to year' })).toBeInTheDocument();
+
     // Selecting spans all month groups on the page (both v12 and v14).
     await userEvent.click(screen.getByRole('button', { name: /^Select$/ }));
     await userEvent.click(screen.getByRole('button', { name: 'Select this page' }));
@@ -232,7 +244,132 @@ describe('UpdatesPanel', () => {
     expect(screen.getByRole('link', { name: 'Next A' })).toHaveAttribute('href', '/v12');
 
     await waitFor(() => {
-      expect(calls.some(c => c.path === '/vndbserve/updates' && c.body?.target === 'r')).toBe(true);
+      expect(
+        calls.some(
+          c =>
+            c.path === '/vndbserve/updates' &&
+            c.body?.target === 'r' &&
+            c.body?.offset === 0 &&
+            c.body?.include_buckets === true,
+        ),
+      ).toBe(true);
     });
+  });
+
+  it('jumps directly to an older year chunk via the Year Scrubber and retries failed chunks', async () => {
+    mockSession = {
+      status: 'in',
+      user: { id: 1, username: 'reader', email: null, is_admin: false, created_at: '' },
+    };
+    const updateCalls: Record<string, unknown>[] = [];
+    let failChunk2Once = true;
+
+    const makeVn = (id: string, title: string, released: string) => ({
+      id,
+      title,
+      alttitle: null,
+      released,
+      rating: 80,
+      votecount: 10,
+      length: null,
+      length_minutes: null,
+      languages: ['ja'],
+      platforms: ['win'],
+      devstatus: 0,
+      image: null,
+    });
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+        const url = new URL(String(input), 'http://x');
+        const body = init?.body
+          ? (JSON.parse(String(init.body)) as Record<string, unknown>)
+          : undefined;
+
+        if (url.pathname === '/userserve/collections') {
+          return json({
+            results: [{ id: 10, type: 'p', name: 'Studios', count: 1, created_at: '2026-01-01' }],
+          });
+        }
+        if (url.pathname === '/userserve/collections/10/items') {
+          return json({
+            items: [{ id: 'p24', marked_at: '2026-01-01', rating: null }],
+            count: 1,
+          });
+        }
+        if (url.pathname === '/vndbserve/updates') {
+          updateCalls.push(body ?? {});
+          const offset = Number(body?.offset ?? 0);
+          if (offset === 0) {
+            return json({
+              results: Array.from({ length: 24 }, (_, i) => ({
+                id: `v${100 + i}`,
+                date: '2026-05-01',
+                created: '2026-01-01',
+                because: [{ id: 'p24', name: 'Key', original: null, detail: 'developer' }],
+                total_reasons: 1,
+              })),
+              count: 60,
+              more: true,
+              buckets: [
+                { key: '2026', label: '2026', offset: 0, count: 30 },
+                { key: '2024', label: '2024', offset: 30, count: 20 },
+                { key: '2020', label: '2020', offset: 50, count: 10 },
+              ],
+            });
+          }
+          if (offset === 48) {
+            if (failChunk2Once) {
+              failChunk2Once = false;
+              return json({ error: 'temporary chunk error' }, 500);
+            }
+            return json({
+              results: Array.from({ length: 12 }, (_, i) => ({
+                id: `v${200 + i}`,
+                date: i < 2 ? '2024-01-10' : '2020-08-15',
+                created: '2020-01-01',
+                because: [{ id: 'p24', name: 'Key', original: null, detail: 'developer' }],
+                total_reasons: 1,
+              })),
+              count: 60,
+              more: false,
+            });
+          }
+          return json({ results: [], count: 60, more: false });
+        }
+        if (url.pathname === '/vndbserve/vn') {
+          const ids = (url.searchParams.get('id') ?? '').split(',').filter(Boolean);
+          return json({
+            results: ids.map(id =>
+              makeVn(id, id === 'v202' ? 'Classic 2020 Title' : `Title ${id}`, '2020-08-15'),
+            ),
+            count: ids.length,
+            more: false,
+          });
+        }
+        return json({});
+      }),
+    );
+
+    render(<UpdatesPanel scope={{ kind: 'list', id: 10 }} params={{ view: 'recent' }} />);
+    expect(await screen.findByText('Title v100')).toBeVisible();
+
+    const scrubber = screen.getByRole('navigation', { name: 'Jump to year' });
+    const btn2026 = scrubber.querySelector<HTMLButtonElement>('button[data-bucket-key="2026"]')!;
+    const btn2020 = scrubber.querySelector<HTMLButtonElement>('button[data-bucket-key="2020"]')!;
+    expect(btn2026).toHaveAttribute('aria-current', 'true');
+
+    // Clicking 2020 jumps directly to chunk 2 (offset 48) without loading chunk 1 (offset 24).
+    await userEvent.click(btn2020);
+    expect(await screen.findByText('temporary chunk error')).toBeVisible();
+    expect(btn2020).toHaveAttribute('aria-current', 'true');
+    expect(updateCalls.some(c => c.offset === 24)).toBe(false);
+    expect(updateCalls.some(c => c.offset === 48 && !c.include_buckets)).toBe(true);
+
+    // Retry recovers the failed chunk and displays the 2020 heading and entry.
+    await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(await screen.findByText('Classic 2020 Title')).toBeVisible();
+    expect(screen.getByRole('heading', { name: '2020-08' })).toBeVisible();
   });
 });

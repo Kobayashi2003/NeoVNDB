@@ -339,7 +339,9 @@ export interface UpdatesRequest {
   no_mtl?: boolean;
   lang?: string;
   page?: number;
+  offset?: number;
   limit?: number;
+  include_buckets?: boolean;
 }
 
 export interface UpdateReason {
@@ -358,10 +360,18 @@ export interface UpdateItem {
   total_reasons: number;
 }
 
+export interface UpdateBucket {
+  key: string;
+  label: string;
+  offset: number;
+  count: number;
+}
+
 export interface UpdatesPage {
   results: UpdateItem[];
   count: number;
   more: boolean;
+  buckets?: UpdateBucket[];
 }
 
 /** Collection-based update timeline (`POST /updates`). */

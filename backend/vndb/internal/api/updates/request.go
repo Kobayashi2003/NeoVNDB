@@ -59,44 +59,47 @@ const maxLangs = 32
 
 // Input is the JSON request body accepted by POST /updates.
 type Input struct {
-	Source   string   `json:"source"`
-	Target   string   `json:"target"`
-	IDs      []string `json:"ids"`
-	Exclude  []string `json:"exclude"`
-	View     string   `json:"view"`
-	Dates    string   `json:"dates"`
-	Today    string   `json:"today"`
-	Role     string   `json:"role"`
-	Direct   bool     `json:"direct"`
-	Spoiler  int      `json:"spoiler"`
-	Official bool     `json:"official"`
-	NoMTL    bool     `json:"no_mtl"`
-	Lang     string   `json:"lang"`
-	Page     int      `json:"page"`
-	Limit    int      `json:"limit"`
+	Source         string   `json:"source"`
+	Target         string   `json:"target"`
+	IDs            []string `json:"ids"`
+	Exclude        []string `json:"exclude"`
+	View           string   `json:"view"`
+	Dates          string   `json:"dates"`
+	Today          string   `json:"today"`
+	Role           string   `json:"role"`
+	Direct         bool     `json:"direct"`
+	Spoiler        int      `json:"spoiler"`
+	Official       bool     `json:"official"`
+	NoMTL          bool     `json:"no_mtl"`
+	Lang           string   `json:"lang"`
+	Page           int      `json:"page"`
+	Offset         *int     `json:"offset"`
+	Limit          int      `json:"limit"`
+	IncludeBuckets bool     `json:"include_buckets"`
 }
 
 // Spec is a validated, canonicalised update request ready to run and cache.
 type Spec struct {
-	Source   string
-	Target   string
-	IDs      []int32
-	Exclude  []int32
-	View     string
-	Dates    string
-	Today    int32
-	Role     string
-	Direct   bool
-	Spoiler  int
-	Official bool
-	NoMTL    bool
-	Langs    []string
-	Page     int
-	Limit    int
+	Source         string
+	Target         string
+	IDs            []int32
+	Exclude        []int32
+	View           string
+	Dates          string
+	Today          int32
+	Role           string
+	Direct         bool
+	Spoiler        int
+	Official       bool
+	NoMTL          bool
+	Langs          []string
+	offset         int
+	Limit          int
+	IncludeBuckets bool
 }
 
-// Offset is the SQL OFFSET for this page.
-func (s *Spec) Offset() int { return (s.Page - 1) * s.Limit }
+// Offset is the 0-based SQL OFFSET for this slice.
+func (s *Spec) Offset() int { return s.offset }
 
 // allowedTargets defines the supported (source, target) pairs.
 var allowedTargets = map[string]map[string]bool{
@@ -193,14 +196,8 @@ func Parse(in Input, lim query.Limits, now time.Time) (*Spec, error) {
 		return nil, err
 	}
 
-	// Bound both to int32 (matching query.Parse) so (page-1)*limit cannot
-	// overflow signed 64-bit int into a negative OFFSET.
-	page := in.Page
-	if page == 0 {
-		page = 1
-	}
-	if page < 1 || page > math.MaxInt32 {
-		return nil, query.BadRequest("page must be a positive number")
+	if in.Offset != nil && in.Page != 0 {
+		return nil, query.BadRequest("offset and page may not both be set")
 	}
 
 	limit := in.Limit
@@ -217,22 +214,41 @@ func Parse(in Input, lim query.Limits, now time.Time) (*Spec, error) {
 		return nil, query.BadRequest("limit may not exceed %d", lim.MaxPageSize)
 	}
 
+	// Bound page/offset to int32 so SQL OFFSET can never overflow or go negative.
+	var offset int
+	if in.Offset != nil {
+		if *in.Offset < 0 || *in.Offset > math.MaxInt32 {
+			return nil, query.BadRequest("offset must be a non-negative number")
+		}
+		offset = *in.Offset
+	} else {
+		page := in.Page
+		if page == 0 {
+			page = 1
+		}
+		if page < 1 || page > math.MaxInt32 {
+			return nil, query.BadRequest("page must be a positive number")
+		}
+		offset = (page - 1) * limit
+	}
+
 	return &Spec{
-		Source:   in.Source,
-		Target:   in.Target,
-		IDs:      ids,
-		Exclude:  exclude,
-		View:     view,
-		Dates:    dates,
-		Today:    today,
-		Role:     role,
-		Direct:   in.Direct,
-		Spoiler:  in.Spoiler,
-		Official: in.Official,
-		NoMTL:    in.NoMTL,
-		Langs:    langs,
-		Page:     page,
-		Limit:    limit,
+		Source:         in.Source,
+		Target:         in.Target,
+		IDs:            ids,
+		Exclude:        exclude,
+		View:           view,
+		Dates:          dates,
+		Today:          today,
+		Role:           role,
+		Direct:         in.Direct,
+		Spoiler:        in.Spoiler,
+		Official:       in.Official,
+		NoMTL:          in.NoMTL,
+		Langs:          langs,
+		offset:         offset,
+		Limit:          limit,
+		IncludeBuckets: in.IncludeBuckets,
 	}, nil
 }
 
@@ -330,7 +346,7 @@ func (s *Spec) Canonical(lim query.Limits) string {
 		s.Source, s.Target, s.View, s.Dates, strconv.Itoa(int(s.Today)),
 		s.Role, strconv.FormatBool(s.Direct), strconv.Itoa(s.Spoiler),
 		strconv.FormatBool(s.Official), strconv.FormatBool(s.NoMTL),
-		strconv.Itoa(s.Page), strconv.Itoa(s.Limit),
+		strconv.Itoa(s.offset), strconv.Itoa(s.Limit), strconv.FormatBool(s.IncludeBuckets),
 		strconv.Itoa(lim.MaxIDs), strconv.Itoa(lim.MaxPageSize),
 	)
 	for _, id := range s.IDs {

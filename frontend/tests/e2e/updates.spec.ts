@@ -75,6 +75,8 @@ test('updates index page and dedicated feeds track producers, VNs, and traits wi
   // Switch to Recent view -> shows month-grouped VNs with clickable producer attribution.
   await page.getByRole('radio', { name: 'Recent' }).click();
   await expect(page).toHaveURL(/view=recent/);
+  await expect(page.locator('[data-virtual-timeline]')).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Pages' })).toHaveCount(0);
   await expect(page.locator('[data-results] h2').first()).toBeVisible();
   await expect(page.locator('[data-results] a[href="/p24"]').first()).toBeVisible();
 
@@ -83,6 +85,37 @@ test('updates index page and dedicated feeds track producers, VNs, and traits wi
   await expect(page).toHaveURL(/target=r/);
   await expect(page.locator('[data-results] a[href^="/r"]').first()).toBeVisible();
   await expect(page.locator('[data-results] a[href^="/v"]').first()).toBeVisible();
+
+  // Multi-year feed renders the right-edge Year Scrubber; jumping to the oldest
+  // year fetches its chunk directly via offset and lands on that year's section.
+  const scrubber = page.getByRole('navigation', { name: 'Jump to year' });
+  await expect(scrubber).toBeVisible();
+  const oldestBtn = scrubber.locator('button[data-bucket-key]').last();
+  const oldestKey = (await oldestBtn.getAttribute('data-bucket-key'))!;
+  expect(oldestKey).toMatch(/^\d{4}$/);
+
+  const jumped = page.waitForResponse(res => {
+    if (!res.url().includes('/vndbserve/updates') || res.request().method() !== 'POST')
+      return false;
+    try {
+      const body = JSON.parse(res.request().postData() ?? '{}') as { offset?: number };
+      return typeof body.offset === 'number' && body.offset > 0;
+    } catch {
+      return false;
+    }
+  });
+  await oldestBtn.click();
+  await jumped;
+  await expect(oldestBtn).toHaveAttribute('aria-current', 'true');
+  await expect(
+    page.locator('[data-virtual-timeline] h2', { hasText: new RegExp(`^${oldestKey}`) }).first(),
+  ).toBeVisible();
+
+  // No horizontal overflow with the right-edge Year Scrubber mounted.
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  expect(overflow).toBeLessThanOrEqual(1);
 
   // Switch via left sidebar to Followed VNs -> Related VNs.
   await nav.getByRole('link', { name: /Followed VNs/ }).click();
@@ -100,4 +133,38 @@ test('updates index page and dedicated feeds track producers, VNs, and traits wi
   await page.getByRole('radio', { name: 'Recent VN' }).click();
   await expect(page).toHaveURL(/view=recent_vn/);
   await expect(page.locator('[data-results] a[href^="/c"]').first()).toBeVisible();
+});
+
+test('updates uses the toolbar Jump-to-Year menu on narrow phones without overflow', async ({
+  page,
+  member: user,
+}) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  const prod = (await (
+    await user.call('POST', '/collections', { type: 'p', name: 'Phone studios' })
+  ).json()) as { id: number };
+  await user.call('POST', `/collections/${prod.id}/marks/add`, { items: ['p24'] });
+
+  await page.goto(`/u/updates/${prod.id}?target=r&view=recent`);
+  await expect(page.locator('[data-virtual-timeline]')).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Jump to year' })).toBeHidden();
+
+  const yearPicker = page.getByRole('button', { name: /^Jump to year:/ });
+  await expect(yearPicker).toBeVisible();
+  await yearPicker.click();
+
+  const targetOption = yearPicker.locator('..').locator('button[aria-pressed]').last();
+  await expect(targetOption).toBeVisible();
+  const chosenYear = ((await targetOption.locator('span.truncate').textContent()) ?? '').trim();
+  expect(chosenYear).toMatch(/^\d{4}$/);
+
+  await targetOption.click();
+  await expect(
+    page.locator('[data-virtual-timeline] h2', { hasText: new RegExp(`^${chosenYear}`) }).first(),
+  ).toBeVisible();
+
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  expect(overflow).toBeLessThanOrEqual(1);
 });

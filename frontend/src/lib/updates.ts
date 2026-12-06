@@ -1,7 +1,7 @@
 /** Pure state, grouping, and label helpers for the collection-based Updates
  *  page (/u/updates). */
 
-import type { UpdateItem, UpdateReason } from './api';
+import type { UpdateBucket, UpdateItem, UpdateReason } from './api';
 import { enumLabel, VN_RELATION } from './enums';
 import { one, type Params } from './href';
 import type { Collection } from './user';
@@ -111,7 +111,6 @@ export interface UpdatesState {
   noMtl: boolean;
   lang: string;
   hideOwned: boolean;
-  page: number;
 }
 
 /** Local calendar date YYYY-MM-DD so "Upcoming" vs "Recent" agrees with the
@@ -168,7 +167,6 @@ export function resolveUpdatesState(
   const noMtl = target === 'r' && one(params, 'nomtl') === '1';
   const lang = target === 'r' ? (one(params, 'lang') ?? '') : '';
   const hideOwned = one(params, 'hide') === '1';
-  const page = Math.max(1, Number(one(params, 'page')) || 1);
 
   return {
     source,
@@ -182,7 +180,6 @@ export function resolveUpdatesState(
     noMtl,
     lang,
     hideOwned,
-    page,
   };
 }
 
@@ -216,12 +213,12 @@ export function groupKey(item: UpdateItem, view: TimeView): { key: string; label
 export interface TimelineGroup<T> {
   key: string;
   label: string;
-  entries: { meta: UpdateItem; row: T }[];
+  entries: T[];
 }
 
-/** Groups already-ordered page entries under consecutive date/month headings. */
-export function groupEntries<T>(
-  entries: { meta: UpdateItem; row: T }[],
+/** Groups already-ordered timeline entries under consecutive date/month headings. */
+export function groupEntries<T extends { meta: UpdateItem }>(
+  entries: T[],
   view: TimeView,
 ): TimelineGroup<T>[] {
   const groups: TimelineGroup<T>[] = [];
@@ -235,6 +232,64 @@ export function groupEntries<T>(
     }
   }
   return groups;
+}
+
+/** Returns the year bucket containing 0-based `index`, clamped to the ends. */
+export function bucketAtIndex(
+  buckets: readonly UpdateBucket[],
+  index: number,
+): UpdateBucket | null {
+  if (buckets.length === 0) return null;
+  if (index <= buckets[0].offset) return buckets[0];
+  const last = buckets[buckets.length - 1];
+  if (index >= last.offset) return last;
+
+  let lo = 0;
+  let hi = buckets.length - 1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >>> 1;
+    const b = buckets[mid];
+    if (index < b.offset) {
+      hi = mid - 1;
+    } else if (index >= b.offset + b.count) {
+      lo = mid + 1;
+    } else {
+      return b;
+    }
+  }
+  return buckets[Math.max(0, Math.min(buckets.length - 1, hi))];
+}
+
+/** Chooses which bucket keys show a permanent text label along the vertical
+ *  scrubber so long multi-decade timelines stay legible without crowding.
+ *  Always keeps the first and last buckets; intermediate ticks stay interactive
+ *  and reveal their year on hover, drag, or active highlight. */
+export function selectScrubberLabels(
+  buckets: readonly UpdateBucket[],
+  maxLabels = 12,
+): Set<string> {
+  const out = new Set<string>();
+  const n = buckets.length;
+  if (n === 0) return out;
+  if (n <= maxLabels || maxLabels <= 2) {
+    if (n <= maxLabels) {
+      for (const b of buckets) out.add(b.key);
+    } else {
+      out.add(buckets[0].key);
+      out.add(buckets[n - 1].key);
+    }
+    return out;
+  }
+
+  out.add(buckets[0].key);
+  out.add(buckets[n - 1].key);
+  const innerSlots = maxLabels - 2;
+  const span = n - 1;
+  for (let i = 1; i <= innerSlots; i++) {
+    const idx = Math.round((i * span) / (innerSlots + 1));
+    if (idx > 0 && idx < n - 1) out.add(buckets[idx].key);
+  }
+  return out;
 }
 
 /** Human-readable qualifier beside a reason link ("dev", "CV", "Sequel", ...). */

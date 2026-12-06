@@ -1,8 +1,7 @@
-/** Grouped timeline cards and release rows for /u/updates, each carrying
- *  clickable attribution links back to the matched collection items. */
+/** Grouped timeline cards, release rows, and chunk placeholders for /u/updates,
+ *  each carrying clickable attribution links back to the matched collection items. */
 'use client';
 
-import { useEffect } from 'react';
 import Link from 'next/link';
 import type { UpdateItem, UpdateReason } from '@/lib/api';
 import { enumLabel } from '@/lib/enums';
@@ -21,26 +20,31 @@ import type { CharacterRow, UpdateReleaseRow, VNRow } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { usePrefs } from '@/hooks/usePrefs';
 import { AgeRating } from '@/components/ui/AgeRating';
+import { actionButton } from '@/components/ui/Field';
 import { Icon } from '@/components/ui/Icon';
 import { Name } from '@/components/ui/Name';
 import { Selectable } from '@/components/ui/Selection';
-import { surface } from '@/components/ui/Surface';
+import { Placeholder, surface } from '@/components/ui/Surface';
 import { useSelection } from '@/components/results/Collecting';
-import { CharacterCard, VNCard } from '@/components/results/ResultCards';
+import { CharacterCard, COVER, PORTRAIT, VNCard } from '@/components/results/ResultCards';
 
 // One column wider per tile than Results's 7-col grid so the 2-line clickable
-// attribution caption under each card stays readable alongside the left sidebar.
-const GRID =
+// attribution caption under each card stays readable alongside the left sidebar
+// and the right-edge Year Scrubber.
+export const TIMELINE_GRID =
   'grid grid-cols-2 items-stretch gap-3 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6';
 
 export type HydratedRow = VNRow | CharacterRow | UpdateReleaseRow;
 
 export interface TimelineEntry {
+  /** 0-based position in the full sorted backend timeline (matches POST /updates offset). */
+  index: number;
   meta: UpdateItem;
   row: HydratedRow;
 }
 
-export function UpdateTimeline({
+/** Renders a contiguous run of ready timeline entries grouped by date/month. */
+export function TimelineGroups({
   source,
   target,
   view,
@@ -52,75 +56,157 @@ export function UpdateTimeline({
   entries: TimelineEntry[];
 }) {
   const selection = useSelection();
-  const pageKey = entries.map(e => e.meta.id).join(',');
-  const showing = selection?.showing;
-
-  // Report all IDs on this page at once across every month group so
-  // "Select this page" covers the whole page rather than only the last group.
-  useEffect(() => {
-    showing?.(pageKey ? pageKey.split(',') : []);
-    return () => {
-      showing?.([]);
-    };
-  }, [showing, pageKey]);
-
   const groups = groupEntries(entries, view);
   const grid = target !== 'r';
 
   return (
     <div className="flex flex-col gap-6">
-      {groups.map(group => (
-        <section key={group.key} className="flex flex-col gap-3">
-          <div className="flex items-center gap-3">
-            <h2 className="shrink-0 text-xs font-semibold tabular-nums text-muted">
-              {group.label}
-            </h2>
-            <span className="h-px flex-1 bg-white/5" aria-hidden />
-          </div>
+      {groups.map(group => {
+        const firstIdx = group.entries[0]?.index;
+        return (
+          <section
+            key={`${group.key}-${firstIdx ?? 0}`}
+            data-section-start={firstIdx}
+            className="flex flex-col gap-3"
+          >
+            <div className="flex items-center gap-3">
+              <h2 className="shrink-0 text-xs font-semibold tabular-nums text-muted">
+                {group.label}
+              </h2>
+              <span className="h-px flex-1 bg-white/5" aria-hidden />
+            </div>
 
-          {grid ? (
-            <div className={GRID}>
-              {group.entries.map(({ meta, row }) => (
-                <div key={meta.id} className="flex min-w-0 flex-col gap-1">
-                  <Selectable
-                    active={!!selection}
-                    on={!!selection?.chosen.includes(meta.id)}
-                    grid
-                    onToggle={() => selection?.toggle(meta.id)}
+            {grid ? (
+              <div className={TIMELINE_GRID}>
+                {group.entries.map(({ index, meta, row }) => (
+                  <div
+                    key={meta.id}
+                    data-entry-index={index}
+                    className="flex min-w-0 flex-col gap-1"
                   >
-                    {target === 'v' ? (
-                      <VNCard row={row as VNRow} sort="released" />
-                    ) : (
-                      <CharacterCard row={row as CharacterRow} />
-                    )}
-                  </Selectable>
-                  <CardCaption source={source} target={target} view={view} meta={meta} />
+                    <Selectable
+                      active={!!selection}
+                      on={!!selection?.chosen.includes(meta.id)}
+                      grid
+                      onToggle={() => selection?.toggle(meta.id)}
+                    >
+                      {target === 'v' ? (
+                        <VNCard row={row as VNRow} sort="released" />
+                      ) : (
+                        <CharacterCard row={row as CharacterRow} />
+                      )}
+                    </Selectable>
+                    <CardCaption source={source} target={target} view={view} meta={meta} />
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className={surface('divide-y divide-white/5')}>
+                {group.entries.map(({ index, meta, row }) => (
+                  <div key={meta.id} data-entry-index={index}>
+                    <Selectable
+                      active={!!selection}
+                      on={!!selection?.chosen.includes(meta.id)}
+                      grid={false}
+                      onToggle={() => selection?.toggle(meta.id)}
+                    >
+                      <UpdateReleaseItem
+                        row={row as UpdateReleaseRow}
+                        meta={meta}
+                        source={source}
+                        view={view}
+                      />
+                    </Selectable>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Placeholder geometry for an in-flight virtual timeline chunk. */
+export function ChunkSkeleton({
+  target,
+  count,
+  minHeight,
+}: {
+  target: TargetType;
+  count: number;
+  minHeight: number;
+}) {
+  const shown = Math.max(1, Math.min(count, 12));
+  const ratio = target === 'v' ? COVER : target === 'c' ? PORTRAIT : undefined;
+
+  return (
+    <div
+      data-chunk-loading
+      style={{ minHeight }}
+      className="flex flex-col gap-3"
+      aria-busy="true"
+      aria-label="Loading timeline entries"
+    >
+      <div className="flex items-center gap-3" aria-hidden>
+        <Placeholder className="h-3 w-16 rounded" />
+        <span className="h-px flex-1 bg-white/5" />
+      </div>
+      {ratio ? (
+        <div className={TIMELINE_GRID} aria-hidden>
+          {Array.from({ length: shown }, (_, i) => (
+            <div key={i} className="flex min-w-0 flex-col gap-1">
+              <div className={surface('flex flex-col overflow-hidden')}>
+                <Placeholder className={cn('w-full rounded-none', ratio)} />
+                <div className="flex min-h-14 flex-col gap-1.5 p-2">
+                  <Placeholder className="h-3 w-4/5 rounded" />
+                  <Placeholder className="h-3 w-1/2 rounded" />
                 </div>
-              ))}
+              </div>
+              <Placeholder className="mx-0.5 h-2.5 w-3/4 rounded" />
             </div>
-          ) : (
-            <div className={surface('divide-y divide-white/5')}>
-              {group.entries.map(({ meta, row }) => (
-                <div key={meta.id}>
-                  <Selectable
-                    active={!!selection}
-                    on={!!selection?.chosen.includes(meta.id)}
-                    grid={false}
-                    onToggle={() => selection?.toggle(meta.id)}
-                  >
-                    <UpdateReleaseItem
-                      row={row as UpdateReleaseRow}
-                      meta={meta}
-                      source={source}
-                      view={view}
-                    />
-                  </Selectable>
-                </div>
-              ))}
+          ))}
+        </div>
+      ) : (
+        <div className={surface('divide-y divide-white/5')} aria-hidden>
+          {Array.from({ length: shown }, (_, i) => (
+            <div key={i} className="flex items-center gap-3 px-3 py-3">
+              <Placeholder className="hidden h-3 w-20 rounded sm:block" />
+              <Placeholder className="h-3 w-2/5 rounded" />
+              <Placeholder className="ml-auto h-3 w-16 rounded" />
             </div>
-          )}
-        </section>
-      ))}
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Inline retry panel when a single virtual timeline chunk fails to load. */
+export function ChunkError({
+  message,
+  minHeight,
+  onRetry,
+}: {
+  message: string;
+  minHeight: number;
+  onRetry: () => void;
+}) {
+  return (
+    <div
+      role="alert"
+      style={{ minHeight: Math.min(minHeight, 180) }}
+      className={surface('flex flex-col items-center justify-center gap-2 px-4 py-8 text-center')}
+    >
+      <p className="text-xs text-red-400">{message}</p>
+      <button
+        type="button"
+        onClick={onRetry}
+        className={actionButton({ tone: 'secondary', size: 'sm' })}
+      >
+        Retry
+      </button>
     </div>
   );
 }
@@ -197,7 +283,7 @@ function UpdateReleaseItem({
   const vns = source === 'v' ? [] : (row.vns ?? []);
 
   return (
-    <div className="flex items-baseline gap-3 px-3 py-2 transition-colors hover:bg-white/[0.03]">
+    <div className="flex items-baseline gap-3 px-3 py-2 transition-colors hover:bg-surface-hover">
       <span className="hidden w-24 shrink-0 text-xs text-muted sm:block">{date}</span>
       <span className="hidden w-14 shrink-0 text-xs sm:block">
         <AgeRating minage={row.minage} />

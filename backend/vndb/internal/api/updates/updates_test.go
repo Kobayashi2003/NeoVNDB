@@ -37,6 +37,7 @@ func TestParseAndCanonical(t *testing.T) {
 	}
 
 	// Reordered duplicates must produce the exact same cache key.
+	zero := 0
 	same, err := Parse(Input{
 		Source:  "p",
 		Target:  "v",
@@ -46,12 +47,42 @@ func TestParseAndCanonical(t *testing.T) {
 		Dates:   "known",
 		Today:   "2026-12-03",
 		Role:    "developer",
+		Offset:  &zero,
 	}, lim, now)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 	if spec.Canonical(lim) != same.Canonical(lim) {
 		t.Fatalf("canonical keys differed: %s vs %s", spec.Canonical(lim), same.Canonical(lim))
+	}
+
+	// IncludeBuckets must alter the canonical cache key.
+	withBuckets, err := Parse(Input{
+		Source:         "p",
+		Target:         "v",
+		IDs:            []string{"p1", "p24"},
+		Exclude:        []string{"v11", "v17"},
+		View:           "upcoming",
+		Dates:          "known",
+		Today:          "2026-12-03",
+		Role:           "developer",
+		IncludeBuckets: true,
+	}, lim, now)
+	if err != nil {
+		t.Fatalf("with buckets: %v", err)
+	}
+	if spec.Canonical(lim) == withBuckets.Canonical(lim) {
+		t.Fatalf("include_buckets should yield a distinct cache key")
+	}
+
+	// Non-zero offset maps cleanly without page.
+	off := 48
+	byOffset, err := Parse(Input{Source: "p", Target: "v", IDs: []string{"p1"}, Offset: &off, Limit: 24}, lim, now)
+	if err != nil {
+		t.Fatalf("by offset: %v", err)
+	}
+	if byOffset.Offset() != 48 {
+		t.Fatalf("offset=%d, want 48", byOffset.Offset())
 	}
 
 	// Character defaults to ViewAdded.
@@ -67,6 +98,10 @@ func TestParseAndCanonical(t *testing.T) {
 func TestParseRejections(t *testing.T) {
 	now := time.Date(2026, 12, 3, 12, 0, 0, 0, time.UTC)
 	lim := query.Limits{PageSize: 24, MaxPageSize: 50, MaxIDs: 2}
+
+	neg := -1
+	over := math.MaxInt32 + 1
+	zero := 0
 
 	cases := []struct {
 		name string
@@ -88,6 +123,9 @@ func TestParseRejections(t *testing.T) {
 		{"bad spoiler", Input{Source: "g", Target: "v", IDs: []string{"g1"}, Spoiler: 3}},
 		{"negative page", Input{Source: "p", Target: "v", IDs: []string{"p1"}, Page: -1}},
 		{"overflow page", Input{Source: "p", Target: "v", IDs: []string{"p1"}, Page: math.MaxInt32 + 1}},
+		{"negative offset", Input{Source: "p", Target: "v", IDs: []string{"p1"}, Offset: &neg}},
+		{"overflow offset", Input{Source: "p", Target: "v", IDs: []string{"p1"}, Offset: &over}},
+		{"offset and page both set", Input{Source: "p", Target: "v", IDs: []string{"p1"}, Page: 2, Offset: &zero}},
 		{"limit past ceiling", Input{Source: "p", Target: "v", IDs: []string{"p1"}, Limit: 51}},
 		{"overflow limit", Input{Source: "p", Target: "v", IDs: []string{"p1"}, Limit: math.MaxInt32 + 1}},
 	}

@@ -82,8 +82,8 @@ func (s *Server) openapi(w http.ResponseWriter, r *http.Request) {
 		"responses": ok("Titles, each with its score and the titles it came from"),
 	}}
 	paths["/updates"] = map[string]any{"post": map[string]any{
-		"summary":   "Collection-based update timeline (upcoming, recent, or newly added VNs, releases, or characters) from a set of producers, staff, tags, VNs, or traits",
-		"responses": ok("Paged update ids with dates, created dates, and matching source reasons"),
+		"summary":   "Collection-based update timeline (upcoming, recent, or newly added VNs, releases, or characters) with optional offset positioning and year-bucket index",
+		"responses": ok("Update slice with dates, created dates, matching source reasons, and optional year buckets"),
 	}}
 	paths["/meta/fields/{type}"] = map[string]any{"get": map[string]any{
 		"summary":    "The fields one type offers, with how they nest",

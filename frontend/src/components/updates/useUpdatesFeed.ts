@@ -1,16 +1,24 @@
 /** Data-fetching hook for one collection-based update feed (/u/updates/[scope]).
  *  Reads source & exclusion collection IDs (cached per `lists` snapshot so
  *  switching views/filters never re-fetches unchanged collections while any
- *  collection mutation automatically invalidates), queries POST /updates, and
- *  hydrates the returned page of cards/rows. */
+ *  collection mutation automatically invalidates), fetches the initial timeline
+ *  chunk + year-bucket index, and loads arbitrary 0-based chunks on demand as
+ *  the reader scrolls or scrubs across years. */
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { ApiError, list as fetchList, updates, type UpdatesPage } from '@/lib/api';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ApiError,
+  list as fetchList,
+  updates,
+  type UpdateBucket,
+  type UpdateItem,
+  type UpdatesPage,
+  type UpdatesRequest,
+} from '@/lib/api';
 import { MAX_IDS } from '@/lib/dashboard';
 import { UPDATES_RELEASE_ROW } from '@/lib/fields';
-import { withParams, type Params } from '@/lib/href';
-import { LIST, PAGE_SIZE } from '@/lib/list';
+import { LIST } from '@/lib/list';
 import {
   localToday,
   type DatePrecision,
@@ -20,13 +28,27 @@ import {
   type UpdatesState,
 } from '@/lib/updates';
 import { errorText, items as fetchCollectionItems, type Collection } from '@/lib/user';
-import { useNavigate } from '@/hooks/useNavigate';
 import { usePrefs } from '@/hooks/usePrefs';
 import type { HydratedRow, TimelineEntry } from './UpdateCards';
+
+/** Number of entries per virtual timeline chunk (divisible by 2, 3, 4, and 6 cols). */
+export const CHUNK_SIZE = 24;
+
+export type ChunkState =
+  | { status: 'loading' }
+  | { status: 'ready'; entries: TimelineEntry[] }
+  | { status: 'error'; message: string };
 
 interface CachedList {
   ids: string[];
   total: number;
+}
+
+interface ActiveBase {
+  key: string;
+  req: Omit<UpdatesRequest, 'offset' | 'page' | 'limit' | 'include_buckets'>;
+  target: TargetType;
+  count: number;
 }
 
 export interface FeedResult {
@@ -35,8 +57,9 @@ export interface FeedResult {
   target: TargetType;
   view: TimeView;
   dates: DatePrecision;
-  entries: TimelineEntry[];
   count: number;
+  buckets: UpdateBucket[];
+  chunks: Map<number, ChunkState>;
   sourceCount: number;
   sourceTruncated: boolean;
   excludeTruncated: boolean;
@@ -47,28 +70,46 @@ function messageOf(err: unknown): string {
   return errorText(err);
 }
 
-export function useUpdatesFeed({
-  lists,
-  path,
-  state,
-  params,
-}: {
-  lists: Collection[];
-  path: string;
-  state: UpdatesState;
-  params: Params;
-}) {
-  const navigate = useNavigate();
+async function hydrateItems(
+  target: TargetType,
+  items: UpdateItem[],
+  offset: number,
+): Promise<TimelineEntry[]> {
+  if (items.length === 0) return [];
+  const fields = target === 'r' ? UPDATES_RELEASE_ROW : LIST[target].fields;
+  const hydrated = await fetchList<HydratedRow>(LIST[target].type, {
+    fields,
+    limit: items.length,
+    filters: { id: items.map(item => item.id).join(',') },
+  });
+  const byId = new Map(hydrated.results.map(r => [r.id, r]));
+  const entries: TimelineEntry[] = [];
+  for (let i = 0; i < items.length; i++) {
+    const meta = items[i];
+    const row = byId.get(meta.id);
+    if (row) entries.push({ index: offset + i, meta, row });
+  }
+  return entries;
+}
+
+export function useUpdatesFeed({ lists, state }: { lists: Collection[]; state: UpdatesState }) {
   const { spoiler } = usePrefs();
   const today = useMemo(() => localToday(), []);
 
   // Scoped to the `lists` snapshot identity: fast zero-refetch hits across
-  // filter/view/page changes, and automatic invalidation whenever
+  // filter/view changes, and automatic invalidation whenever
   // refreshCollections() delivers a new `lists` array (even if count stays equal).
   const listCache = useRef(new WeakMap<Collection[], Map<number, Promise<CachedList>>>());
 
   const [held, setHeld] = useState<FeedResult | null>(null);
   const [error, setError] = useState<{ key: string; message: string } | null>(null);
+
+  // Per-feed tracking for on-demand chunk loading without re-fetching resolved
+  // collection IDs or looping failed chunks on scroll.
+  const baseRef = useRef<ActiveBase | null>(null);
+  const inFlightRef = useRef(new Set<number>());
+  const readyRef = useRef(new Set<number>());
+  const failedRef = useRef(new Set<number>());
 
   const sourceLists = useMemo(
     () =>
@@ -100,12 +141,15 @@ export function useUpdatesFeed({
     state.noMtl ? '1' : '0',
     state.lang,
     state.hideOwned ? '1' : '0',
-    state.page,
     today,
   ].join('|');
 
   useEffect(() => {
     let live = true;
+    baseRef.current = null;
+    inFlightRef.current = new Set();
+    readyRef.current = new Set();
+    failedRef.current = new Set();
 
     let bucket = listCache.current.get(lists);
     if (!bucket) {
@@ -137,17 +181,21 @@ export function useUpdatesFeed({
 
       if (sourceIds.length === 0) {
         return {
-          key: want,
-          source: state.source,
-          target: state.target,
-          view: state.view,
-          dates: state.dates,
-          entries: [],
-          count: 0,
-          sourceCount: 0,
-          sourceTruncated: false,
-          excludeTruncated: false,
-        } satisfies FeedResult;
+          result: {
+            key: want,
+            source: state.source,
+            target: state.target,
+            view: state.view,
+            dates: state.dates,
+            count: 0,
+            buckets: [],
+            chunks: new Map(),
+            sourceCount: 0,
+            sourceTruncated: false,
+            excludeTruncated: false,
+          } satisfies FeedResult,
+          base: null as ActiveBase | null,
+        };
       }
 
       let excludeIds: string[] | undefined;
@@ -160,7 +208,7 @@ export function useUpdatesFeed({
         if (allOwned.length > 0) excludeIds = allOwned.slice(0, MAX_IDS);
       }
 
-      const feed: UpdatesPage = await updates({
+      const reqBase: ActiveBase['req'] = {
         source: state.source,
         target: state.target,
         ids: sourceIds,
@@ -174,62 +222,48 @@ export function useUpdatesFeed({
         official: state.official || undefined,
         no_mtl: state.noMtl || undefined,
         lang: state.lang || undefined,
-        page: state.page,
-        limit: PAGE_SIZE,
+      };
+
+      const feed: UpdatesPage = await updates({
+        ...reqBase,
+        offset: 0,
+        limit: CHUNK_SIZE,
+        include_buckets: true,
       });
 
-      if (feed.results.length === 0) {
-        const last = Math.max(1, Math.ceil(feed.count / PAGE_SIZE));
-        if (state.page > last && feed.count > 0) {
-          if (live) {
-            navigate.replace(withParams(path, params, { page: last === 1 ? null : String(last) }));
-          }
-          return null;
-        }
-        return {
+      const entries = await hydrateItems(state.target, feed.results, 0);
+      const chunks = new Map<number, ChunkState>();
+      if (feed.count > 0) {
+        chunks.set(0, { status: 'ready', entries });
+      }
+
+      return {
+        result: {
           key: want,
           source: state.source,
           target: state.target,
           view: state.view,
           dates: state.dates,
-          entries: [],
           count: feed.count,
+          buckets: feed.buckets ?? [],
+          chunks,
           sourceCount: sourceIds.length,
           sourceTruncated,
           excludeTruncated,
-        } satisfies FeedResult;
-      }
-
-      const fields = state.target === 'r' ? UPDATES_RELEASE_ROW : LIST[state.target].fields;
-      const hydrated = await fetchList<HydratedRow>(LIST[state.target].type, {
-        fields,
-        limit: feed.results.length,
-        filters: { id: feed.results.map(item => item.id).join(',') },
-      });
-      const byId = new Map(hydrated.results.map(r => [r.id, r]));
-      const entries: TimelineEntry[] = feed.results
-        .map(meta => {
-          const row = byId.get(meta.id);
-          return row ? { meta, row } : null;
-        })
-        .filter((e): e is TimelineEntry => e !== null);
-
-      return {
-        key: want,
-        source: state.source,
-        target: state.target,
-        view: state.view,
-        dates: state.dates,
-        entries,
-        count: feed.count,
-        sourceCount: sourceIds.length,
-        sourceTruncated,
-        excludeTruncated,
-      } satisfies FeedResult;
+        } satisfies FeedResult,
+        base: {
+          key: want,
+          req: reqBase,
+          target: state.target,
+          count: feed.count,
+        } satisfies ActiveBase,
+      };
     })().then(
       got => {
-        if (!live || !got) return;
-        setHeld(got);
+        if (!live) return;
+        baseRef.current = got.base;
+        if (got.result.chunks.has(0)) readyRef.current.add(0);
+        setHeld(got.result);
         setError(null);
       },
       err => {
@@ -240,14 +274,63 @@ export function useUpdatesFeed({
     return () => {
       live = false;
     };
-    // `want` + `lists` capture every request input; sourceLists/ownedTargetLists/params mirror them.
+    // `want` + `lists` capture every request input; sourceLists/ownedTargetLists mirror them.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [want, lists]);
+
+  const loadChunk = useCallback((chunkIndex: number, retry = false) => {
+    const base = baseRef.current;
+    if (!base) return;
+    if (chunkIndex < 0 || chunkIndex * CHUNK_SIZE >= base.count) return;
+    if (readyRef.current.has(chunkIndex) || inFlightRef.current.has(chunkIndex)) return;
+    if (!retry && failedRef.current.has(chunkIndex)) return;
+
+    const feedKey = base.key;
+    inFlightRef.current.add(chunkIndex);
+    failedRef.current.delete(chunkIndex);
+
+    setHeld(cur => {
+      if (!cur || cur.key !== feedKey) return cur;
+      const next = new Map(cur.chunks);
+      next.set(chunkIndex, { status: 'loading' });
+      return { ...cur, chunks: next };
+    });
+
+    const offset = chunkIndex * CHUNK_SIZE;
+    updates({ ...base.req, offset, limit: CHUNK_SIZE })
+      .then(feed => hydrateItems(base.target, feed.results, offset))
+      .then(
+        entries => {
+          if (baseRef.current?.key !== feedKey) return;
+          inFlightRef.current.delete(chunkIndex);
+          readyRef.current.add(chunkIndex);
+          setHeld(cur => {
+            if (!cur || cur.key !== feedKey) return cur;
+            const next = new Map(cur.chunks);
+            next.set(chunkIndex, { status: 'ready', entries });
+            return { ...cur, chunks: next };
+          });
+        },
+        err => {
+          if (baseRef.current?.key !== feedKey) return;
+          inFlightRef.current.delete(chunkIndex);
+          failedRef.current.add(chunkIndex);
+          const message = messageOf(err);
+          setHeld(cur => {
+            if (!cur || cur.key !== feedKey) return cur;
+            const next = new Map(cur.chunks);
+            next.set(chunkIndex, { status: 'error', message });
+            return { ...cur, chunks: next };
+          });
+        },
+      );
+  }, []);
 
   return {
     held,
     stale: !!held && held.key !== want,
     error: error?.key === want ? error.message : null,
     hasOwnedTargets: ownedTargetLists.length > 0,
+    loadChunk,
   };
 }

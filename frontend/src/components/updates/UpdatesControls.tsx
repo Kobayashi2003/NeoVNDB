@@ -2,6 +2,7 @@
 'use client';
 
 import { useMemo } from 'react';
+import type { UpdateBucket } from '@/lib/api';
 import { enumLabel } from '@/lib/enums';
 import { rowKeys } from '@/lib/rowKeys';
 import {
@@ -14,21 +15,31 @@ import {
   type SourceRole,
   type UpdatesState,
 } from '@/lib/updates';
+import { cn } from '@/lib/utils';
 import { ChoiceMenu, type MenuChoice } from '@/components/ui/ChoiceMenu';
 import { ControlLabel } from '@/components/ui/ControlLabel';
 import { pill } from '@/components/ui/Pill';
 import { StickyBar } from '@/components/ui/StickyBar';
+import { YearJumpMenu } from './UpdatesScrubber';
 
 export function UpdatesControls({
   path,
   state,
   hasOwnedTargets,
+  buckets,
+  activeBucketKey,
+  barRef,
   onQuery,
+  onJump,
 }: {
   path: string;
   state: UpdatesState;
   hasOwnedTargets: boolean;
+  buckets: UpdateBucket[];
+  activeBucketKey: string;
+  barRef?: (el: HTMLDivElement | null) => void;
   onQuery: (patch: Record<string, string | null>) => void;
+  onJump: (bucket: UpdateBucket) => void;
 }) {
   const views = viewsFor(state.target);
 
@@ -50,7 +61,7 @@ export function UpdatesControls({
     hasOwnedTargets;
 
   return (
-    <StickyBar column stillName={`controls${path}`}>
+    <StickyBar column stillName={`controls${path}`} barRef={barRef}>
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
         <div
           className="flex flex-wrap items-center gap-1"
@@ -81,9 +92,9 @@ export function UpdatesControls({
           })}
         </div>
 
-        {hasFilters && (
-          <div className="flex flex-wrap items-center gap-1">
-            <ControlLabel>Filter</ControlLabel>
+        {(hasFilters || buckets.length >= 2) && (
+          <div className={cn('flex flex-wrap items-center gap-1', !hasFilters && 'md:hidden')}>
+            {hasFilters && <ControlLabel>Filter</ControlLabel>}
 
             {state.view === 'upcoming' && (
               <ChoiceMenu<DatePrecision>
@@ -157,6 +168,8 @@ export function UpdatesControls({
                 onClick={() => onQuery({ hide: state.hideOwned ? null : '1' })}
               />
             )}
+
+            <YearJumpMenu buckets={buckets} activeKey={activeBucketKey} onJump={onJump} />
           </div>
         )}
       </div>

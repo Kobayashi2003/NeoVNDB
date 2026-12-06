@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  bucketAtIndex,
   groupEntries,
   groupKey,
   localToday,
@@ -8,6 +9,7 @@ import {
   reasonName,
   resolveUpdatesState,
   scopePath,
+  selectScrubberLabels,
 } from '@/lib/updates';
 import type { Collection } from '@/lib/user';
 
@@ -106,7 +108,6 @@ describe('resolveUpdatesState', () => {
       noMtl: true,
       lang: 'zh-Hans',
       hideOwned: true,
-      page: 2,
     });
   });
 });
@@ -183,5 +184,41 @@ describe('reason formatting & localToday', () => {
 
   it('formats local calendar dates as YYYY-MM-DD', () => {
     expect(localToday(new Date(2026, 11, 3))).toBe('2026-12-03');
+  });
+});
+
+describe('bucketAtIndex & selectScrubberLabels', () => {
+  const buckets = [
+    { key: '2026', label: '2026', offset: 0, count: 10 },
+    { key: '2025', label: '2025', offset: 10, count: 25 },
+    { key: '2024', label: '2024', offset: 35, count: 15 },
+    { key: 'unknown', label: 'Unknown', offset: 50, count: 4 },
+  ];
+
+  it('finds the bucket containing any 0-based index and clamps endpoints', () => {
+    expect(bucketAtIndex([], 0)).toBeNull();
+    expect(bucketAtIndex(buckets, -5)?.key).toBe('2026');
+    expect(bucketAtIndex(buckets, 0)?.key).toBe('2026');
+    expect(bucketAtIndex(buckets, 9)?.key).toBe('2026');
+    expect(bucketAtIndex(buckets, 10)?.key).toBe('2025');
+    expect(bucketAtIndex(buckets, 34)?.key).toBe('2025');
+    expect(bucketAtIndex(buckets, 35)?.key).toBe('2024');
+    expect(bucketAtIndex(buckets, 50)?.key).toBe('unknown');
+    expect(bucketAtIndex(buckets, 999)?.key).toBe('unknown');
+  });
+
+  it('keeps every label when short and thins multi-decade timelines while keeping endpoints', () => {
+    expect(selectScrubberLabels(buckets, 12)).toEqual(new Set(['2026', '2025', '2024', 'unknown']));
+
+    const decades = Array.from({ length: 30 }, (_, i) => ({
+      key: String(2026 - i),
+      label: String(2026 - i),
+      offset: i * 10,
+      count: 10,
+    }));
+    const picked = selectScrubberLabels(decades, 10);
+    expect(picked.size).toBe(10);
+    expect(picked.has('2026')).toBe(true);
+    expect(picked.has('1997')).toBe(true);
   });
 });

@@ -1,14 +1,17 @@
 /** One collection-based update feed (/u/updates/[scope]). Lives inside
  *  UpdatesFrame so switching sources keeps the sidebar mounted and redraws only
- *  this panel. Every filter stays in the URL. */
+ *  this panel. Every filter stays in the URL; timeline browsing uses chunked
+ *  virtualization with a right-edge Year Scrubber. */
 'use client';
 
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ArrowUpRight, SearchX, TriangleAlert } from 'lucide-react';
+import type { UpdateBucket } from '@/lib/api';
 import { MAX_IDS } from '@/lib/dashboard';
 import { commas } from '@/lib/format';
 import { one, withParams, type Params } from '@/lib/href';
-import { LIST, PAGE_SIZE } from '@/lib/list';
+import { LIST } from '@/lib/list';
 import {
   allLabel,
   resolveUpdatesState,
@@ -31,11 +34,11 @@ import { Notice, noticeAction } from '@/components/ui/Notice';
 import { Placeholder } from '@/components/ui/Surface';
 import { TabBar } from '@/components/ui/TabBar';
 import { Collecting, SelectToggle } from '@/components/results/Collecting';
-import { Pagination } from '@/components/results/Pagination';
 import { ResultsWaiting } from '@/components/results/Results';
 import { UpdatesControls } from './UpdatesControls';
+import { UpdatesScrubber } from './UpdatesScrubber';
 import { UpdatesPicker } from './UpdatesSidebar';
-import { UpdateTimeline } from './UpdateCards';
+import { UpdateTimeline, type TimelineHandle } from './UpdateTimeline';
 import { useUpdatesFeed } from './useUpdatesFeed';
 
 function initialPlaceholderType(scope: UpdateScope, params: Params): TargetType {
@@ -107,15 +110,62 @@ function UpdatesBody({
 }) {
   const navigate = useNavigate();
   const path = scopePath(scope);
-  const { held, stale, error, hasOwnedTargets } = useUpdatesFeed({ lists, path, state, params });
+  const { held, stale, error, hasOwnedTargets, loadChunk } = useUpdatesFeed({ lists, state });
+
+  const bodyRef = useRef<HTMLDivElement | null>(null);
+  const controlsBarRef = useRef<HTMLDivElement | null>(null);
+  const timelineRef = useRef<TimelineHandle | null>(null);
+  const prevFeedKeyRef = useRef<string | null>(null);
+
+  const [activeBucket, setActiveBucket] = useState<{ feedKey: string; key: string } | null>(null);
+
+  const attachControlsBar = useCallback((el: HTMLDivElement | null) => {
+    controlsBarRef.current = el;
+  }, []);
+
+  const heldKey = held?.key ?? null;
+  const handleActiveBucket = useCallback(
+    (key: string) => {
+      if (!heldKey) return;
+      setActiveBucket(cur =>
+        cur && cur.feedKey === heldKey && cur.key === key ? cur : { feedKey: heldKey, key },
+      );
+    },
+    [heldKey],
+  );
+
+  const handleJump = useCallback((bucket: UpdateBucket) => {
+    timelineRef.current?.jumpToOffset(bucket.offset);
+  }, []);
+
+  // When switching to a different feed/view/filter after scrolling down, return
+  // to the top of the column or page so the reader doesn't land mid-void.
+  useEffect(() => {
+    if (!heldKey) return;
+    if (prevFeedKeyRef.current !== null && prevFeedKeyRef.current !== heldKey) {
+      const box = bodyRef.current?.closest<HTMLElement>('[data-scroll-top]');
+      if (box && box.scrollTop > 0) {
+        box.scrollTop = 0;
+      } else if (window.scrollY > 0) {
+        window.scrollTo({ top: 0, behavior: 'instant' });
+      }
+    }
+    prevFeedKeyRef.current = heldKey;
+  }, [heldKey]);
 
   const setQuery = (patch: Record<string, string | null>) => {
+    // Strip any legacy `?page=` param when the reader updates filters.
     navigate.push(withParams(path, params, { ...patch, page: null }));
   };
 
   const activeList = state.listId !== null ? lists.find(l => l.id === state.listId) : undefined;
   const heading = activeList ? activeList.name : allLabel(state.source);
   const targets = TARGETS_FOR[state.source];
+  const buckets = held && !stale ? held.buckets : [];
+  const currentBucketKey =
+    activeBucket && held && activeBucket.feedKey === held.key
+      ? activeBucket.key
+      : (buckets[0]?.key ?? '');
 
   if (!held && !error) {
     return <UpdatesBodyWaiting type={state.target} />;
@@ -123,7 +173,7 @@ function UpdatesBody({
 
   return (
     <Collecting type={state.target}>
-      <div className="flex flex-col gap-4">
+      <div ref={bodyRef} className="flex flex-col gap-4">
         <div style={still(`head${path}`)} className="relative z-30 flex flex-col gap-3">
           {/* Heading row */}
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -152,7 +202,7 @@ function UpdatesBody({
                   <ArrowUpRight className="icon-text h-3.5 w-3.5" aria-hidden />
                 </Link>
               )}
-              {held && held.entries.length > 0 && <SelectToggle />}
+              {held && held.count > 0 && <SelectToggle />}
             </div>
           </div>
 
@@ -183,7 +233,11 @@ function UpdatesBody({
           path={path}
           state={state}
           hasOwnedTargets={hasOwnedTargets}
+          buckets={buckets}
+          activeBucketKey={currentBucketKey}
+          barRef={attachControlsBar}
           onQuery={setQuery}
+          onJump={handleJump}
         />
 
         {held?.sourceTruncated && (
@@ -214,28 +268,37 @@ function UpdatesBody({
             </Link>{' '}
             to add some.
           </p>
-        ) : held.entries.length === 0 ? (
+        ) : held.count === 0 ? (
           <EmptyTimeline view={held.view} dates={held.dates} stale={stale} onQuery={setQuery} />
         ) : (
           <div
             key="results"
             data-results
             data-stale={stale || undefined}
-            className="animate-swap-in flex flex-col gap-6"
+            className="flex items-start gap-4"
           >
-            <UpdateTimeline
-              source={held.source}
-              target={held.target}
-              view={held.view}
-              entries={held.entries}
-            />
-            <Pagination
-              path={path}
-              params={params}
-              page={state.page}
-              count={held.count}
-              pageSize={PAGE_SIZE}
-            />
+            <div className="animate-swap-in min-w-0 flex-1">
+              <UpdateTimeline
+                key={held.key}
+                source={held.source}
+                target={held.target}
+                view={held.view}
+                count={held.count}
+                buckets={held.buckets}
+                chunks={held.chunks}
+                loadChunk={loadChunk}
+                controlsBarRef={controlsBarRef}
+                onActiveBucket={handleActiveBucket}
+                handleRef={timelineRef}
+              />
+            </div>
+            {held.buckets.length >= 2 && (
+              <UpdatesScrubber
+                buckets={held.buckets}
+                activeKey={currentBucketKey}
+                onJump={handleJump}
+              />
+            )}
           </div>
         )}
       </div>

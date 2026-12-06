@@ -36,11 +36,21 @@ type Item struct {
 	TotalReasons int      `json:"total_reasons"`
 }
 
+// Bucket describes one contiguous year (or TBA / Unknown) slice of the sorted
+// timeline for instant scrubber navigation in the virtualized Updates feed.
+type Bucket struct {
+	Key    string `json:"key"`
+	Label  string `json:"label"`
+	Offset int    `json:"offset"`
+	Count  int    `json:"count"`
+}
+
 // Response is the JSON envelope returned by POST /updates.
 type Response struct {
-	Results []Item `json:"results"`
-	Count   int    `json:"count"`
-	More    bool   `json:"more"`
+	Results []Item   `json:"results"`
+	Count   int      `json:"count"`
+	More    bool     `json:"more"`
+	Buckets []Bucket `json:"buckets,omitempty"`
 }
 
 // Resolver executes collection update queries against the live mirror store.
@@ -88,12 +98,23 @@ func (r *Resolver) Resolve(ctx context.Context, spec *Spec) (*Response, error) {
 		}
 	}
 
-	rows, total, err := r.queryPage(ctx, spec, sourceIDs, masked)
+	tq := buildTimelineQuery(spec, sourceIDs, masked)
+
+	rows, total, err := r.queryPage(ctx, spec, tq)
 	if err != nil {
 		return nil, err
 	}
+
+	var buckets []Bucket
+	if spec.IncludeBuckets && total > 0 {
+		buckets, err = r.queryBuckets(ctx, tq)
+		if err != nil {
+			return nil, err
+		}
+	}
+
 	if len(rows) == 0 {
-		return &Response{Results: []Item{}, Count: total, More: false}, nil
+		return &Response{Results: []Item{}, Count: total, More: false, Buckets: buckets}, nil
 	}
 
 	pageIDs := make([]int32, len(rows))
@@ -139,10 +160,23 @@ func (r *Resolver) Resolve(ctx context.Context, spec *Spec) (*Response, error) {
 		Results: out,
 		Count:   total,
 		More:    spec.Offset()+len(out) < total,
+		Buckets: buckets,
 	}, nil
 }
 
-func (r *Resolver) queryPage(ctx context.Context, spec *Spec, sourceIDs []int32, masked bool) ([]pageRow, int, error) {
+type timelineQuery struct {
+	matched     string
+	fromExpr    string
+	idExpr      string
+	dateExpr    string
+	createdExpr string
+	where       string
+	orderBy     string
+	bucketExpr  string
+	args        []any
+}
+
+func buildTimelineQuery(spec *Spec, sourceIDs []int32, masked bool) timelineQuery {
 	var a argList
 	srcArg := a.add(sourceIDs)
 	matched := matchCTE(spec, masked, srcArg, &a)
@@ -154,6 +188,7 @@ func (r *Resolver) queryPage(ctx context.Context, spec *Spec, sourceIDs []int32,
 		createdExpr = "NULL::date"
 		conds       []string
 		orderBy     string
+		bucketExpr  string
 	)
 
 	switch spec.Target {
@@ -207,16 +242,19 @@ func (r *Resolver) queryPage(ctx context.Context, spec *Spec, sourceIDs []int32,
 			conds = append(conds, fmt.Sprintf("(%s > %s OR %s = 0)", dateExpr, todayArg, dateExpr))
 		}
 		orderBy = fmt.Sprintf("CASE WHEN %s = 0 THEN 99999999 ELSE %s END ASC, %s ASC", dateExpr, dateExpr, idExpr)
+		bucketExpr = fmt.Sprintf("CASE WHEN %s = 0 OR %s >= 99990000 THEN 'tba' ELSE (%s / 10000)::text END", dateExpr, dateExpr, dateExpr)
 
 	case ViewRecent:
 		todayArg := a.add(spec.Today)
 		conds = append(conds, fmt.Sprintf("(%s > 0 AND %s <= %s)", dateExpr, dateExpr, todayArg))
 		orderBy = fmt.Sprintf("%s, %s DESC", recentDateOrder(dateExpr), idExpr)
+		bucketExpr = fmt.Sprintf("CASE WHEN %s <= 0 OR %s >= 99990000 THEN 'unknown' ELSE (%s / 10000)::text END", dateExpr, dateExpr, dateExpr)
 
 	case ViewAdded:
 		fromExpr += fmt.Sprintf(" LEFT JOIN entry_meta em ON em.entity_type = '%s' AND em.id = %s", spec.Target, idExpr)
 		createdExpr = "em.created"
 		orderBy = fmt.Sprintf("em.created DESC NULLS LAST, %s DESC", idExpr)
+		bucketExpr = "CASE WHEN em.created IS NULL THEN 'unknown' ELSE EXTRACT(YEAR FROM em.created)::int::text END"
 
 	case ViewRecentVN:
 		todayArg := a.add(spec.Today)
@@ -249,6 +287,7 @@ func (r *Resolver) queryPage(ctx context.Context, spec *Spec, sourceIDs []int32,
 			vnRel, spoilCond, visVN, visRel, seiyuuCond, vnRel, vnRel, todayArg, recentDateOrder(vnRel))
 		dateExpr = "cv_rel.rel"
 		orderBy = recentDateOrder("cv_rel.rel") + ", t.id DESC"
+		bucketExpr = "CASE WHEN cv_rel.rel <= 0 OR cv_rel.rel >= 99990000 THEN 'unknown' ELSE (cv_rel.rel / 10000)::text END"
 	}
 
 	where := "TRUE"
@@ -256,15 +295,27 @@ func (r *Resolver) queryPage(ctx context.Context, spec *Spec, sourceIDs []int32,
 		where = strings.Join(conds, " AND ")
 	}
 
-	// Keep args before LIMIT/OFFSET so an empty past-the-end page can reuse them
-	// for an exact COUNT(*).
-	countArgs := append([]any(nil), a.vals...)
+	return timelineQuery{
+		matched:     matched,
+		fromExpr:    fromExpr,
+		idExpr:      idExpr,
+		dateExpr:    dateExpr,
+		createdExpr: createdExpr,
+		where:       where,
+		orderBy:     orderBy,
+		bucketExpr:  bucketExpr,
+		args:        a.vals,
+	}
+}
+
+func (r *Resolver) queryPage(ctx context.Context, spec *Spec, tq timelineQuery) ([]pageRow, int, error) {
+	a := argList{vals: append([]any(nil), tq.args...)}
 	limitArg := a.add(spec.Limit)
 	offsetArg := a.add(spec.Offset())
 
 	sql := fmt.Sprintf(
 		"WITH matched AS (%s) SELECT %s, %s, %s, COUNT(*) OVER ()::int AS total FROM %s WHERE %s ORDER BY %s LIMIT %s OFFSET %s",
-		matched, idExpr, dateExpr, createdExpr, fromExpr, where, orderBy, limitArg, offsetArg,
+		tq.matched, tq.idExpr, tq.dateExpr, tq.createdExpr, tq.fromExpr, tq.where, tq.orderBy, limitArg, offsetArg,
 	)
 
 	rows, err := r.store.Pool().Query(ctx, sql, a.vals...)
@@ -286,9 +337,48 @@ func (r *Resolver) queryPage(ctx context.Context, spec *Spec, sourceIDs []int32,
 		return page, 0, nil
 	}
 	var total int
-	countSQL := fmt.Sprintf("WITH matched AS (%s) SELECT COUNT(*)::int FROM %s WHERE %s", matched, fromExpr, where)
-	err = r.store.Pool().QueryRow(ctx, countSQL, countArgs...).Scan(&total)
+	countSQL := fmt.Sprintf("WITH matched AS (%s) SELECT COUNT(*)::int FROM %s WHERE %s", tq.matched, tq.fromExpr, tq.where)
+	err = r.store.Pool().QueryRow(ctx, countSQL, tq.args...).Scan(&total)
 	return page, total, err
+}
+
+func bucketLabel(key string) string {
+	switch key {
+	case "tba":
+		return "TBA"
+	case "unknown":
+		return "Unknown"
+	default:
+		return key
+	}
+}
+
+func (r *Resolver) queryBuckets(ctx context.Context, tq timelineQuery) ([]Bucket, error) {
+	sql := fmt.Sprintf(
+		`WITH matched AS (%s),
+		      ordered AS (
+		        SELECT %s AS bucket, ROW_NUMBER() OVER (ORDER BY %s) - 1 AS pos
+		          FROM %s
+		         WHERE %s
+		      )
+		 SELECT bucket, MIN(pos)::int AS off, COUNT(*)::int AS cnt
+		   FROM ordered
+		  GROUP BY bucket
+		  ORDER BY MIN(pos) ASC`,
+		tq.matched, tq.bucketExpr, tq.orderBy, tq.fromExpr, tq.where,
+	)
+	rows, err := r.store.Pool().Query(ctx, sql, tq.args...)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (Bucket, error) {
+		var b Bucket
+		if err := row.Scan(&b.Key, &b.Offset, &b.Count); err != nil {
+			return b, err
+		}
+		b.Label = bucketLabel(b.Key)
+		return b, nil
+	})
 }
 
 func (r *Resolver) loadCreated(ctx context.Context, targetLetter string, pageIDs []int32) (map[int32]string, error) {
