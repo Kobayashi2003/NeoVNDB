@@ -10,6 +10,7 @@ import Link from 'next/link';
 import { cn } from '@/lib/utils';
 import { withParams, type Params } from '@/lib/href';
 import { useStuck } from '@/hooks/useStuck';
+import { FROSTED } from '@/components/ui/Surface';
 import { PageJump } from './PageJump';
 
 const STEP =
@@ -77,9 +78,7 @@ export function Pagination({
       data-stuck={stuck || undefined}
       className={cn(
         'sticky bottom-4 z-[25] mx-auto flex w-fit max-w-full flex-wrap items-center justify-center gap-0.5 rounded-[1.25rem] border px-1.5 py-1 transition-[background-color,border-color,box-shadow] duration-200 in-data-selecting:static sm:gap-1',
-        stuck
-          ? 'border-white/10 bg-surface/90 shadow-lg shadow-black/40 backdrop-blur-md'
-          : 'border-transparent',
+        stuck ? FROSTED : 'border-transparent',
       )}
     >
       <Step href={href(at - 1)} disabled={at <= 1} label="Previous">

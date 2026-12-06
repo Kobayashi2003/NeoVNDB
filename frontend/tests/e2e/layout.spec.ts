@@ -196,18 +196,43 @@ test('toolbars and pagination float cleanly while scrolling and settle at the en
     items: Array.from({ length: 48 }, (_, i) => `v${i + 1}`),
   });
 
-  // 1. Desktop list page: top toolbar & bottom pagination both float mid-scroll,
-  // and pagination settles at the bottom of the page.
+  // 1. Desktop list, home, and catalog pages: top toolbar & pagination float
+  // mid-scroll, and pagination settles cleanly at the end of every page.
   await page.setViewportSize({ width: 1280, height: 700 });
-  await page.goto('/v');
-  await page.waitForLoadState('networkidle');
-  await page.evaluate(() => window.scrollTo(0, 420));
-  await expect(page.locator('main div[data-stuck="true"]').first()).toBeVisible();
   const pages = page.getByRole('navigation', { name: 'Pages' });
-  await expect(pages).toHaveAttribute('data-stuck', 'true');
+  for (const url of ['/', '/v', '/p24']) {
+    await page.goto(url);
+    await page.waitForLoadState('networkidle');
+    if ((await pages.count()) === 0) continue;
+    await page.evaluate(() => {
+      const col = document.querySelector<HTMLElement>('[data-scroll-top]');
+      if (
+        col &&
+        col.scrollHeight > col.clientHeight &&
+        getComputedStyle(col).overflowY !== 'visible'
+      ) {
+        col.scrollTop = 420;
+      } else {
+        window.scrollTo(0, 420);
+      }
+    });
+    await expect(page.locator('main div[data-stuck="true"]').first()).toBeVisible();
+    await expect(pages).toHaveAttribute('data-stuck', 'true');
 
-  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-  await expect(pages).not.toHaveAttribute('data-stuck');
+    await page.evaluate(() => {
+      const col = document.querySelector<HTMLElement>('[data-scroll-top]');
+      if (
+        col &&
+        col.scrollHeight > col.clientHeight &&
+        getComputedStyle(col).overflowY !== 'visible'
+      ) {
+        col.scrollTop = col.scrollHeight;
+      } else {
+        window.scrollTo(0, document.documentElement.scrollHeight);
+      }
+    });
+    await expect(pages).not.toHaveAttribute('data-stuck');
+  }
 
   // 2. Desktop collection page (column scroller): top toolbar floats as compact
   // split islands (never a full-width slab), pagination floats mid-scroll and
@@ -224,6 +249,21 @@ test('toolbars and pagination float cleanly while scrolling and settle at the en
   const leftIslandBox = (await stuckRow.locator('> div').first().boundingBox())!;
   expect(leftIslandBox.width).toBeLessThan(rowBox.width - 120);
   await expect(pages).toHaveAttribute('data-stuck', 'true');
+
+  // Left sort island, right bare SearchPill, and floating Pagination must share
+  // the exact same frosted surface opacity once their 200ms transition settles.
+  await expect
+    .poll(async () =>
+      page.evaluate(() => {
+        const row = document.querySelector<HTMLElement>('main div[data-stuck="true"]');
+        const left = row?.firstElementChild as HTMLElement | null;
+        const pill = row?.querySelector<HTMLElement>('form');
+        const nav = document.querySelector<HTMLElement>('nav[aria-label="Pages"]');
+        const bgs = [left, pill, nav].map(el => (el ? getComputedStyle(el).backgroundColor : ''));
+        return bgs[0] && bgs[0] === bgs[1] && bgs[1] === bgs[2] ? bgs[0] : bgs.join(' | ');
+      }),
+    )
+    .not.toContain('|');
 
   // Scroll all the way to the end of the column -> pagination embeds in place.
   await page.evaluate(() => {

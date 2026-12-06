@@ -43,7 +43,7 @@ import { ChoiceMenu, type MenuChoice } from '@/components/ui/ChoiceMenu';
 import { ControlLabel } from '@/components/ui/ControlLabel';
 import { Segmented } from '@/components/ui/Segmented';
 import { Notice, noticeAction } from '@/components/ui/Notice';
-import { Placeholder } from '@/components/ui/Surface';
+import { FROSTED, Placeholder } from '@/components/ui/Surface';
 import { Block, Plot } from './Block';
 import { Columns } from './Columns';
 import { Calendar } from './Calendar';
@@ -190,9 +190,7 @@ function Board() {
         ref={setBar}
         className={cn(
           'z-30 -mx-3 flex w-fit max-w-[calc(100%+1.5rem)] flex-col gap-1.5 rounded-[1.25rem] border px-3 py-1 transition-[background-color,border-color,box-shadow] duration-200 sm:sticky sm:top-[calc(var(--header-h)+0.5rem)]',
-          stuck
-            ? 'border-white/10 bg-surface/90 shadow-lg shadow-black/30 backdrop-blur-md'
-            : 'border-transparent',
+          stuck ? FROSTED : 'border-transparent',
         )}
       >
         <div className="flex min-h-7 flex-wrap items-center gap-x-4 gap-y-1">

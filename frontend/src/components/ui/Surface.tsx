@@ -9,13 +9,16 @@ export function surface(className?: string) {
   return cn('rounded-lg border border-white/5 bg-surface', className);
 }
 
+/** Shared frosted chrome for floating bars and panels. Uses opaque
+ *  `--surface-solid` (not translucent `--surface`) so `/85` yields a true,
+ *  uniform 85% opacity everywhere instead of compounding alpha down to ~66%. */
+export const FROSTED =
+  'border-white/10 bg-surface-solid/85 shadow-lg shadow-black/35 backdrop-blur-md';
+
 /** A panel floating over content, translucent so what passes under it shows
  *  it is above the page rather than part of it. */
 export function floating(className?: string) {
-  return cn(
-    'rounded-xl border border-white/10 bg-surface/90 shadow-lg shadow-black/30 backdrop-blur-md',
-    className,
-  );
+  return cn('rounded-xl border', FROSTED, className);
 }
 
 /** The pulsing block held where something will be; size it to what replaces

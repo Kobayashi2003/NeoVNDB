@@ -8,10 +8,10 @@
 import { useState } from 'react';
 import { cn } from '@/lib/utils';
 import { useStuck } from '@/hooks/useStuck';
+import { FROSTED } from './Surface';
 
 const ISLAND =
   'pointer-events-auto w-fit max-w-full rounded-[1.25rem] border transition-[background-color,border-color,box-shadow] duration-200';
-const FROSTED = 'border-white/10 bg-surface/90 shadow-lg shadow-black/30 backdrop-blur-md';
 
 export function StickyBar({
   column = false,
@@ -94,16 +94,12 @@ export function StickyBar({
         <div
           className={cn(
             'pointer-events-auto ml-auto w-fit max-w-full empty:hidden',
-            endChrome === 'island'
-              ? cn(
-                  ISLAND,
-                  '-mr-2.5 flex items-center gap-3 px-2.5 py-1.5',
-                  stuck ? FROSTED : 'border-transparent',
-                )
-              : cn(
-                  'rounded-full transition-[background-color,box-shadow] duration-200',
-                  stuck && 'bg-surface/90 shadow-lg shadow-black/30 backdrop-blur-md',
-                ),
+            endChrome === 'island' &&
+              cn(
+                ISLAND,
+                '-mr-2.5 flex items-center gap-3 px-2.5 py-1.5',
+                stuck ? FROSTED : 'border-transparent',
+              ),
           )}
         >
           {end}

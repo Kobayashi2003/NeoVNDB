@@ -17,7 +17,7 @@ import { useEffect, useRef, useState } from 'react';
 import { cn } from '@/lib/utils';
 import { useSidewaysWheel } from '@/hooks/useSidewaysWheel';
 import { CONTROL_H, pill } from './Pill';
-import { Placeholder } from './Surface';
+import { FROSTED, Placeholder } from './Surface';
 
 /** The placeholder pills' widths, about those of the sections' names. */
 const WAITING = ['w-24', 'w-16', 'w-24', 'w-20'];
@@ -136,9 +136,7 @@ export function SectionNav({
         <ul
           className={cn(
             'flex min-h-[34px] gap-1 overflow-x-auto rounded-full border p-0.5 transition-[background-color,border-color,box-shadow] duration-200 [scrollbar-width:none]',
-            stuck
-              ? 'border-white/10 bg-surface/90 shadow-lg shadow-black/30 backdrop-blur-md'
-              : 'border-transparent',
+            stuck ? FROSTED : 'border-transparent',
           )}
         >
           {/* Until the page is live and the sections known, pills to come

@@ -37,7 +37,7 @@ export function SearchPill({
         onSearch(String(new FormData(e.currentTarget).get(name) ?? ''));
       }}
       className={cn(
-        'flex min-w-0 items-center gap-2 rounded-full border border-white/10 bg-surface px-3 py-1.5 transition-colors focus-within:border-white/30',
+        'flex min-w-0 items-center gap-2 rounded-full border border-white/10 bg-surface px-3 py-1.5 transition-[background-color,border-color,box-shadow] duration-200 focus-within:border-white/30 in-data-stuck:bg-surface-solid/85 in-data-stuck:shadow-lg in-data-stuck:shadow-black/35 in-data-stuck:backdrop-blur-md',
         className,
       )}
     >

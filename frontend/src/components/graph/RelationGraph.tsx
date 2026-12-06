@@ -24,6 +24,7 @@ import { VN_RELATION } from '@/lib/enums';
 import { display } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { still } from '@/lib/viewTransitions';
+import { floating } from '@/components/ui/Surface';
 import { usePrefs } from '@/hooks/usePrefs';
 import {
   directOnly,
@@ -387,7 +388,9 @@ function Canvas({ graph, heading }: { graph: Graph; heading: React.ReactNode }) 
             <Panel position="bottom-center" className="!mb-4">
               <div
                 role="status"
-                className="flex max-w-[min(32rem,calc(100vw-2rem))] items-center gap-2 rounded-full border border-white/10 bg-surface/90 py-1.5 pl-4 pr-1.5 text-xs text-foreground shadow-lg shadow-black/30 backdrop-blur-md animate-slide-up-fade"
+                className={floating(
+                  'flex max-w-[min(32rem,calc(100vw-2rem))] items-center gap-2 rounded-full py-1.5 pl-4 pr-1.5 text-xs text-foreground animate-slide-up-fade',
+                )}
               >
                 <span className="truncate">{status}</span>
                 <button
