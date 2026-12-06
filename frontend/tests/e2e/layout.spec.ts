@@ -251,7 +251,8 @@ test('toolbars and pagination float cleanly while scrolling and settle at the en
   await expect(pages).toHaveAttribute('data-stuck', 'true');
 
   // Left sort island, right bare SearchPill, and floating Pagination must share
-  // the exact same frosted surface opacity once their 200ms transition settles.
+  // the exact same frosted surface opacity once their 200ms transition settles,
+  // and StickyBar must stack above Pagination so its popovers are never clipped.
   await expect
     .poll(async () =>
       page.evaluate(() => {
@@ -260,10 +261,13 @@ test('toolbars and pagination float cleanly while scrolling and settle at the en
         const pill = row?.querySelector<HTMLElement>('form');
         const nav = document.querySelector<HTMLElement>('nav[aria-label="Pages"]');
         const bgs = [left, pill, nav].map(el => (el ? getComputedStyle(el).backgroundColor : ''));
+        const rowZ = row ? Number(getComputedStyle(row).zIndex) : 0;
+        const navZ = nav ? Number(getComputedStyle(nav).zIndex) : 0;
+        if (!(rowZ > navZ)) return `z:${rowZ}<=${navZ}`;
         return bgs[0] && bgs[0] === bgs[1] && bgs[1] === bgs[2] ? bgs[0] : bgs.join(' | ');
       }),
     )
-    .not.toContain('|');
+    .not.toMatch(/\||^z:/);
 
   // Scroll all the way to the end of the column -> pagination embeds in place.
   await page.evaluate(() => {
@@ -289,7 +293,8 @@ test('toolbars and pagination float cleanly while scrolling and settle at the en
   const toTop = page.getByRole('button', { name: 'Back to the top' });
   await expect(toTop).toBeVisible();
   await expect(pages).toHaveAttribute('data-stuck', 'true');
-  // Wait for ToTop's 200ms entrance transition to settle before checking clearance.
+  // Wait for ToTop's 200ms entrance transition to settle before checking clearance
+  // and verifying ToTop shares the exact frosted surface with Pagination.
   await expect
     .poll(async () => {
       const topBox = await toTop.boundingBox();
@@ -297,6 +302,17 @@ test('toolbars and pagination float cleanly while scrolling and settle at the en
       return topBox && pageBox ? pageBox.y - (topBox.y + topBox.height) : -1;
     })
     .toBeGreaterThanOrEqual(8);
+  await expect
+    .poll(async () =>
+      page.evaluate(() => {
+        const btn = document.querySelector<HTMLElement>('button[aria-label="Back to the top"]');
+        const nav = document.querySelector<HTMLElement>('nav[aria-label="Pages"]');
+        const a = btn ? getComputedStyle(btn).backgroundColor : '';
+        const b = nav ? getComputedStyle(nav).backgroundColor : '';
+        return a && a === b ? a : `${a} | ${b}`;
+      }),
+    )
+    .not.toContain('|');
 });
 
 test('the admin page fits at every width', async ({ page, admin }) => {

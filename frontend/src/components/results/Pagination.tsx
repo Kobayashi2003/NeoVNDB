@@ -77,7 +77,7 @@ export function Pagination({
       aria-label="Pages"
       data-stuck={stuck || undefined}
       className={cn(
-        'sticky bottom-4 z-[25] mx-auto flex w-fit max-w-full flex-wrap items-center justify-center gap-0.5 rounded-[1.25rem] border px-1.5 py-1 transition-[background-color,border-color,box-shadow] duration-200 in-data-selecting:static sm:gap-1',
+        'sticky bottom-4 z-20 mx-auto flex w-fit max-w-full flex-wrap items-center justify-center gap-0.5 rounded-[1.25rem] border px-1.5 py-1 transition-[background-color,border-color,box-shadow] duration-200 in-data-selecting:static sm:gap-1',
         stuck ? FROSTED : 'border-transparent',
       )}
     >

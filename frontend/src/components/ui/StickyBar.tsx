@@ -5,7 +5,7 @@
  *  of the scrolling container. */
 'use client';
 
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { cn } from '@/lib/utils';
 import { useStuck } from '@/hooks/useStuck';
 import { FROSTED } from './Surface';
@@ -19,6 +19,7 @@ export function StickyBar({
   end,
   endChrome = 'island',
   startClassName,
+  barRef,
   style,
   className,
   children,
@@ -37,12 +38,22 @@ export function StickyBar({
   endChrome?: 'island' | 'bare';
   /** Extra classes on the left island (e.g. hiding it on phones when empty). */
   startClassName?: string;
+  /** Optional ref callback to observe the sticky bar's outer box (e.g. measuring
+   *  its height in Dashboard for `--bar-h`). */
+  barRef?: (el: HTMLDivElement | null) => void;
   style?: React.CSSProperties;
   className?: string;
   children: React.ReactNode;
 }) {
   const [spot, setSpot] = useState<HTMLDivElement | null>(null);
   const [bar, setBar] = useState<HTMLDivElement | null>(null);
+  const attachBar = useCallback(
+    (el: HTMLDivElement | null) => {
+      setBar(el);
+      barRef?.(el);
+    },
+    [barRef],
+  );
   const stuck = useStuck(spot, bar, 'top');
 
   if (!end) {
@@ -50,7 +61,7 @@ export function StickyBar({
       <>
         <div ref={setSpot} aria-hidden className={gapCancel} />
         <div
-          ref={setBar}
+          ref={attachBar}
           style={style}
           data-stuck={stuck || undefined}
           className={cn(
@@ -70,7 +81,7 @@ export function StickyBar({
     <>
       <div ref={setSpot} aria-hidden className={gapCancel} />
       <div
-        ref={setBar}
+        ref={attachBar}
         style={style}
         data-stuck={stuck || undefined}
         className={cn(

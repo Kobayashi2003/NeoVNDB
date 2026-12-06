@@ -15,6 +15,11 @@ export function surface(className?: string) {
 export const FROSTED =
   'border-white/10 bg-surface-solid/85 shadow-lg shadow-black/35 backdrop-blur-md';
 
+/** Same frosted fill/shadow/blur for a self-bordered pill (SearchPill) inside
+ *  a stuck StickyBar, keeping border focus styles intact while matching FROSTED. */
+export const FROSTED_WHEN_STUCK =
+  'in-data-stuck:bg-surface-solid/85 in-data-stuck:shadow-lg in-data-stuck:shadow-black/35 in-data-stuck:backdrop-blur-md';
+
 /** A panel floating over content, translucent so what passes under it shows
  *  it is above the page rather than part of it. */
 export function floating(className?: string) {

@@ -13,9 +13,10 @@
  *  parsed to its end (DetailShell's marker). */
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { cn } from '@/lib/utils';
 import { useSidewaysWheel } from '@/hooks/useSidewaysWheel';
+import { useStuck } from '@/hooks/useStuck';
 import { CONTROL_H, pill } from './Pill';
 import { FROSTED, Placeholder } from './Surface';
 
@@ -41,11 +42,16 @@ export function SectionNav({
   of?: string;
   className?: string;
 } = {}) {
-  const spot = useRef<HTMLDivElement>(null);
+  const [spot, setSpot] = useState<HTMLDivElement | null>(null);
+  const [navEl, setNavEl] = useState<HTMLElement | null>(null);
   const nav = useRef<HTMLElement>(null);
+  const attachNav = useCallback((el: HTMLElement | null) => {
+    nav.current = el;
+    setNavEl(el);
+  }, []);
   const [marks, setMarks] = useState<Mark[]>([]);
   const [current, setCurrent] = useState<string | null>(null);
-  const [stuck, setStuck] = useState(false);
+  const stuck = useStuck(spot, navEl, 'top');
   // On a phone the row outgrows the screen and scrolls sideways.
   useSidewaysWheel(nav, 'ul');
 
@@ -53,7 +59,7 @@ export function SectionNav({
     // The column the sections are in: its own scroll box from lg up, the
     // window below that. Both are listened to; only one ever moves.
     // Found from the spot, which is there before the first sections are.
-    const box = spot.current?.closest<HTMLElement>('[data-scroll-top]');
+    const box = spot?.closest<HTMLElement>('[data-scroll-top]');
     if (!box) return;
 
     const sections = () => [...box.querySelectorAll<HTMLElement>(of)];
@@ -66,8 +72,6 @@ export function SectionNav({
     };
     const read = () => {
       const row = nav.current?.getBoundingClientRect();
-      // The spot it was laid out at has scrolled away from under it.
-      setStuck(!!row && (spot.current?.getBoundingClientRect().top ?? 0) < row.top - 1);
       const line = (row?.bottom ?? 0) + READING_SLACK;
       const all = sections();
       let lit = all[0]?.id ?? null;
@@ -104,7 +108,7 @@ export function SectionNav({
       box.removeEventListener('scroll', read);
       window.removeEventListener('scroll', read);
     };
-  }, [of]);
+  }, [of, spot]);
 
   // The lit pill kept in view in a row that scrolls sideways. By the row's own
   // scrollLeft: scrollIntoView would also move the page, cutting short the
@@ -121,15 +125,16 @@ export function SectionNav({
 
   return (
     <>
-      <div ref={spot} aria-hidden />
+      <div ref={setSpot} aria-hidden />
       <nav
-        ref={nav}
+        ref={attachNav}
         aria-label="Sections"
         data-section-nav
+        data-stuck={stuck || undefined}
         // Pulled left by the card's padding and border, so in place the first
         // pill lines up with the headings below.
         className={cn(
-          'sticky top-[calc(var(--header-h)+0.5rem)] z-20 -ml-[3px] mb-5 w-fit max-w-[calc(100%+3px)]',
+          'sticky top-[calc(var(--header-h)+0.5rem)] z-[25] -ml-[3px] mb-5 w-fit max-w-[calc(100%+3px)]',
           className,
         )}
       >

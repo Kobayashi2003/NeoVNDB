@@ -37,13 +37,13 @@ import { cn } from '@/lib/utils';
 import { usePrefs } from '@/hooks/usePrefs';
 import { useHoldings } from '@/hooks/useHoldings';
 import { useSession } from '@/hooks/useSession';
-import { useStuck } from '@/hooks/useStuck';
 import { SignInFirst } from '@/components/user/SignInFirst';
 import { ChoiceMenu, type MenuChoice } from '@/components/ui/ChoiceMenu';
 import { ControlLabel } from '@/components/ui/ControlLabel';
 import { Segmented } from '@/components/ui/Segmented';
 import { Notice, noticeAction } from '@/components/ui/Notice';
-import { FROSTED, Placeholder } from '@/components/ui/Surface';
+import { StickyBar } from '@/components/ui/StickyBar';
+import { Placeholder } from '@/components/ui/Surface';
 import { Block, Plot } from './Block';
 import { Columns } from './Columns';
 import { Calendar } from './Calendar';
@@ -95,9 +95,7 @@ function Board() {
   const [picks, setPicks] = useState<Picks>({});
   const today = useMemo(() => new Date(), []);
   const [bar, setBar] = useElement();
-  const [spot, setSpot] = useElement();
   const barHeight = useHeight(bar);
-  const stuck = useStuck(spot, bar);
 
   const ratings = useMemo(() => new Map(held?.rated.map(r => [r.id, r.rating]) ?? []), [held]);
   const entries = useMemo<Entry[]>(() => {
@@ -182,17 +180,8 @@ function Board() {
       style={{ '--bar-h': `${barHeight}px` } as React.CSSProperties}
     >
       {/* Pinned from sm up, so the picks stay in sight while their effect is
-          read further down; on a phone it would take a fifth of the screen. In
-          place it is a bare row, like a detail page's sections; once it sticks
-          it floats on a card. */}
-      <div ref={setSpot} aria-hidden className="-mb-8" />
-      <div
-        ref={setBar}
-        className={cn(
-          'z-30 -mx-3 flex w-fit max-w-[calc(100%+1.5rem)] flex-col gap-1.5 rounded-[1.25rem] border px-3 py-1 transition-[background-color,border-color,box-shadow] duration-200 sm:sticky sm:top-[calc(var(--header-h)+0.5rem)]',
-          stuck ? FROSTED : 'border-transparent',
-        )}
-      >
+          read further down; on a phone it would take a fifth of the screen. */}
+      <StickyBar gapCancel="-mb-8" barRef={setBar} className="z-30 flex flex-col gap-1.5">
         <div className="flex min-h-7 flex-wrap items-center gap-x-4 gap-y-1">
           <div className="flex min-w-0 items-center gap-1">
             <ControlLabel>Titles</ControlLabel>
@@ -239,7 +228,7 @@ function Board() {
           of={scope.length}
           onClear={setPicks}
         />
-      </div>
+      </StickyBar>
 
       {/* From xl the titles are a column beside the charts, pinned under the
           bar and scrolling on their own; below, they follow the charts. */}

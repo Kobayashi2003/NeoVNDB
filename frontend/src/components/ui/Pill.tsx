@@ -10,12 +10,12 @@ import { cn } from '@/lib/utils';
 export const CONTROL_H = 'h-7';
 
 /** `filled` stands on its own; `on` is open, or holding a choice; `quiet` sits
- *  in a row of others and fills only on hover. */
+ *  in a row of others and fills only on hover; `accent` marks an active toggle. */
 export function pill({
   tone = 'filled',
   className,
 }: {
-  tone?: 'filled' | 'on' | 'quiet';
+  tone?: 'filled' | 'on' | 'quiet' | 'accent';
   className?: string;
 } = {}) {
   return cn(
@@ -24,6 +24,7 @@ export function pill({
     tone === 'filled' && 'bg-white/10 text-white hover:bg-white/15',
     tone === 'on' && 'bg-white/20 text-white hover:bg-white/25',
     tone === 'quiet' && 'text-muted hover:bg-white/10 hover:text-white',
+    tone === 'accent' && 'bg-accent/15 text-accent hover:bg-accent/25',
     className,
   );
 }
