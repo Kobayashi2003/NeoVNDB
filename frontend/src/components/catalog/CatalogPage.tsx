@@ -10,6 +10,7 @@ import { LIST } from '@/lib/list';
 import { fetchResults } from '@/lib/results';
 import { still } from '@/lib/viewTransitions';
 import { DetailHeader, DetailShell } from '@/components/ui/DetailShell';
+import { pill } from '@/components/ui/Pill';
 import { ResultsPanel } from '@/components/results/ResultsPanel';
 import { Tabs, type Tab } from '@/components/results/Tabs';
 
@@ -61,7 +62,10 @@ export async function CatalogPage({
             its text is its edge, and that lines up with the list below. */}
         <Link
           href={`/${active.type}?f=${encodeURIComponent(asExpression(active.filters))}`}
-          className="-mr-2.5 ml-auto inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-xs text-muted transition-colors hover:bg-white/10 hover:text-white"
+          className={pill({
+            tone: 'quiet',
+            className: '-mr-2.5 ml-auto shrink-0 px-2.5 font-normal',
+          })}
         >
           <ListFilter className="icon-text size-3.5" aria-hidden />
           Refine in {LIST[active.type].label}

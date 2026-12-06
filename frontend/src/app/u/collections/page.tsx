@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ArrowUpRight } from 'lucide-react';
+import { pill } from '@/components/ui/Pill';
 import { CollectionsPanel } from '@/components/user/CollectionsPanel';
 
 export const metadata: Metadata = { title: 'Collections - NeoVNDB' };
@@ -15,7 +16,7 @@ export default function CollectionsPage() {
           <h1 className="text-xl font-bold sm:text-2xl">Collections</h1>
           <Link
             href="/u/updates"
-            className="inline-flex h-7 shrink-0 items-center gap-1 rounded-full px-2.5 text-xs text-muted transition-colors hover:bg-white/10 hover:text-white"
+            className={pill({ tone: 'quiet', className: 'shrink-0 px-2.5 font-normal' })}
           >
             Updates
             <ArrowUpRight className="icon-text h-3.5 w-3.5" aria-hidden />

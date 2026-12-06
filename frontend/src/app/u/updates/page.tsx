@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation';
 import { ArrowUpRight } from 'lucide-react';
 import { one, withParams } from '@/lib/href';
 import { isTrackableType, parseUpdateScope, scopePath } from '@/lib/updates';
+import { pill } from '@/components/ui/Pill';
 import { UpdatesIndexPanel } from '@/components/updates/UpdatesIndexPanel';
 
 export const metadata: Metadata = { title: 'Updates - NeoVNDB' };
@@ -35,7 +36,7 @@ export default async function UpdatesIndexPage({
           <h1 className="text-xl font-bold sm:text-2xl">Updates</h1>
           <Link
             href="/u/collections"
-            className="inline-flex h-7 shrink-0 items-center gap-1 rounded-full px-2.5 text-xs text-muted transition-colors hover:bg-white/10 hover:text-white"
+            className={pill({ tone: 'quiet', className: 'shrink-0 px-2.5 font-normal' })}
           >
             Collections
             <ArrowUpRight className="icon-text h-3.5 w-3.5" aria-hidden />

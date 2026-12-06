@@ -180,13 +180,15 @@ export function UpdatesScrubber({
   const dense = buckets.length > 24;
   const compact = buckets.length > 16;
   const rowHeight = compact ? 'min-h-0 flex-1' : 'h-6';
+  const scrubberPx = Math.min(buckets.length * 24, 352);
   const previewKey = draggingKey ?? hoveredKey;
 
   return (
     <nav
       aria-label="Jump to year"
       data-scrubber
-      className="sticky top-[calc(var(--header-h)+var(--controls-h,42px)+1rem)] z-20 hidden w-14 shrink-0 select-none self-start py-1 md:flex lg:top-[calc(var(--controls-h,42px)+1rem)]"
+      style={{ '--scrubber-h': `${scrubberPx}px` } as React.CSSProperties}
+      className="sticky top-[max(calc(var(--header-h,56px)+var(--controls-h,42px)+2.25rem),calc(50vh-var(--scrubber-h)/2))] z-20 hidden w-14 shrink-0 select-none self-start py-1 md:flex lg:top-[max(calc(var(--controls-h,42px)+2.25rem),calc((100vh-var(--header-h,56px)-var(--scrubber-h))/2))]"
     >
       <div
         ref={trackRef}
@@ -196,8 +198,8 @@ export function UpdatesScrubber({
         onPointerCancel={e => finishDrag(e, true)}
         onMouseLeave={() => setHoveredKey(null)}
         className={cn(
-          'relative flex max-h-[calc(100vh-var(--header-h)-var(--controls-h,42px)-6rem)] w-full touch-none flex-col border-l border-white/10',
-          compact && 'h-[min(28rem,calc(100vh-var(--header-h)-var(--controls-h,42px)-6rem))]',
+          'relative flex max-h-[calc(100vh-var(--header-h,56px)-var(--controls-h,42px)-8rem)] w-full touch-none flex-col border-l border-white/10',
+          compact && 'h-[min(22rem,calc(100vh-var(--header-h,56px)-var(--controls-h,42px)-8rem))]',
         )}
       >
         {buckets.map((bucket, index) => {

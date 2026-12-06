@@ -152,11 +152,16 @@ test('updates index page and dedicated feeds track producers, VNs, and traits wi
     page.locator('[data-virtual-timeline] h2', { hasText: new RegExp(`^${oldestKey}`) }).first(),
   ).toBeVisible();
 
-  // No horizontal overflow with the right-edge Year Scrubber mounted, and Select
-  // stays floating inside the stuck StickyBar island even after jumping far down.
+  // No horizontal overflow with the right-edge Year Scrubber mounted, Select
+  // stays floating inside the stuck StickyBar island even after jumping far down,
+  // and the Year Scrubber floats centered with generous vertical separation below Select.
   const stuckBar = page.locator('main div[data-stuck="true"]').first();
   await expect(stuckBar).toBeVisible();
-  await expect(stuckBar.locator('[data-island] button[data-select]')).toBeVisible();
+  const selectIsland = stuckBar.locator('[data-island]').last();
+  await expect(selectIsland.locator('button[data-select]')).toBeVisible();
+  const selectBox = (await selectIsland.boundingBox())!;
+  const scrubberBox = (await scrubber.boundingBox())!;
+  expect(scrubberBox.y - (selectBox.y + selectBox.height)).toBeGreaterThanOrEqual(40);
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
   );

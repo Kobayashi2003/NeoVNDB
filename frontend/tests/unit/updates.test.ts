@@ -207,8 +207,22 @@ describe('bucketAtIndex & selectScrubberLabels', () => {
     expect(bucketAtIndex(buckets, 999)?.key).toBe('unknown');
   });
 
-  it('keeps every label when short and thins multi-decade timelines while keeping endpoints', () => {
+  it('keeps every label when short and thins multi-decade timelines evenly without adjacent clumping', () => {
     expect(selectScrubberLabels(buckets, 12)).toEqual(new Set(['2026', '2025', '2024', 'unknown']));
+
+    const span22 = Array.from({ length: 22 }, (_, i) => ({
+      key: String(2026 - i),
+      label: String(2026 - i),
+      offset: i * 10,
+      count: 10,
+    }));
+    const picked22 = selectScrubberLabels(span22, 12);
+    expect(picked22.has('2026')).toBe(true);
+    expect(picked22.has('2005')).toBe(true);
+    const idxs22 = span22.map((b, i) => (picked22.has(b.key) ? i : -1)).filter(i => i >= 0);
+    for (let i = 1; i < idxs22.length; i++) {
+      expect(idxs22[i] - idxs22[i - 1]).toBeGreaterThanOrEqual(2);
+    }
 
     const decades = Array.from({ length: 30 }, (_, i) => ({
       key: String(2026 - i),
@@ -217,8 +231,13 @@ describe('bucketAtIndex & selectScrubberLabels', () => {
       count: 10,
     }));
     const picked = selectScrubberLabels(decades, 10);
-    expect(picked.size).toBe(10);
+    expect(picked.size).toBeLessThanOrEqual(10);
+    expect(picked.size).toBeGreaterThanOrEqual(6);
     expect(picked.has('2026')).toBe(true);
     expect(picked.has('1997')).toBe(true);
+    const idxs30 = decades.map((b, i) => (picked.has(b.key) ? i : -1)).filter(i => i >= 0);
+    for (let i = 1; i < idxs30.length; i++) {
+      expect(idxs30[i] - idxs30[i - 1]).toBeGreaterThanOrEqual(2);
+    }
   });
 });

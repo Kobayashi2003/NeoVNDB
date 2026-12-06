@@ -262,8 +262,8 @@ export function bucketAtIndex(
 
 /** Chooses which bucket keys show a permanent text label along the vertical
  *  scrubber so long multi-decade timelines stay legible without crowding.
- *  Always keeps the first and last buckets; intermediate ticks stay interactive
- *  and reveal their year on hover, drag, or active highlight. */
+ *  Uses a uniform integer stride with a minimum tail gap so consecutive years
+ *  never clump together while always keeping the first and last buckets. */
 export function selectScrubberLabels(
   buckets: readonly UpdateBucket[],
   maxLabels = 12,
@@ -271,24 +271,23 @@ export function selectScrubberLabels(
   const out = new Set<string>();
   const n = buckets.length;
   if (n === 0) return out;
-  if (n <= maxLabels || maxLabels <= 2) {
-    if (n <= maxLabels) {
-      for (const b of buckets) out.add(b.key);
-    } else {
-      out.add(buckets[0].key);
-      out.add(buckets[n - 1].key);
-    }
+  if (n <= maxLabels) {
+    for (const b of buckets) out.add(b.key);
+    return out;
+  }
+  if (maxLabels <= 2) {
+    out.add(buckets[0].key);
+    out.add(buckets[n - 1].key);
     return out;
   }
 
+  const step = Math.max(2, Math.ceil((n - 1) / (maxLabels - 1)));
+  const minTailGap = Math.max(2, Math.ceil(step / 2));
   out.add(buckets[0].key);
-  out.add(buckets[n - 1].key);
-  const innerSlots = maxLabels - 2;
-  const span = n - 1;
-  for (let i = 1; i <= innerSlots; i++) {
-    const idx = Math.round((i * span) / (innerSlots + 1));
-    if (idx > 0 && idx < n - 1) out.add(buckets[idx].key);
+  for (let idx = step; idx <= n - 1 - minTailGap; idx += step) {
+    out.add(buckets[idx].key);
   }
+  out.add(buckets[n - 1].key);
   return out;
 }
 

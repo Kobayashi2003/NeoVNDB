@@ -13,6 +13,7 @@ import { refreshCollections, useCollections } from '@/hooks/useCollections';
 import { useSession } from '@/hooks/useSession';
 import type { Owned, OwnSort, ShelfSource } from '@/lib/shelf';
 import { Notice, noticeAction } from '@/components/ui/Notice';
+import { pill } from '@/components/ui/Pill';
 import { ShelfPanel } from './ShelfPanel';
 import { SelectBar } from './SelectBar';
 import { CollectionPicker } from './CollectionSwitcher';
@@ -88,7 +89,7 @@ export function CollectionPanel({
           {list && isTrackableType(list.type) && (
             <Link
               href={`/u/updates/${list.id}`}
-              className="inline-flex h-7 shrink-0 items-center gap-1 rounded-full px-2.5 text-xs text-muted transition-colors hover:bg-white/10 hover:text-white"
+              className={pill({ tone: 'quiet', className: 'shrink-0 px-2.5 font-normal' })}
             >
               View updates
               <ArrowUpRight className="icon-text h-3.5 w-3.5" aria-hidden />

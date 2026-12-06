@@ -190,7 +190,7 @@ export function ShelfPanel({
           stillName={`controls${path}`}
           end={<SearchInList path={path} params={params} initial={search} noun={noun} />}
           trailing={
-            rows.length > 0 ? (
+            rows.length > 0 || choice.selecting ? (
               <SelectButton
                 active={choice.selecting}
                 onClick={choice.selecting ? choice.bar.onClose : choice.start}
