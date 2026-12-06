@@ -45,7 +45,7 @@ function SelectBox({ on, grid, onToggle }: { on: boolean; grid: boolean; onToggl
       type="button"
       onClick={onToggle}
       aria-pressed={on}
-      className="absolute inset-0 cursor-pointer rounded-lg"
+      className="absolute inset-0 z-20 cursor-pointer rounded-lg"
     >
       <span
         className={cn(

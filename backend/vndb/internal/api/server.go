@@ -14,6 +14,7 @@ import (
 	"github.com/kobayashi/neovndb/internal/api/staff"
 	"github.com/kobayashi/neovndb/internal/api/tag"
 	"github.com/kobayashi/neovndb/internal/api/trait"
+	"github.com/kobayashi/neovndb/internal/api/updates"
 	"github.com/kobayashi/neovndb/internal/api/vn"
 	"github.com/kobayashi/neovndb/internal/cache"
 	"github.com/kobayashi/neovndb/internal/config"
@@ -28,6 +29,7 @@ type Server struct {
 	limits    query.Limits
 	cat       *query.Catalog
 	resolvers map[string]query.Resolver
+	updates   *updates.Resolver
 
 	cache cache.Cache
 	gen   *generations
@@ -66,11 +68,12 @@ func NewServer(ctx context.Context, store *db.Store, log *slog.Logger, cfg *conf
 			MaxRelationDepth: cfg.MaxRelationDepth,
 		},
 		cat: cat, resolvers: resolvers,
-		cache: responses,
-		gen:   &generations{store: store},
-		site:  &siteStats{bodies: map[string][]byte{}},
-		mask:  &masking{store: store, allAges: allAges, ready: map[string]bool{}},
-		base:  ctx,
+		updates: updates.New(store),
+		cache:   responses,
+		gen:     &generations{store: store},
+		site:    &siteStats{bodies: map[string][]byte{}},
+		mask:    &masking{store: store, allAges: allAges, ready: map[string]bool{}},
+		base:    ctx,
 	}
 	go s.keepSiteStats(ctx)
 	return s, nil
@@ -117,6 +120,9 @@ func (s *Server) Routes(admin http.Handler) http.Handler {
 	// The whole mirror counted, for the public statistics page.
 	mux.HandleFunc("GET /stats", s.siteStatsHandler)
 	mux.HandleFunc("GET /recommend/vn", s.recommend)
+	// Collection-based update timelines; POST so large source/exclude id lists
+	// never hit proxy URL length ceilings.
+	mux.HandleFunc("POST /updates", s.updatesHandler)
 	mux.HandleFunc("GET /{type}", s.query)
 	return recovering(s.log, logging(s.log, s.masked(mux)))
 }

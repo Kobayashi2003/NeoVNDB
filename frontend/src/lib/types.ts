@@ -364,6 +364,11 @@ export interface ReleaseRow {
   freeware: boolean;
 }
 
+/** Release row hydrated for /u/updates, carrying its VN titles alongside. */
+export interface UpdateReleaseRow extends ReleaseRow {
+  vns?: { id: string; title: string | null; alttitle: string | null }[];
+}
+
 export interface ProducerRow {
   id: string;
   name: string;

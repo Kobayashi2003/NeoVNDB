@@ -23,7 +23,8 @@ export function Shelf({ children }: { children: React.ReactNode }) {
   const session = useSession();
   const path = usePathname();
   const { lists } = useCollections(session.status === 'in');
-  const current = Number(path.split('/')[2]);
+  const matched = /^\/u\/collections\/(\d+)$/.exec(path);
+  const current = matched ? Number(matched[1]) : NaN;
 
   if (session.status === 'out') {
     return (

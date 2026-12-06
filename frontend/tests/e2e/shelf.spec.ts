@@ -9,7 +9,7 @@ test("a list orders by the reader's rating and shows it on the cards", async ({ 
   await user.call('PUT', '/ratings/v11', { rating: 5 });
   await user.call('PUT', '/ratings/v17', { rating: 2 });
 
-  await page.goto(`/u/${list.id}?sort=mine`);
+  await page.goto(`/u/collections/${list.id}?sort=mine`);
   const cards = page.locator("[data-results] a[href^='/v']");
   await expect(cards).toHaveCount(3);
   // Highest first, the unrated last.
@@ -19,12 +19,12 @@ test("a list orders by the reader's rating and shows it on the cards", async ({ 
   await expect(page.getByTitle('Your rating: 5')).toBeVisible();
 
   // Ordered by when they were added, the cards say when; by rating, they do not.
-  await page.goto(`/u/${list.id}?sort=added`);
+  await page.goto(`/u/collections/${list.id}?sort=added`);
   await expect(cards).toHaveCount(3);
   // The service's own time zone decides the day, so any date will do.
   const added = page.getByTitle(/^Added: \d{4}-\d{2}-\d{2}$/);
   await expect(added).toHaveCount(3);
-  await page.goto(`/u/${list.id}?sort=mine`);
+  await page.goto(`/u/collections/${list.id}?sort=mine`);
   await expect(cards).toHaveCount(3);
   await expect(added).toHaveCount(0);
 });
@@ -47,8 +47,8 @@ test('a list ordered by a vndb field pages through it, not the whole list on eve
     await expect(cards.first()).toBeVisible();
     return cards.evaluateAll(as => as.map(a => a.getAttribute('href')));
   };
-  const first = await ids(`/u/${list.id}?sort=rating&reverse=true`);
-  const second = await ids(`/u/${list.id}?sort=rating&reverse=true&page=2`);
+  const first = await ids(`/u/collections/${list.id}?sort=rating&reverse=true`);
+  const second = await ids(`/u/collections/${list.id}?sort=rating&reverse=true&page=2`);
   expect(first).toHaveLength(24);
   expect(second.length).toBeGreaterThan(0);
   expect(second.length).toBeLessThanOrEqual(6);
@@ -90,7 +90,7 @@ test('a list and the ratings keep one placeholder until their first answer', asy
     }).observe(document, { subtree: true, childList: true });
   });
 
-  for (const path of [`/u/${list.id}`, '/u/ratings']) {
+  for (const path of [`/u/collections/${list.id}`, '/u/ratings']) {
     await page.goto(path);
     await expect(page.locator("[data-results] a[href^='/v']").first()).toBeVisible();
     // Replaced, not added to: the placeholder first drawn is the only one.
@@ -105,7 +105,7 @@ test('paging a list holds its heading and controls still', async ({ page, user }
   await user.call('POST', `/collections/${list.id}/marks/add`, {
     items: Array.from({ length: 30 }, (_, i) => `v${i + 1}`),
   });
-  await page.goto(`/u/${list.id}`);
+  await page.goto(`/u/collections/${list.id}`);
   await expect(page.locator("[data-results] a[href^='/v']").first()).toBeVisible();
   // The element drawn as its own still layer, kept on the window to compare.
   const sameHead = (name: string) =>
@@ -118,11 +118,11 @@ test('paging a list holds its heading and controls still', async ({ page, user }
       w.head = now;
       return same;
     }, name);
-  expect(await sameHead(`still-head-u-${list.id}`)).toBe(true);
+  expect(await sameHead(`still-head-u-collections-${list.id}`)).toBe(true);
 
   await page.getByRole('navigation', { name: 'Pages' }).getByRole('link', { name: '2' }).click();
   await expect(page).toHaveURL(/page=2/);
-  expect(await sameHead(`still-head-u-${list.id}`)).toBe(true);
+  expect(await sameHead(`still-head-u-collections-${list.id}`)).toBe(true);
 });
 
 test('moving between lists redraws the list, not the column beside it', async ({ page, user }) => {
@@ -136,9 +136,9 @@ test('moving between lists redraws the list, not the column beside it', async ({
   await user.call('POST', `/collections/${first.id}/marks/add`, { items: ['v17'] });
   await user.call('POST', `/collections/${second.id}/marks/add`, { items: ['v11'] });
 
-  await page.goto(`/u/${first.id}`);
+  await page.goto(`/u/collections/${first.id}`);
   await expect(page.locator("[data-results] a[href='/v17']")).toBeVisible();
-  const column = page.getByRole('navigation', { name: 'Your lists' });
+  const column = page.getByRole('navigation', { name: 'Collections' });
   await column.evaluate(el => ((window as unknown as { column: Element }).column = el));
 
   // Nor redrawn to the eye: the list fades, the column stands as it is now.
@@ -159,19 +159,19 @@ test('the page of lists and a list fade into each other without scaling', async 
   await page.setViewportSize({ width: 1440, height: 900 });
   await user.call('POST', '/collections', { type: 'v', name: 'Kept' });
 
-  // /u is a narrower column than a list's page: the old page was drawn at the
-  // new one's width, one frame blown up going in and shrunk coming out.
-  await page.goto('/u', { waitUntil: 'networkidle' });
+  // /u/collections is a narrower column than a list's page: the old page was
+  // drawn at the new one's width, one frame blown up going in and shrunk coming out.
+  await page.goto('/u/collections', { waitUntil: 'networkidle' });
   let { before, held } = await midway(page, () => page.getByRole('link', { name: 'Kept' }).click());
   expect(held.page).toEqual(before);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Kept');
 
   await page.waitForLoadState('networkidle');
   ({ before, held } = await midway(page, () =>
-    page.getByRole('link', { name: 'Manage lists' }).click(),
+    page.getByRole('link', { name: 'Manage collections' }).click(),
   ));
   expect(held.page).toEqual(before);
-  await expect(page).toHaveURL(/\/u$/);
+  await expect(page).toHaveURL(/\/u\/collections$/);
 });
 
 // A member, as above: a guest's pages leave the adult works out.
@@ -184,7 +184,7 @@ test('a choice on a list is gathered across its pages', async ({ page, member: u
     items: Array.from({ length: 30 }, (_, i) => `v${i + 1}`),
   });
 
-  await page.goto(`/u/${list.id}`);
+  await page.goto(`/u/collections/${list.id}`);
   const cards = page.locator('[data-results] button[aria-pressed]');
   await page.getByRole('button', { name: 'Select', exact: true }).click();
   await cards.nth(0).click();
@@ -257,7 +257,14 @@ test('dashboard transitions hold data-moving past 600ms and share page width wit
   // Every user page shares the same `<main>` width so switching between them
   // never rescales the transition snapshot.
   const widths = new Set<number>();
-  for (const path of ['/u/dashboard', '/u', '/u/ratings', `/u/${list.id}`, '/account']) {
+  for (const path of [
+    '/u/dashboard',
+    '/u/collections',
+    '/u/ratings',
+    '/u/updates',
+    `/u/collections/${list.id}`,
+    '/account',
+  ]) {
     await page.goto(path, { waitUntil: 'networkidle' });
     widths.add(
       await page.locator('main').evaluate(m => Math.round(m.getBoundingClientRect().width)),
@@ -307,8 +314,8 @@ test('dashboard transitions hold data-moving past 600ms and share page width wit
   });
 
   await page.locator('header button[aria-expanded]').last().click();
-  await page.locator('header a[href="/u"]').click();
-  await expect(page).toHaveURL(/\/u$/);
+  await page.locator('header a[href="/u/collections"]').click();
+  await expect(page).toHaveURL(/\/u\/collections$/);
   await page.waitForFunction(() => (window as unknown as { finished: boolean }).finished);
   expect(
     await page.evaluate(
@@ -342,10 +349,10 @@ test('leaving a scrolled dashboard for ratings resets scroll, and history back c
   await expect(page).toHaveURL(/\/u\/ratings$/);
   await expect(page.locator("[data-results] a[href^='/v']").first()).toBeVisible();
   await expect.poll(() => page.evaluate(() => Math.round(scrollY))).toBe(0);
-  await expect(page.getByRole('heading', { name: 'Your ratings' })).toBeInViewport();
+  await expect(page.getByRole('heading', { name: 'Ratings' })).toBeInViewport();
 
-  // Cached browser back from dashboard to /u must not leave `data-moving` stuck.
-  await page.goto('/u', { waitUntil: 'networkidle' });
+  // Cached browser back from dashboard to /u/collections must not leave `data-moving` stuck.
+  await page.goto('/u/collections', { waitUntil: 'networkidle' });
   await page.locator('header button[aria-expanded]').last().click();
   await page.locator('header a[href="/u/dashboard"]').click();
   await expect(page).toHaveURL(/\/u\/dashboard$/);
@@ -355,7 +362,7 @@ test('leaving a scrolled dashboard for ratings resets scroll, and history back c
     .toBe(false);
 
   await page.goBack();
-  await expect(page).toHaveURL(/\/u$/);
+  await expect(page).toHaveURL(/\/u\/collections$/);
   await page.waitForTimeout(700);
   expect(await page.evaluate(() => document.documentElement.hasAttribute('data-moving'))).toBe(
     false,

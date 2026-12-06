@@ -6,13 +6,16 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/kobayashi/neovndb/internal/api/query"
+	"github.com/kobayashi/neovndb/internal/api/updates"
 	"github.com/kobayashi/neovndb/internal/api/vn"
 	"github.com/kobayashi/neovndb/internal/cache"
 	"github.com/kobayashi/neovndb/internal/db"
@@ -183,6 +186,49 @@ func (s *Server) recommend(w http.ResponseWriter, r *http.Request) {
 			return nil, err
 		}
 		return map[string]any{"results": picks}, nil
+	})
+}
+
+// maxUpdatesBody bounds the JSON body of POST /updates: two MaxIDs=1000 arrays
+// of 10-character ids are ~25 KB, so 256 KiB leaves ample headroom.
+const maxUpdatesBody = 256 << 10
+
+// updatesHandler serves collection-based update timelines (upcoming, recent,
+// newly added) for producers, staff, tags, VNs and traits.
+func (s *Server) updatesHandler(w http.ResponseWriter, r *http.Request) {
+	if s.updates == nil {
+		fail(w, http.StatusNotImplemented, "updates are not served yet")
+		return
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, maxUpdatesBody)
+	var in updates.Input
+	dec := json.NewDecoder(r.Body)
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&in); err != nil {
+		var tooBig *http.MaxBytesError
+		if errors.As(err, &tooBig) {
+			fail(w, http.StatusRequestEntityTooLarge, "request body is too large")
+			return
+		}
+		fail(w, http.StatusBadRequest, "invalid request body: "+err.Error())
+		return
+	}
+	if err := dec.Decode(&struct{}{}); err != io.EOF {
+		fail(w, http.StatusBadRequest, "invalid request body: trailing data")
+		return
+	}
+	spec, err := updates.Parse(in, s.limits, time.Now())
+	if err != nil {
+		fail(w, http.StatusBadRequest, err.Error())
+		return
+	}
+
+	ctx, cancel := s.withTimeout(r.Context())
+	defer cancel()
+
+	key := cache.Key(s.gen.current(ctx), spec.Canonical(s.limits))
+	s.cached(ctx, w, key, "updates", func() (any, error) {
+		return s.updates.Resolve(ctx, spec)
 	})
 }
 

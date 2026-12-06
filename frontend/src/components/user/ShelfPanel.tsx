@@ -142,8 +142,8 @@ export function ShelfPanel({
         title="This could not be loaded"
         tone="trouble"
         actions={
-          <Link href="/u" className={noticeAction()}>
-            All lists
+          <Link href="/u/collections" className={noticeAction()}>
+            All collections
           </Link>
         }
       >
@@ -172,13 +172,13 @@ export function ShelfPanel({
             <h1 className="truncate text-xl font-bold sm:text-2xl">{title}</h1>
             <span className="shrink-0 text-sm tabular-nums text-muted">{commas(held.count)}</span>
           </div>
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
             {aside}
             {rows.length > 0 && !choice.selecting && (
               <button
                 type="button"
                 onClick={choice.start}
-                className="flex h-7 items-center gap-1 rounded-full px-2 text-xs text-muted transition-colors hover:bg-white/10 hover:text-white"
+                className="flex h-7 shrink-0 items-center gap-1 rounded-full px-2 text-xs text-muted transition-colors hover:bg-white/10 hover:text-white"
               >
                 <ListChecks className="icon-text h-3.5 w-3.5" aria-hidden />
                 Select

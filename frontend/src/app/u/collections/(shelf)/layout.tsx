@@ -1,8 +1,8 @@
 import { Shelf } from '@/components/user/Shelf';
 
-/** Around every list, so moving between lists keeps the column of lists and
- *  redraws only the list beside it. */
-export default function ShelfLayout({ children }: LayoutProps<'/u'>) {
+/** Around every collection, so moving between collections keeps the column and
+ *  redraws only the collection beside it. */
+export default function ShelfLayout({ children }: { children: React.ReactNode }) {
   return (
     // From lg up the page is a viewport-high box whose columns scroll on their
     // own, so its own vertical padding moves into the columns.

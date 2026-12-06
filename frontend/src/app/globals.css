@@ -325,6 +325,10 @@ html[data-selecting] [data-scroll-top] {
   view-transition-name: shelf-lists;
   view-transition-class: still;
 }
+.updates-lists {
+  view-transition-name: updates-lists;
+  view-transition-class: still;
+}
 ::view-transition-group(.still),
 ::view-transition-new(.still) {
   animation: none;

@@ -13,6 +13,7 @@ import {
   ListChecks,
   LogOut,
   MonitorSmartphone,
+  Rss,
   Star,
   Wrench,
 } from 'lucide-react';
@@ -134,17 +135,21 @@ function SignedIn() {
               {session.user?.username}
             </span>
           </MenuLabel>
-          <Link href="/u" onClick={() => setOpen(false)} className={menuItem()}>
+          <Link href="/u/collections" onClick={() => setOpen(false)} className={menuItem()}>
             <ListChecks className="icon-text h-3.5 w-3.5 shrink-0 text-muted" aria-hidden />
-            Your lists
+            Collections
           </Link>
           <Link href="/u/ratings" onClick={() => setOpen(false)} className={menuItem()}>
             <Star className="icon-text h-3.5 w-3.5 shrink-0 text-muted" aria-hidden />
-            Your ratings
+            Ratings
           </Link>
           <Link href="/u/dashboard" onClick={() => setOpen(false)} className={menuItem()}>
             <LayoutDashboard className="icon-text h-3.5 w-3.5 shrink-0 text-muted" aria-hidden />
             Dashboard
+          </Link>
+          <Link href="/u/updates" onClick={() => setOpen(false)} className={menuItem()}>
+            <Rss className="icon-text h-3.5 w-3.5 shrink-0 text-muted" aria-hidden />
+            Updates
           </Link>
           {session.user?.is_admin && (
             <Link href="/admin" onClick={() => setOpen(false)} className={menuItem()}>

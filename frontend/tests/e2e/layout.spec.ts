@@ -31,7 +31,8 @@ const PUBLIC = {
   stats: '/stats',
   login: '/login',
   register: '/register',
-  lists: '/u',
+  lists: '/u/collections',
+  updates: '/u/updates',
 };
 
 /** What spills sideways: the page itself, and any box that scrolls on its own
@@ -146,10 +147,12 @@ test('a reader’s own pages fit at every width', async ({ page, user }) => {
     items: Array.from({ length: 30 }, (_, i) => `v${i + 1}`),
   });
   await user.call('PUT', '/ratings/v17', { rating: 4 });
-  await walk(page, 'lists-signed-in', '/u');
-  await walk(page, 'list', `/u/${list.id}`);
+  await walk(page, 'collections-signed-in', '/u/collections');
+  await walk(page, 'collection', `/u/collections/${list.id}`);
   await walk(page, 'dashboard', '/u/dashboard');
   await walk(page, 'ratings', '/u/ratings');
+  await walk(page, 'updates', '/u/updates');
+  await walk(page, 'updates-feed', `/u/updates/${list.id}`);
   await walk(page, 'account', '/account');
 });
 
@@ -162,7 +165,7 @@ test('the selection bar never sits on the page links', async ({ page, user }) =>
   });
   for (const width of WIDTHS) {
     await page.setViewportSize({ width, height: width < 768 ? 844 : 900 });
-    await page.goto(`/u/${list.id}`);
+    await page.goto(`/u/collections/${list.id}`);
     await page.getByRole('button', { name: 'Select', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Done selecting' })).toBeVisible();
     expect(await covered(page), `selecting at ${width}px`).toEqual([]);
@@ -256,10 +259,18 @@ test('a reader’s list holds still while it loads on a slow line', async ({ pag
   await page.setViewportSize({ width: 1280, height: 900 });
   // A returning reader: the first visit leaves the name the header sizes its
   // account control by (NAME_COOKIE).
-  await page.goto('/u');
+  await page.goto('/u/collections');
   await page.waitForLoadState('networkidle');
   await user.call('PUT', '/ratings/v17', { rating: 4 });
-  for (const path of ['/u', `/u/${list.id}`, '/u/dashboard', '/u/ratings', '/account']) {
+  for (const path of [
+    '/u/collections',
+    `/u/collections/${list.id}`,
+    '/u/dashboard',
+    '/u/ratings',
+    '/u/updates',
+    `/u/updates/${list.id}`,
+    '/account',
+  ]) {
     const { total, moved } = await shift(page, path);
     expect(total, `${path}: ${moved.join(' / ')}`).toBeLessThan(0.02);
   }

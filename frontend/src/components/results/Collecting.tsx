@@ -11,6 +11,7 @@ import { MenuLabel, MenuPanel, menuItem } from '@/components/ui/Menu';
 import { ActionBar } from '@/components/ui/Selection';
 import { NewList } from '@/components/ui/NewList';
 import { addMarks, collections, createCollection, errorText, type Collection } from '@/lib/user';
+import { refreshCollections } from '@/hooks/useCollections';
 import { useSession } from '@/hooks/useSession';
 import { useMenu } from '@/hooks/useMenu';
 
@@ -117,7 +118,7 @@ export function SelectToggle() {
       aria-pressed={s.selecting}
       title={s.selecting ? 'Done selecting' : 'Select results to save them to a list'}
       className={cn(
-        'inline-flex h-7 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-colors',
+        'inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-colors',
         s.selecting ? 'bg-accent text-background' : 'text-muted hover:bg-white/10 hover:text-white',
       )}
     >
@@ -176,6 +177,7 @@ function SaveBar({
       setLists(
         now => now?.map(l => (l.id === list.id ? { ...l, count: l.count + changed } : l)) ?? null,
       );
+      if (changed > 0) refreshCollections();
       onSaved();
     } catch (err) {
       setError(errorText(err));
@@ -185,6 +187,7 @@ function SaveBar({
 
   async function create(name: string) {
     const made = await createCollection(type, name);
+    refreshCollections();
     await saveTo({ ...made, count: 0 });
   }
 

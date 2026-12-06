@@ -88,7 +88,7 @@ function Ratings({ page, params, waiting }: { page: number; params: Params; wait
       params={params}
       page={page}
       noun="your ratings"
-      title="Your ratings"
+      title="Ratings"
       reloads={changes}
       tabs={
         <nav aria-label="Kinds rated" className="flex flex-wrap gap-1">

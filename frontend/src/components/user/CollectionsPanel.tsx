@@ -30,8 +30,9 @@ export function CollectionsPanel() {
 
   if (session.status === 'out') {
     return (
-      <SignInFirst next="/u" icon={ListChecks} title="Keep lists of your own">
-        Collect visual novels, characters and the rest into lists, and find them on any device.
+      <SignInFirst next="/u/collections" icon={ListChecks} title="Keep collections of your own">
+        Collect visual novels, characters and the rest into collections, and find them on any
+        device.
       </SignInFirst>
     );
   }
@@ -136,7 +137,7 @@ function Shelf({
           className="flex shrink-0 items-center gap-1 text-xs text-muted transition-colors hover:text-white"
         >
           <Plus className="icon-text h-3 w-3" aria-hidden />
-          New list
+          New collection
         </button>
       </div>
 
@@ -242,7 +243,10 @@ function Row({
 
   return (
     <li className="group flex items-center gap-2 rounded-lg bg-surface px-3 py-1.5">
-      <Link href={`/u/${list.id}`} className="min-w-0 flex-1 truncate text-xs hover:text-accent">
+      <Link
+        href={`/u/collections/${list.id}`}
+        className="min-w-0 flex-1 truncate text-xs hover:text-accent"
+      >
         {list.name}
       </Link>
       <span className="shrink-0 tabular-nums text-xs text-muted">{list.count}</span>

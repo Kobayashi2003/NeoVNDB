@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { one } from '@/lib/href';
 import { RatingsPanel } from '@/components/user/RatingsPanel';
 
-export const metadata: Metadata = { title: 'Your ratings - NeoVNDB' };
+export const metadata: Metadata = { title: 'Ratings - NeoVNDB' };
 
 /** A page of its own, apart from the lists: a rating belongs to an item, not
  *  to a list. */

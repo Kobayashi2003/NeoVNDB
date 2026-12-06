@@ -61,6 +61,24 @@ async function get<T>(path: string, params: Record<string, string>): Promise<T> 
   return body as T;
 }
 
+async function post<T>(path: string, payload: unknown): Promise<T> {
+  const cookie = await session();
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  if (cookie) headers.cookie = cookie;
+  const res = await fetch(`${BASE}${path}`, {
+    method: 'POST',
+    cache: 'no-store',
+    headers,
+    body: JSON.stringify(payload),
+  });
+  const body = await res.json().catch(() => null);
+
+  if (!res.ok) {
+    throw new ApiError(res.status, body?.error ?? `${res.status} from ${path}`);
+  }
+  return body as T;
+}
+
 /** Null rather than a throw, so a page never fails over its date line. */
 export async function generation(): Promise<Generation | null> {
   try {
@@ -306,12 +324,57 @@ export async function relationGraph<T>(id: string, depth: number): Promise<T> {
   return get<T>(`/vn/${id}/relations`, { depth: String(depth) });
 }
 
+export interface UpdatesRequest {
+  source: 'p' | 's' | 'g' | 'v' | 'i';
+  target: 'v' | 'r' | 'c';
+  ids: string[];
+  exclude?: string[];
+  view?: 'upcoming' | 'recent' | 'added' | 'recent_vn';
+  dates?: 'known' | 'month' | 'all';
+  today?: string;
+  role?: 'all' | 'developer' | 'publisher' | 'staff' | 'seiyuu';
+  direct?: boolean;
+  spoiler?: number;
+  official?: boolean;
+  no_mtl?: boolean;
+  lang?: string;
+  page?: number;
+  limit?: number;
+}
+
+export interface UpdateReason {
+  id: string;
+  name: string;
+  original?: string | null;
+  translation?: string | null;
+  detail?: string;
+}
+
+export interface UpdateItem {
+  id: string;
+  date?: string;
+  created?: string;
+  because: UpdateReason[];
+  total_reasons: number;
+}
+
+export interface UpdatesPage {
+  results: UpdateItem[];
+  count: number;
+  more: boolean;
+}
+
+/** Collection-based update timeline (`POST /updates`). */
+export async function updates(req: UpdatesRequest): Promise<UpdatesPage> {
+  return post<UpdatesPage>('/updates', req);
+}
+
 /** The read API's description of itself (OpenAPI 3.1), built by the API from
  *  the tables that serve requests. Only the parts the /api page reads. */
 export interface OpenAPI {
   info: { title: string; version: string; description: string };
   servers: { url: string }[];
-  paths: Record<string, { get: Operation }>;
+  paths: Record<string, Partial<Record<'get' | 'post', Operation>>>;
   components: { schemas: Record<string, { properties: Record<string, FieldSchema> }> };
 }
 

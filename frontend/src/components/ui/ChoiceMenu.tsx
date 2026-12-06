@@ -26,6 +26,7 @@ export function ChoiceMenu<T extends string>({
   label,
   prefix,
   align = 'start',
+  tone = 'filled',
 }: {
   value: T;
   choices: MenuChoice<T>[];
@@ -35,6 +36,8 @@ export function ChoiceMenu<T extends string>({
   /** Said dimmer before the choice ("Sort:"), where no ControlLabel is beside it. */
   prefix?: string;
   align?: 'start' | 'end';
+  /** Surface weight while closed; `quiet` blends into a filter row until active. */
+  tone?: 'filled' | 'quiet' | 'on';
 }) {
   const [open, setOpen] = useState(false);
   const { box, panel } = useMenu(open, setOpen);
@@ -47,7 +50,7 @@ export function ChoiceMenu<T extends string>({
         onClick={() => setOpen(o => !o)}
         aria-expanded={open}
         aria-label={`${label}: ${current?.label ?? ''}`}
-        className={pill({ tone: open ? 'on' : 'filled', className: 'max-w-full' })}
+        className={pill({ tone: open ? 'on' : tone, className: 'max-w-full' })}
       >
         {prefix && <span className="text-muted">{prefix}</span>}
         <span className="truncate">{current?.label}</span>

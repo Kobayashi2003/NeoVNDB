@@ -41,7 +41,7 @@ test('an entry vndb no longer has stays visible and removable', async ({ page, u
   await user.call('POST', `/collections/${list.id}/marks/add`, { items: ['v17', 'v9999999'] });
 
   await page.goto(`/u/${list.id}?sort=title`);
-  await expect(page.getByText(/One entry in this list is no longer on vndb/)).toBeVisible();
+  await expect(page.getByText(/One entry in this collection is no longer on vndb/)).toBeVisible();
   await page.getByRole('link', { name: 'See it by added' }).click();
 
   const gone = page.getByText('v9999999', { exact: true });

@@ -19,6 +19,7 @@ test('the API describes itself, from the tables that serve it', async ({ page, r
   const row = page.locator('tr', { has: page.locator('code', { hasText: /^cover_sexual$/ }) });
   await expect(row).toContainText('Cover: sexual content');
   await expect(row).toContainText('safe, suggestive, explicit');
+  await expect(page.locator('code', { hasText: 'POST /vndbserve/updates' })).toBeVisible();
 });
 
 // By weight, not as text, where "appears" would come before "main".

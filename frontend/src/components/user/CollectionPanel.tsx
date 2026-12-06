@@ -50,16 +50,16 @@ export function CollectionPanel({
 
   if (lists && !list) {
     return error ? (
-      <Notice icon={TriangleAlert} title="Your lists could not be loaded" tone="trouble">
+      <Notice icon={TriangleAlert} title="Your collections could not be loaded" tone="trouble">
         {error}
       </Notice>
     ) : (
       <Notice
         icon={SearchX}
-        title="No such list"
+        title="No such collection"
         actions={
-          <Link href="/u" className={noticeAction(true)}>
-            All lists
+          <Link href="/u/collections" className={noticeAction(true)}>
+            All collections
           </Link>
         }
       >
@@ -75,10 +75,10 @@ export function CollectionPanel({
       source={source}
       sourceKey={`list:${id}`}
       own={OWN}
-      path={`/u/${id}`}
+      path={`/u/collections/${id}`}
       params={params}
       page={page}
-      noun="this list"
+      noun="this collection"
       title={list?.name ?? ' '}
       aside={lists && <CollectionPicker lists={lists} current={id} className="lg:hidden" />}
       empty={

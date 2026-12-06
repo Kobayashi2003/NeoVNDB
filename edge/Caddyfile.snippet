@@ -43,6 +43,12 @@ handle_path /vndbserve/* {
 		method GET HEAD
 		path_regexp ^/((vn|release|character|producer|staff|tag|trait)|vn/v?[0-9]+/relations|facets/[a-z]+/[a-z_]+|stats|(stats|recommend)/vn|meta/(generation|viewer|fields/[a-z]+|extlinks|openapi)|health)$
 	}
+	# Collection update timelines: read-only, POST so large id/exclude sets do
+	# not hit URL length ceilings.
+	@neovndb_updates {
+		method POST
+		path /updates
+	}
 	# Who is asking, for the read API's all-ages mask: a reader with a session
 	# cookie is asked about, and is a member if userserve says so; anyone else
 	# is a guest. A route runs these in the order written, so a header a client
@@ -50,6 +56,16 @@ handle_path /vndbserve/* {
 	# Behind https the cookie is __Host-neovndb_session (backend/users auth).
 	@neovndb_member header_regexp Cookie (^|;\s*)(__Host-)?neovndb_session=
 	handle @neovndb_read {
+		route {
+			request_header -X-Viewer
+			forward_auth @neovndb_member {$USERSERVE_UPSTREAM:127.0.0.1:17033} {
+				uri /auth/viewer
+				copy_headers X-Viewer
+			}
+			reverse_proxy {$VNDBSERVE_UPSTREAM:127.0.0.1:17031}
+		}
+	}
+	handle @neovndb_updates {
 		route {
 			request_header -X-Viewer
 			forward_auth @neovndb_member {$USERSERVE_UPSTREAM:127.0.0.1:17033} {

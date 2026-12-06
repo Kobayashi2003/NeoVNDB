@@ -21,7 +21,7 @@ function byType(lists: Collection[]) {
 function Row({ list, here, onGo }: { list: Collection; here: boolean; onGo?: () => void }) {
   return (
     <Link
-      href={`/u/${list.id}`}
+      href={`/u/collections/${list.id}`}
       onClick={onGo}
       aria-current={here ? 'page' : undefined}
       className={menuItem({ current: here })}
@@ -43,7 +43,7 @@ export function CollectionColumn({
   className?: string;
 }) {
   return (
-    <nav aria-label="Your lists" className={cn('flex flex-col gap-4', className)}>
+    <nav aria-label="Collections" className={cn('flex flex-col gap-4', className)}>
       {byType(lists).map(({ type, mine }) => (
         <div key={type} className="flex flex-col gap-0.5">
           <p className="px-2.5 text-3xs font-semibold uppercase tracking-wider text-muted/70">
@@ -54,8 +54,11 @@ export function CollectionColumn({
           ))}
         </div>
       ))}
-      <Link href="/u" className="px-2.5 text-xs text-muted transition-colors hover:text-white">
-        Manage lists
+      <Link
+        href="/u/collections"
+        className="border-t border-white/5 px-2.5 pt-3 text-xs text-muted transition-colors hover:text-white"
+      >
+        Manage collections
       </Link>
     </nav>
   );
@@ -76,7 +79,7 @@ export function CollectionPicker({
   const here = lists.find(l => l.id === current);
 
   return (
-    <div ref={box} className={cn('relative min-w-0', className)}>
+    <div ref={box} className={cn('relative min-w-0 max-w-full', className)}>
       <button
         type="button"
         onClick={() => setOpen(o => !o)}
@@ -84,7 +87,7 @@ export function CollectionPicker({
         className={pill({ tone: open ? 'on' : 'filled', className: 'max-w-full gap-1.5' })}
       >
         <Library className="icon-text h-3.5 w-3.5 shrink-0" aria-hidden />
-        <span className="truncate">{here?.name ?? 'Your lists'}</span>
+        <span className="truncate">{here?.name ?? 'Collections'}</span>
         <Chevron open={open} />
       </button>
 
@@ -105,11 +108,11 @@ export function CollectionPicker({
           ))}
           <MenuDivider />
           <Link
-            href="/u"
+            href="/u/collections"
             onClick={() => setOpen(false)}
             className={menuItem({ className: 'text-muted' })}
           >
-            Manage lists
+            Manage collections
           </Link>
         </MenuPanel>
       )}

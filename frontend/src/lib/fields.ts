@@ -312,3 +312,6 @@ export const TRAIT_PAGE = [
   'children.char_count',
   'children.translation.name',
 ].join(',');
+
+/** Release rows on the Updates page also name the VN(s) each release is for. */
+export const UPDATES_RELEASE_ROW = `${LIST.r.fields},vns.title,vns.alttitle`;

@@ -93,6 +93,7 @@ data/            archives, images, backups and admin-page settings; not in git
 Requires Go 1.27+, Node 24, pnpm, PostgreSQL 15+, Caddy 2, and `sqlc` to
 regenerate the query layer. Each part reads the `.env` beside it; its
 `.env.sample` lists every setting with the value a deployment wants.
+Start the setup below from the project root.
 
 ```sh
 cd backend/vndb
@@ -115,6 +116,8 @@ the numbers a deployment wants.
 
 ## Running
 
+Run the launcher from the project root.
+
 ```powershell
 .\start.ps1 -Build           # build the Go services and the frontend, serve those builds, open the site
 .\start.ps1 -BuildBackend    # build only the Go services; the frontend runs the dev server
@@ -135,7 +138,8 @@ to the edge, waits until each service answers, and logs each to
 `NEOVNDB_LOG_DIR` when set (relative to this folder). Nothing starts
 PostgreSQL.
 
-Without the launcher, start each part in its own window:
+For a manual start, open a separate PowerShell window at the project root
+for each line below.
 
 ```powershell
 cd backend/vndb;  go run ./cmd/neovndb serve    # read API, 17031
@@ -237,11 +241,13 @@ came back empty. Backups are `pg_dump` custom-format files; restore with
 
 ## Tests
 
+Run these commands from the project root.
+
 ```sh
-cd backend/vndb  && go test ./...
-cd backend/users && go test ./...
-cd frontend      && pnpm test        # unit and component tests
-cd frontend      && pnpm test:e2e    # end to end, against the running site
+go -C backend/vndb test ./...
+go -C backend/users test ./...
+pnpm --dir frontend test       # unit and component tests
+pnpm --dir frontend test:e2e   # end to end, against the running site
 ```
 
 The user service's storage and API tests, and the end-to-end tests that sign

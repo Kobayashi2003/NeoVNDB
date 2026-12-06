@@ -74,15 +74,19 @@ export default async function ApiPage() {
         <ul className="flex flex-col gap-1.5 text-xs">
           {Object.entries(doc.paths)
             .filter(([path]) => !listPaths.has(path))
-            .map(([path, { get }]) => (
-              <li key={path}>
-                <code className={CODE}>
-                  GET {base}
-                  {path}
-                </code>{' '}
-                <span className="text-muted">{get.summary}</span>
-              </li>
-            ))}
+            .flatMap(([path, methods]) =>
+              Object.entries(methods)
+                .filter((entry): entry is [string, Operation] => !!entry[1])
+                .map(([method, op]) => (
+                  <li key={`${method}:${path}`}>
+                    <code className={CODE}>
+                      {method.toUpperCase()} {base}
+                      {path}
+                    </code>{' '}
+                    <span className="text-muted">{op.summary}</span>
+                  </li>
+                )),
+            )}
         </ul>
       </section>
     </main>
