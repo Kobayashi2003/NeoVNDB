@@ -51,21 +51,18 @@ export function Pagination({
   page,
   count,
   pageSize,
-  gapCancel = '-mt-4',
 }: {
   path: string;
   params: Params;
   page: number;
   count: number;
   pageSize: number;
-  /** Negative top margin on the trailing sentinel cancelling the parent flex
-   *  gap (default `-mt-4` for `gap-4` parents). */
-  gapCancel?: string;
 }) {
   const last = Math.max(1, Math.ceil(count / pageSize));
   const [nav, setNav] = useState<HTMLElement | null>(null);
-  const [spot, setSpot] = useState<HTMLDivElement | null>(null);
-  const stuck = useStuck(spot, nav, 'bottom');
+  // Compare against the results container's own bottom edge (nav is its last
+  // child), avoiding sentinel margin quirks across flex gaps.
+  const stuck = useStuck(nav?.parentElement ?? null, nav, 'bottom');
   useFloatingFlag(last > 1 && stuck);
 
   if (last <= 1) return null;
@@ -74,49 +71,46 @@ export function Pagination({
   const href = (n: number) => withParams(path, params, { page: n === 1 ? null : n });
 
   return (
-    <>
-      <nav
-        ref={setNav}
-        aria-label="Pages"
-        data-stuck={stuck || undefined}
-        className={cn(
-          'sticky bottom-4 z-[25] mx-auto flex w-fit max-w-full flex-wrap items-center justify-center gap-0.5 rounded-[1.25rem] border px-1.5 py-1 transition-[background-color,border-color,box-shadow] duration-200 in-data-selecting:static sm:gap-1',
-          stuck
-            ? 'border-white/10 bg-surface/90 shadow-lg shadow-black/40 backdrop-blur-md'
-            : 'border-transparent',
-        )}
-      >
-        <Step href={href(at - 1)} disabled={at <= 1} label="Previous">
-          &lsaquo;
-        </Step>
+    <nav
+      ref={setNav}
+      aria-label="Pages"
+      data-stuck={stuck || undefined}
+      className={cn(
+        'sticky bottom-4 z-[25] mx-auto flex w-fit max-w-full flex-wrap items-center justify-center gap-0.5 rounded-[1.25rem] border px-1.5 py-1 transition-[background-color,border-color,box-shadow] duration-200 in-data-selecting:static sm:gap-1',
+        stuck
+          ? 'border-white/10 bg-surface/90 shadow-lg shadow-black/40 backdrop-blur-md'
+          : 'border-transparent',
+      )}
+    >
+      <Step href={href(at - 1)} disabled={at <= 1} label="Previous">
+        &lsaquo;
+      </Step>
 
-        {window(at, last).map((n, i) =>
-          n === 'gap' ? (
-            <PageJump key={`gap-${i}`} path={path} params={params} last={last} className={STEP} />
-          ) : (
-            <Link
-              key={n}
-              href={href(n)}
-              aria-current={n === at ? 'page' : undefined}
-              className={cn(
-                STEP,
-                'tabular-nums',
-                n === at
-                  ? 'bg-accent font-medium text-black'
-                  : 'text-muted hover:bg-white/10 hover:text-white',
-              )}
-            >
-              {n}
-            </Link>
-          ),
-        )}
+      {window(at, last).map((n, i) =>
+        n === 'gap' ? (
+          <PageJump key={`gap-${i}`} path={path} params={params} last={last} className={STEP} />
+        ) : (
+          <Link
+            key={n}
+            href={href(n)}
+            aria-current={n === at ? 'page' : undefined}
+            className={cn(
+              STEP,
+              'tabular-nums',
+              n === at
+                ? 'bg-accent font-medium text-black'
+                : 'text-muted hover:bg-white/10 hover:text-white',
+            )}
+          >
+            {n}
+          </Link>
+        ),
+      )}
 
-        <Step href={href(at + 1)} disabled={at >= last} label="Next">
-          &rsaquo;
-        </Step>
-      </nav>
-      <div ref={setSpot} aria-hidden className={gapCancel} />
-    </>
+      <Step href={href(at + 1)} disabled={at >= last} label="Next">
+        &rsaquo;
+      </Step>
+    </nav>
   );
 }
 

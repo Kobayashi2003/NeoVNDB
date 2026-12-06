@@ -42,13 +42,13 @@ export function DetailShell({
 
       <div
         data-scroll-top
-        className="min-w-0 flex-1 py-4 pb-12 lg:-ml-2.5 lg:overflow-y-auto lg:overscroll-contain lg:pl-2.5 lg:pr-3 lg:[scrollbar-gutter:stable]"
+        className="min-w-0 flex-1 py-4 pb-12 lg:-ml-2.5 lg:overflow-y-auto lg:overscroll-contain lg:pb-0 lg:pl-2.5 lg:pr-3 lg:[scrollbar-gutter:stable]"
       >
         <div className="mb-6">{header}</div>
         <div className="mb-6 flex flex-col gap-3 lg:hidden">{aside}</div>
         {/* From lg the column scrolls itself, under no header. */}
         <SectionNav className="lg:top-2" />
-        <div className="flex flex-col gap-8">{children}</div>
+        <div className="flex flex-col gap-8 lg:pb-12">{children}</div>
         {/* Whether the section row shows depends on the whole column
             (globals.css), and on a slow line the browser would draw a long
             column before all of it had arrived: a page that needs no row drew

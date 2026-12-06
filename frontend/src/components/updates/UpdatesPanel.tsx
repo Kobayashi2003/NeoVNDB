@@ -577,7 +577,6 @@ function UpdatesBody({
               page={state.page}
               count={held.count}
               pageSize={PAGE_SIZE}
-              gapCancel="-mt-6"
             />
           </div>
         )}

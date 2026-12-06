@@ -209,17 +209,34 @@ test('toolbars and pagination float cleanly while scrolling and settle at the en
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   await expect(pages).not.toHaveAttribute('data-stuck');
 
-  // 2. Desktop collection page (column scroller): top toolbar & pagination float
-  // inside [data-scroll-top], and selecting yields pagination to ActionBar.
+  // 2. Desktop collection page (column scroller): top toolbar floats as compact
+  // split islands (never a full-width slab), pagination floats mid-scroll and
+  // settles cleanly at the very end of the column, and selecting yields pagination.
   await page.goto(`/u/collections/${list.id}`);
   await expect(page.locator("[data-results] a[href^='/v']").first()).toBeVisible();
   await page.evaluate(() => {
     const col = document.querySelector<HTMLElement>('[data-scroll-top]');
     if (col) col.scrollTop = 360;
   });
-  await expect(page.locator('main div[data-stuck="true"]').first()).toBeVisible();
+  const stuckRow = page.locator('main div[data-stuck="true"]').first();
+  await expect(stuckRow).toBeVisible();
+  const rowBox = (await stuckRow.boundingBox())!;
+  const leftIslandBox = (await stuckRow.locator('> div').first().boundingBox())!;
+  expect(leftIslandBox.width).toBeLessThan(rowBox.width - 120);
   await expect(pages).toHaveAttribute('data-stuck', 'true');
 
+  // Scroll all the way to the end of the column -> pagination embeds in place.
+  await page.evaluate(() => {
+    const col = document.querySelector<HTMLElement>('[data-scroll-top]');
+    if (col) col.scrollTop = col.scrollHeight;
+  });
+  await expect(pages).not.toHaveAttribute('data-stuck');
+
+  await page.evaluate(() => {
+    const col = document.querySelector<HTMLElement>('[data-scroll-top]');
+    if (col) col.scrollTop = 360;
+  });
+  await expect(pages).toHaveAttribute('data-stuck', 'true');
   await page.getByRole('button', { name: 'Select', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Done selecting' })).toBeVisible();
   await expect(pages).not.toHaveAttribute('data-stuck');
@@ -232,9 +249,14 @@ test('toolbars and pagination float cleanly while scrolling and settle at the en
   const toTop = page.getByRole('button', { name: 'Back to the top' });
   await expect(toTop).toBeVisible();
   await expect(pages).toHaveAttribute('data-stuck', 'true');
-  const topBox = (await toTop.boundingBox())!;
-  const pageBox = (await pages.boundingBox())!;
-  expect(topBox.y + topBox.height).toBeLessThanOrEqual(pageBox.y);
+  // Wait for ToTop's 200ms entrance transition to settle before checking clearance.
+  await expect
+    .poll(async () => {
+      const topBox = await toTop.boundingBox();
+      const pageBox = await pages.boundingBox();
+      return topBox && pageBox ? pageBox.y - (topBox.y + topBox.height) : -1;
+    })
+    .toBeGreaterThanOrEqual(8);
 });
 
 test('the admin page fits at every width', async ({ page, admin }) => {

@@ -62,10 +62,10 @@ describe('StickyBar & floating Pagination', () => {
     );
 
     const nav = screen.getByRole('navigation', { name: 'Pages' });
-    const spot = container.firstElementChild!.lastElementChild as HTMLElement;
-    let spotTop = 900;
+    const parent = container.firstElementChild as HTMLElement;
+    let parentBottom = 900;
     nav.getBoundingClientRect = () => rect(700, 40);
-    spot.getBoundingClientRect = () => rect(spotTop, 0);
+    parent.getBoundingClientRect = () => rect(0, parentBottom);
 
     act(() => {
       fireEvent.scroll(window);
@@ -74,7 +74,7 @@ describe('StickyBar & floating Pagination', () => {
     expect(document.documentElement).toHaveAttribute('data-paged');
 
     // Settled at the end of the page -> no longer floating, clears data-paged.
-    spotTop = 740;
+    parentBottom = 740;
     act(() => {
       fireEvent.scroll(window);
     });
@@ -82,7 +82,7 @@ describe('StickyBar & floating Pagination', () => {
     expect(document.documentElement).not.toHaveAttribute('data-paged');
 
     // Floating again, then narrowed down to 1 page -> unmounts cleanly and clears data-paged.
-    spotTop = 900;
+    parentBottom = 900;
     act(() => {
       fireEvent.scroll(window);
     });

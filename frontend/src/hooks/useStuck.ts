@@ -24,7 +24,10 @@ export function useStuck(
         return;
       }
       const next =
-        edge === 'top' ? spotRect.top < pinRect.top - 1 : spotRect.top > pinRect.bottom + 1;
+        edge === 'top'
+          ? spotRect.top < pinRect.top - 1
+          : spotRect.bottom - (parseFloat(getComputedStyle(spot).paddingBottom) || 0) >
+            pinRect.bottom + 1;
       setStuck(next);
     };
 
@@ -41,6 +44,7 @@ export function useStuck(
     // or when `data-selecting` toggles a bottom sticky bar back into static flow.
     const resize = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(read) : null;
     if (resize) {
+      resize.observe(spot);
       resize.observe(pinned);
       if (parent) resize.observe(parent);
     }

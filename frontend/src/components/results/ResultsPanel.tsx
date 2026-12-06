@@ -53,38 +53,27 @@ export function ResultsPanel({
           className={cn(
             '@container',
             // A phone shows the row only for Select, when signed in.
-            !sortMenu && !controls && !action && 'hidden has-[[data-select]]:block sm:block',
+            !sortMenu && !controls && !action && 'hidden has-[[data-select]]:flex sm:flex',
           )}
-        >
-          <div
-            className={cn(
-              'flex gap-3',
-              controls
-                ? 'flex-col @min-[68rem]:flex-row @min-[68rem]:items-center'
-                : 'items-start @min-[68rem]:items-center',
-            )}
-          >
-            {/* Stacked, the labels share one width so the controls line up. */}
-            <div className="flex min-w-0 flex-1 flex-col items-start gap-2 @max-[68rem]:[&_[data-control-label]]:w-20 @min-[68rem]:flex-row @min-[68rem]:items-center @min-[68rem]:gap-x-5">
-              {controls}
-              <SortLinks
-                path={path}
-                params={params}
-                sorts={LIST[type].sorts}
-                active={data.sort}
-                reverse={data.reverse}
-                menu={sortMenu}
-              />
-            </div>
-            <div
-              className={cn(
-                'flex shrink-0 items-center gap-3 empty:hidden',
-                controls && 'self-end @min-[68rem]:self-auto',
-              )}
-            >
+          startClassName={!sortMenu && !controls ? 'hidden sm:block' : undefined}
+          end={
+            <>
               {action}
               <SelectToggle />
-            </div>
+            </>
+          }
+        >
+          {/* Stacked, the labels share one width so the controls line up. */}
+          <div className="flex min-w-0 flex-col items-start gap-2 @max-[68rem]:[&_[data-control-label]]:w-20 @min-[68rem]:flex-row @min-[68rem]:items-center @min-[68rem]:gap-x-5">
+            {controls}
+            <SortLinks
+              path={path}
+              params={params}
+              sorts={LIST[type].sorts}
+              active={data.sort}
+              reverse={data.reverse}
+              menu={sortMenu}
+            />
           </div>
         </StickyBar>
 

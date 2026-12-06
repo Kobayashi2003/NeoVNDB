@@ -195,17 +195,13 @@ export function ShelfPanel({
       </div>
 
       {(held.count > 0 || search) && (
-        <StickyBar column={column} style={still(`controls${path}`)}>
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <SortLinks
-              path={path}
-              params={params}
-              sorts={sorts}
-              active={showing}
-              reverse={reverse}
-            />
-            <SearchInList path={path} params={params} initial={search} noun={noun} />
-          </div>
+        <StickyBar
+          column={column}
+          style={still(`controls${path}`)}
+          end={<SearchInList path={path} params={params} initial={search} noun={noun} />}
+          endChrome="bare"
+        >
+          <SortLinks path={path} params={params} sorts={sorts} active={showing} reverse={reverse} />
         </StickyBar>
       )}
 
