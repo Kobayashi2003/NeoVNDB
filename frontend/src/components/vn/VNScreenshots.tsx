@@ -54,7 +54,7 @@ export function VNScreenshots({
                 title={group.title ?? undefined}
                 /* Fixed height, natural width: shots come in both 4:3 and 16:9,
                    and a uniform tile would crop one of them. */
-                className="h-16 shrink-0 overflow-hidden rounded bg-elevated transition-all hover:ring-2 hover:ring-accent sm:h-20"
+                className="h-16 shrink-0 overflow-hidden rounded bg-well transition-all hover:ring-2 hover:ring-accent sm:h-20"
               >
                 <ImageWithFallback
                   /* The thumbnail, not the full image: vndb serves the same

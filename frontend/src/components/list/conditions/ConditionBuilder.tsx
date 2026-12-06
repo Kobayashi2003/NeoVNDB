@@ -13,6 +13,8 @@ import { group, type Group, outline, parse, print, tidy } from '@/lib/expr';
 import { filtersOf, type Params, withParams } from '@/lib/href';
 import { LIST } from '@/lib/list';
 import { cn } from '@/lib/utils';
+import { actionButton } from '@/components/ui/Field';
+import { surface } from '@/components/ui/Surface';
 import { type Builder, BuilderContext, describe, prune, update } from './context';
 import { ModeMenu } from './menus';
 import { Flow } from './sentence';
@@ -70,7 +72,7 @@ export function ConditionBuilder({
 
   return (
     <BuilderContext value={builder}>
-      <div className="flex w-full basis-full flex-col rounded-xl border border-white/10 bg-surface">
+      <div className={surface('flex w-full basis-full flex-col rounded-xl border-white/10')}>
         {asText && (
           <div className="flex flex-col gap-1.5 border-b border-white/5 p-3">
             <textarea
@@ -158,7 +160,11 @@ export function ConditionBuilder({
             onClick={() =>
               router.push(withParams(path, params, { f: expression || null, page: null }))
             }
-            className="ml-1 rounded-full bg-accent px-3.5 py-1 font-medium text-black transition-colors hover:bg-accent-hover disabled:bg-white/10 disabled:text-muted"
+            className={actionButton({
+              tone: 'primary',
+              className:
+                'ml-1 px-3.5 py-1 font-medium disabled:bg-white/10 disabled:text-muted disabled:opacity-100',
+            })}
           >
             Apply
           </button>

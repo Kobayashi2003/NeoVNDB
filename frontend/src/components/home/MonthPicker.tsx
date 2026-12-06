@@ -7,7 +7,7 @@ import Link from 'next/link';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { MenuPanel } from '@/components/ui/Menu';
-import { Chevron } from '@/components/ui/Pill';
+import { Chevron, CONTROL_H, iconButton } from '@/components/ui/Pill';
 import { withParams, type Params } from '@/lib/href';
 import { useMenu } from '@/hooks/useMenu';
 import { monthName, monthNames, stepMonth } from '@/lib/months';
@@ -47,7 +47,7 @@ export function MonthPicker({
       <Link
         href={href(path, params, back.year, back.month)}
         aria-label={`${monthName(back.month)} ${back.year}`}
-        className="rounded-full p-1.5 text-muted transition-colors hover:bg-white/10 hover:text-white"
+        className={iconButton()}
       >
         <ChevronLeft className="h-4 w-4" aria-hidden />
       </Link>
@@ -59,7 +59,10 @@ export function MonthPicker({
           setOpen(o => !o);
         }}
         aria-expanded={open}
-        className="flex items-center gap-1 rounded-full px-2 py-1 text-sm font-semibold transition-colors hover:bg-white/10"
+        className={cn(
+          'flex items-center gap-1 rounded-full px-2 text-sm font-semibold transition-colors hover:bg-white/10',
+          CONTROL_H,
+        )}
       >
         {/* Sized to the widest month, so nothing after it shifts. */}
         <span className="grid text-center tabular-nums [&>*]:col-start-1 [&>*]:row-start-1">
@@ -76,7 +79,7 @@ export function MonthPicker({
       <Link
         href={href(path, params, on.year, on.month)}
         aria-label={`${monthName(on.month)} ${on.year}`}
-        className="rounded-full p-1.5 text-muted transition-colors hover:bg-white/10 hover:text-white"
+        className={iconButton()}
       >
         <ChevronRight className="h-4 w-4" aria-hidden />
       </Link>

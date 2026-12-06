@@ -53,10 +53,11 @@ function Tile({
     <Link href={href} className="group block h-full">
       <div
         className={surface(
-          'flex h-full flex-col overflow-hidden transition-transform duration-200 hover:scale-[1.02] hover:border-white/20',
+          'flex h-full flex-col overflow-hidden transition-[transform,background-color,border-color] duration-200 hover:scale-[1.02] hover:border-white/20',
+          { interactive: true },
         )}
       >
-        <div className={cn('relative w-full shrink-0 overflow-hidden bg-elevated', ratio)}>
+        <div className={cn('relative w-full shrink-0 overflow-hidden bg-well', ratio)}>
           {image ? (
             <ImageWithFallback
               src={thumbnailURL(image)}
@@ -112,7 +113,7 @@ export function GoneCard({ id, ratio }: { id: string; ratio?: string }) {
     <div className="flex h-full flex-col overflow-hidden rounded-lg border border-dashed border-white/10 bg-surface/50">
       <div
         className={cn(
-          'flex w-full shrink-0 items-center justify-center bg-elevated/50 p-2 text-center text-xs text-muted',
+          'flex w-full shrink-0 items-center justify-center bg-well/50 p-2 text-center text-xs text-muted',
           ratio,
         )}
       >

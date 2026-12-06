@@ -34,7 +34,7 @@ export function VNCharacterTile({
     <Link href={`/${character.id}`} className="group block h-full">
       <div
         className={cn(
-          'flex h-full flex-col overflow-hidden rounded-lg border bg-surface transition-transform duration-200 hover:scale-[1.02]',
+          'flex h-full flex-col overflow-hidden rounded-lg border bg-surface transition-[transform,background-color,border-color] duration-200 hover:scale-[1.02] hover:bg-surface-hover',
           // The edge carries the character's own spoiler weight, so a revealed
           // one stands apart from the characters that were always shown.
           character.spoiler === 2
@@ -44,7 +44,7 @@ export function VNCharacterTile({
               : 'border-white/5 hover:border-white/20',
         )}
       >
-        <div className="relative aspect-[17/20] w-full shrink-0 overflow-hidden bg-elevated">
+        <div className="relative aspect-[17/20] w-full shrink-0 overflow-hidden bg-well">
           {character.image ? (
             <ImageWithFallback
               src={thumbnailURL(character.image)}

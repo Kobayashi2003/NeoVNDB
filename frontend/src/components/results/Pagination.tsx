@@ -77,7 +77,7 @@ export function Pagination({
       aria-label="Pages"
       data-stuck={stuck || undefined}
       className={cn(
-        'sticky bottom-4 z-20 mx-auto flex w-fit max-w-full flex-wrap items-center justify-center gap-0.5 rounded-[1.25rem] border px-1.5 py-1 transition-[background-color,border-color,box-shadow] duration-200 in-data-selecting:static sm:gap-1',
+        'sticky bottom-4 z-20 mx-auto flex w-fit max-w-full flex-wrap items-center justify-center gap-0.5 rounded-bar border px-1.5 py-1 transition-[background-color,border-color,box-shadow] duration-200 in-data-selecting:static sm:gap-1',
         stuck ? FROSTED : 'border-transparent',
       )}
     >
@@ -97,7 +97,7 @@ export function Pagination({
               STEP,
               'tabular-nums',
               n === at
-                ? 'bg-accent font-medium text-black'
+                ? 'bg-accent font-medium text-background'
                 : 'text-muted hover:bg-white/10 hover:text-white',
             )}
           >

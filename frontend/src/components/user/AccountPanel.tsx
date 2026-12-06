@@ -7,6 +7,7 @@ import { UserRound } from 'lucide-react';
 import { errorText, RULES } from '@/lib/user';
 import { useNavigate } from '@/hooks/useNavigate';
 import { useSession } from '@/hooks/useSession';
+import { actionButton, field } from '@/components/ui/Field';
 import { Placeholder, PlaceholderLines, surface } from '@/components/ui/Surface';
 import { SignInFirst } from './SignInFirst';
 
@@ -132,7 +133,7 @@ function PasswordForm() {
       <button
         type="submit"
         disabled={busy}
-        className="rounded-full bg-white/10 px-4 py-2 text-sm font-semibold transition-colors hover:bg-white/20 disabled:opacity-60"
+        className={actionButton({ size: 'md', className: 'disabled:opacity-60' })}
       >
         {busy ? '…' : 'Change password'}
       </button>
@@ -140,8 +141,7 @@ function PasswordForm() {
   );
 }
 
-const FIELD =
-  'rounded-lg border border-white/10 bg-background/40 px-3 py-2 text-sm outline-none transition-colors focus:border-white/30';
+const FIELD = field();
 
 /** Folded until asked for, and asks for the password again: there is no
  *  undo, and a session alone may be a borrowed browser. */

@@ -4,16 +4,14 @@
 :root {
   --background: #0e0e10;
 
-  /* Frosted surfaces: surface for cards and inputs, elevated for dialogs. */
+  /* Surfaces: translucent surface for cards and inputs; opaque surface-solid
+     for pinned headers and frosted floating bars; opaque well for media/cover
+     placeholders in the scroll flow; opaque overlay for menus and dialogs. */
   --surface: rgba(28, 28, 32, 0.74);
   --surface-hover: rgba(32, 32, 36, 0.88);
-  --elevated: rgba(42, 42, 47, 0.88);
-  --elevated-hover: rgba(42, 42, 47, 0.95);
-  /* Opaque, for menus: see-through ones are hard to read. */
-  --overlay: #232327;
-  /* The surface as it reads over the page, opaque: for a heading pinned
-     inside a scrolling surface, which rows must not show through. */
   --surface-solid: #18181c;
+  --well: #242429;
+  --overlay: #232327;
 
   /* Fixed, not measured, so detail columns don't jump on first paint. */
   --header-h: 3.25rem;
@@ -27,12 +25,16 @@
 @theme inline {
   --color-background: var(--background);
   --color-surface: var(--surface);
+  --color-surface-hover: var(--surface-hover);
   --color-surface-solid: var(--surface-solid);
-  --color-elevated: var(--elevated);
+  --color-well: var(--well);
+  --color-overlay: var(--overlay);
   --color-accent: var(--accent);
   --color-accent-hover: var(--accent-hover);
   --color-foreground: var(--foreground);
   --color-muted: var(--muted);
+  /* Floating toolbar and pagination pill radius (20px) shared by StickyBar and Pagination. */
+  --radius-bar: 1.25rem;
   /* Below text-xs, for counts, captions and chips. No line height of their
      own: they take their line's, as the one-off sizes they replaced did. */
   --text-2xs: 0.6875rem;
@@ -61,24 +63,6 @@ body {
   font-family: var(--font-sans);
 }
 
-/* Only what floats is frosted. Cards in the flow lie on the fixed wash, so
-   every scroll re-blurred all of them, a real cost on a page of many (the
-   dashboard); over a smooth wash the blur showed nothing anyway. */
-.bg-surface,
-.bg-elevated {
-  transition: background-color 200ms ease;
-}
-.bg-elevated {
-  backdrop-filter: blur(16px) saturate(135%);
-  -webkit-backdrop-filter: blur(16px) saturate(135%);
-}
-.bg-surface:hover {
-  background-color: var(--surface-hover);
-}
-.bg-elevated:hover {
-  background-color: var(--elevated-hover);
-}
-
 /* Always reserve the gutter: a scrollbar appearing late shifted centred
    content (measured 4px on /u). */
 html {
@@ -93,7 +77,7 @@ html {
   background: var(--surface);
 }
 ::-webkit-scrollbar-thumb {
-  background: var(--elevated);
+  background: #2f2f35;
   border-radius: 4px;
 }
 ::-webkit-scrollbar-thumb:hover {

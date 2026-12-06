@@ -7,20 +7,20 @@
 
 import { useCallback, useState } from 'react';
 import { cn } from '@/lib/utils';
+import { still } from '@/lib/viewTransitions';
 import { useStuck } from '@/hooks/useStuck';
 import { FROSTED } from './Surface';
 
 const ISLAND =
-  'pointer-events-auto w-fit max-w-full rounded-[1.25rem] border transition-[background-color,border-color,box-shadow] duration-200';
+  'pointer-events-auto w-fit max-w-full rounded-bar border transition-[background-color,border-color,box-shadow] duration-200';
 
 export function StickyBar({
   column = false,
   gapCancel = '-mb-4',
   end,
-  endChrome = 'island',
   startClassName,
+  stillName,
   barRef,
-  style,
   className,
   children,
 }: {
@@ -33,15 +33,15 @@ export function StickyBar({
   /** Optional right-aligned group rendered as its own compact floating island,
    *  leaving the space between left and right transparent and click-through. */
   end?: React.ReactNode;
-  /** `island` wraps `end` in a frosted pill when stuck; `bare` elevates a
-   *  self-contained pill (like SearchPill) directly without double borders. */
-  endChrome?: 'island' | 'bare';
   /** Extra classes on the left island (e.g. hiding it on phones when empty). */
   startClassName?: string;
+  /** View-transition `still` key. Applied directly onto the frosted island
+   *  element(s) — never onto an ancestor wrapper, because `view-transition-name`
+   *  creates a Backdrop Root that would suppress `backdrop-blur` on descendants. */
+  stillName?: string;
   /** Optional ref callback to observe the sticky bar's outer box (e.g. measuring
    *  its height in Dashboard for `--bar-h`). */
   barRef?: (el: HTMLDivElement | null) => void;
-  style?: React.CSSProperties;
   className?: string;
   children: React.ReactNode;
 }) {
@@ -62,10 +62,10 @@ export function StickyBar({
         <div ref={setSpot} aria-hidden className={gapCancel} />
         <div
           ref={attachBar}
-          style={style}
+          style={stillName ? still(stillName) : undefined}
           data-stuck={stuck || undefined}
           className={cn(
-            'relative z-[25] -ml-2.5 w-fit max-w-[calc(100%+1.25rem)] rounded-[1.25rem] border px-2.5 py-1.5 transition-[background-color,border-color,box-shadow] duration-200 sm:sticky sm:top-[calc(var(--header-h)+0.5rem)]',
+            'relative z-[25] -ml-2.5 w-fit max-w-[calc(100%+1.25rem)] rounded-bar border px-2.5 py-1.5 transition-[background-color,border-color,box-shadow] duration-200 sm:sticky sm:top-[calc(var(--header-h)+0.5rem)]',
             column && 'lg:top-2',
             stuck ? FROSTED : 'border-transparent',
             className,
@@ -82,17 +82,17 @@ export function StickyBar({
       <div ref={setSpot} aria-hidden className={gapCancel} />
       <div
         ref={attachBar}
-        style={style}
         data-stuck={stuck || undefined}
         className={cn(
-          // Outer sticky track stays transparent and click-through; only the
-          // tight left and right islands carry frosted surfaces while stuck.
+          // Outer sticky track stays transparent, click-through, and free of
+          // `view-transition-name` so each child island blurs the page behind it.
           'pointer-events-none relative z-[25] flex flex-wrap items-center justify-between gap-2 sm:sticky sm:top-[calc(var(--header-h)+0.5rem)]',
           column && 'lg:top-2',
           className,
         )}
       >
         <div
+          style={stillName ? still(`${stillName}-start`) : undefined}
           className={cn(
             ISLAND,
             '-ml-2.5 max-w-[calc(100%+1.25rem)] px-2.5 py-1.5',
@@ -103,14 +103,11 @@ export function StickyBar({
           {children}
         </div>
         <div
+          style={stillName ? still(`${stillName}-end`) : undefined}
           className={cn(
-            'pointer-events-auto ml-auto w-fit max-w-full empty:hidden',
-            endChrome === 'island' &&
-              cn(
-                ISLAND,
-                '-mr-2.5 flex items-center gap-3 px-2.5 py-1.5',
-                stuck ? FROSTED : 'border-transparent',
-              ),
+            ISLAND,
+            'ml-auto -mr-2.5 flex items-center gap-3 px-2.5 py-1.5 empty:hidden',
+            stuck ? cn(FROSTED, 'has-[:focus-within]:border-white/30') : 'border-transparent',
           )}
         >
           {end}

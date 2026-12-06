@@ -108,7 +108,7 @@ export function Shortcuts() {
         role="dialog"
         aria-modal="true"
         aria-label="Keyboard shortcuts"
-        className="w-full max-w-sm rounded-xl border border-white/10 bg-[var(--overlay)] p-4 shadow-2xl shadow-black/60"
+        className="w-full max-w-sm rounded-xl border border-white/10 bg-overlay p-4 shadow-2xl shadow-black/60"
         onClick={e => e.stopPropagation()}
       >
         <div className="mb-3 flex items-center justify-between">

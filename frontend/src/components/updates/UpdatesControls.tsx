@@ -14,7 +14,6 @@ import {
   type SourceRole,
   type UpdatesState,
 } from '@/lib/updates';
-import { still } from '@/lib/viewTransitions';
 import { ChoiceMenu, type MenuChoice } from '@/components/ui/ChoiceMenu';
 import { ControlLabel } from '@/components/ui/ControlLabel';
 import { pill } from '@/components/ui/Pill';
@@ -51,7 +50,7 @@ export function UpdatesControls({
     hasOwnedTargets;
 
   return (
-    <StickyBar column style={still(`controls${path}`)}>
+    <StickyBar column stillName={`controls${path}`}>
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
         <div
           className="flex flex-wrap items-center gap-1"

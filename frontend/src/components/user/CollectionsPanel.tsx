@@ -15,6 +15,7 @@ import {
   errorText,
   type Collection,
 } from '@/lib/user';
+import { actionButton, field } from '@/components/ui/Field';
 import { useSession } from '@/hooks/useSession';
 import { refreshCollections, useCollections } from '@/hooks/useCollections';
 import { SignInFirst } from './SignInFirst';
@@ -149,12 +150,9 @@ function Shelf({
             maxLength={RULES.listName}
             placeholder={`A list of ${LIST[type].label.toLowerCase()}`}
             aria-label={`New ${LIST[type].label} list`}
-            className="min-w-0 flex-1 rounded-lg border border-white/10 bg-background/40 px-3 py-1.5 text-xs outline-none transition-colors focus:border-white/30"
+            className={field({ size: 'sm', className: 'min-w-0 flex-1 px-3' })}
           />
-          <button
-            type="submit"
-            className="shrink-0 rounded-full bg-accent px-3 py-1.5 text-xs font-semibold text-background transition-colors hover:bg-accent-hover"
-          >
+          <button type="submit" className={actionButton({ tone: 'primary' })}>
             Create
           </button>
         </form>
@@ -228,7 +226,7 @@ function Row({
             defaultValue={list.name}
             maxLength={RULES.listName}
             aria-label="List name"
-            className="min-w-0 flex-1 rounded border border-white/10 bg-background/40 px-2 py-1 text-xs outline-none transition-colors focus:border-white/30"
+            className={field({ size: 'sm', className: 'min-w-0 flex-1 rounded px-2 py-1' })}
           />
           <IconButton type="submit" label="Save name" tone="accent">
             <Check className="h-3.5 w-3.5" aria-hidden />
@@ -242,7 +240,7 @@ function Row({
   }
 
   return (
-    <li className="group flex items-center gap-2 rounded-lg bg-surface px-3 py-1.5">
+    <li className="group flex items-center gap-2 rounded-lg bg-surface px-3 py-1.5 transition-colors hover:bg-surface-hover">
       <Link
         href={`/u/collections/${list.id}`}
         className="min-w-0 flex-1 truncate text-xs hover:text-accent"

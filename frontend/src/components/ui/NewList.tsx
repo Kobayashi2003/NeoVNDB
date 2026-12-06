@@ -5,6 +5,7 @@
 
 import { useState } from 'react';
 import { Check, Loader2, Plus, X } from 'lucide-react';
+import { field as fieldStyle } from '@/components/ui/Field';
 import { MenuDivider, menuItem } from '@/components/ui/Menu';
 import { errorText, RULES } from '@/lib/user';
 
@@ -73,7 +74,7 @@ export function NewList({
           maxLength={RULES.listName}
           placeholder={placeholder}
           aria-label={field}
-          className="min-w-0 flex-1 rounded-lg border border-white/10 bg-background/40 px-2 py-1 text-xs outline-none transition-colors focus:border-white/30"
+          className={fieldStyle({ size: 'sm', className: 'min-w-0 flex-1 px-2 py-1' })}
         />
         <button
           type="submit"

@@ -10,6 +10,7 @@ import { cn } from '@/lib/utils';
 import type { Params } from '@/lib/href';
 import { describe, forgetRecent, queryOf, recent, remember } from '@/lib/searches';
 import { deleteSearch, errorText, saveSearch, savedSearches, type SavedSearch } from '@/lib/user';
+import { actionButton } from '@/components/ui/Field';
 import { MenuDivider, MenuLabel, MenuPanel, menuAction, menuItem } from '@/components/ui/Menu';
 import { NewList } from '@/components/ui/NewList';
 import { useMenu } from '@/hooks/useMenu';
@@ -164,7 +165,7 @@ export function SavedSearches({ type, params }: { type: string; params: Params }
               <Link
                 href={`/login?next=${encodeURIComponent(href(query))}`}
                 onClick={() => setOpen(false)}
-                className="rounded-full bg-accent px-3 py-1 text-xs font-semibold text-background transition-colors hover:bg-accent-hover"
+                className={actionButton({ tone: 'primary', className: 'py-1' })}
               >
                 Sign in
               </Link>

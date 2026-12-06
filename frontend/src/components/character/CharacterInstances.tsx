@@ -75,7 +75,7 @@ function InstanceTile({
 
   const body = (
     <>
-      <div className="relative aspect-[17/20] w-full shrink-0 overflow-hidden bg-elevated">
+      <div className="relative aspect-[17/20] w-full shrink-0 overflow-hidden bg-well">
         {character.image ? (
           <ImageWithFallback
             src={thumbnailURL(character.image)}
@@ -105,6 +105,7 @@ function InstanceTile({
 
   const frame = cn(
     'flex h-full flex-col overflow-hidden rounded-lg border bg-surface',
+    !here && 'transition-colors hover:bg-surface-hover',
     here
       ? 'border-accent/50'
       : character.spoiler === 2

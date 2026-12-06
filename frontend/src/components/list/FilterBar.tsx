@@ -17,6 +17,7 @@ import { LIST } from '@/lib/list';
 import { ControlLabel } from '@/components/ui/ControlLabel';
 import { MenuLabel, MenuMark, MenuPanel, menuAction, menuItem } from '@/components/ui/Menu';
 import { Chevron, pill } from '@/components/ui/Pill';
+import { surface } from '@/components/ui/Surface';
 import { filtersOf, one, withParams, type Params } from '@/lib/href';
 import { useMenu } from '@/hooks/useMenu';
 import type { Choice, Filter } from '@/lib/filters';
@@ -117,7 +118,7 @@ export function FilterBar({
       </div>
 
       {panel && (
-        <div className="flex flex-col rounded-xl border border-white/10 bg-surface p-1 sm:hidden">
+        <div className={surface('flex flex-col rounded-xl border-white/10 p-1 sm:hidden')}>
           {filters.map(filter => (
             <FilterMenu
               key={filter.key}

@@ -104,7 +104,7 @@ export function ActionBar({
 
   return (
     <div className="pointer-events-none fixed inset-x-0 bottom-4 z-40 flex justify-center px-3">
-      <div className="pointer-events-auto flex max-w-full flex-col gap-1 rounded-2xl border border-white/15 bg-[var(--overlay)] p-1.5 shadow-2xl shadow-black/60 animate-slide-up-fade">
+      <div className="pointer-events-auto flex max-w-full flex-col gap-1 rounded-2xl border border-white/15 bg-overlay p-1.5 shadow-2xl shadow-black/60 animate-slide-up-fade">
         {error ? (
           <p role="alert" className="px-2 pt-1 text-xs text-red-400">
             {error}

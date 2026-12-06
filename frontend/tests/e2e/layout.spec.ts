@@ -247,27 +247,35 @@ test('toolbars and pagination float cleanly while scrolling and settle at the en
   await expect(stuckRow).toBeVisible();
   const rowBox = (await stuckRow.boundingBox())!;
   const leftIslandBox = (await stuckRow.locator('> div').first().boundingBox())!;
+  const rightIslandBox = (await stuckRow.locator('> div').last().boundingBox())!;
   expect(leftIslandBox.width).toBeLessThan(rowBox.width - 120);
+  // Left sort island and right search island must share the exact same height.
+  expect(Math.abs(leftIslandBox.height - rightIslandBox.height)).toBeLessThanOrEqual(1);
   await expect(pages).toHaveAttribute('data-stuck', 'true');
 
-  // Left sort island, right bare SearchPill, and floating Pagination must share
-  // the exact same frosted surface opacity once their 200ms transition settles,
-  // and StickyBar must stack above Pagination so its popovers are never clipped.
+  // Left sort island, right search island, and floating Pagination must share
+  // the exact same frosted surface & blur once their 200ms transition settles,
+  // the outer track must not set view-transition-name (which would create a
+  // Backdrop Root killing child backdrop-blur), and StickyBar must stack above Pagination.
   await expect
     .poll(async () =>
       page.evaluate(() => {
         const row = document.querySelector<HTMLElement>('main div[data-stuck="true"]');
         const left = row?.firstElementChild as HTMLElement | null;
-        const pill = row?.querySelector<HTMLElement>('form');
+        const right = row?.lastElementChild as HTMLElement | null;
         const nav = document.querySelector<HTMLElement>('nav[aria-label="Pages"]');
-        const bgs = [left, pill, nav].map(el => (el ? getComputedStyle(el).backgroundColor : ''));
+        const rowVtn = row ? getComputedStyle(row).viewTransitionName : '';
+        if (rowVtn !== 'none') return `vtn:${rowVtn}`;
+        const blurs = [left, right, nav].map(el => (el ? getComputedStyle(el).backdropFilter : ''));
+        if (!blurs.every(b => b.includes('blur('))) return `blur:${blurs.join('|')}`;
+        const bgs = [left, right, nav].map(el => (el ? getComputedStyle(el).backgroundColor : ''));
         const rowZ = row ? Number(getComputedStyle(row).zIndex) : 0;
         const navZ = nav ? Number(getComputedStyle(nav).zIndex) : 0;
         if (!(rowZ > navZ)) return `z:${rowZ}<=${navZ}`;
         return bgs[0] && bgs[0] === bgs[1] && bgs[1] === bgs[2] ? bgs[0] : bgs.join(' | ');
       }),
     )
-    .not.toMatch(/\||^z:/);
+    .not.toMatch(/\||^(?:z|vtn|blur):/);
 
   // Scroll all the way to the end of the column -> pagination embeds in place.
   await page.evaluate(() => {

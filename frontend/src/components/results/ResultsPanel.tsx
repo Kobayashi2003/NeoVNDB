@@ -4,7 +4,6 @@
 import Link from 'next/link';
 import { LIST, PAGE_SIZE } from '@/lib/list';
 import { cn } from '@/lib/utils';
-import { still } from '@/lib/viewTransitions';
 import { withParams, type Params } from '@/lib/href';
 import type { Results as ResultsData } from '@/lib/results';
 import { StickyBar } from '@/components/ui/StickyBar';
@@ -49,7 +48,7 @@ export function ResultsPanel({
         <StickyBar
           column={column}
           // By page, not type: a catalog page's tabs change the type.
-          style={still(`controls${path}`)}
+          stillName={`controls${path}`}
           className={cn(
             '@container',
             // A phone shows the row only for Select, when signed in.

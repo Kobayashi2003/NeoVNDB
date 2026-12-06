@@ -58,7 +58,7 @@ export function ReleaseImages({ images: given }: { images: ReleaseImage[] }) {
                 /* Fixed height, natural width: a package front and a spine are
                    nothing like the same shape, and a uniform tile would crop
                    one of them to nothing. */
-                className="h-24 shrink-0 overflow-hidden rounded bg-elevated transition-all hover:ring-2 hover:ring-accent sm:h-32"
+                className="h-24 shrink-0 overflow-hidden rounded bg-well transition-all hover:ring-2 hover:ring-accent sm:h-32"
               >
                 <ImageWithFallback
                   src={thumbnailURL(images[i])}

@@ -75,13 +75,13 @@ export function GraphCard({ data }: NodeProps<CardNode>) {
           if (!choosing) e.currentTarget.removeAttribute('data-inert');
         }}
         className={cn(
-          'flex h-full items-center gap-2.5 overflow-hidden rounded-lg border bg-surface p-2 transition-colors',
+          'flex h-full items-center gap-2.5 overflow-hidden rounded-lg border bg-surface p-2 transition-colors hover:bg-surface-hover',
           root ? 'border-accent ring-1 ring-accent/50' : 'border-white/10 hover:border-white/30',
           picked && 'border-sky-400 ring-2 ring-sky-400/50',
         )}
       >
         {covers && (
-          <span className="relative h-full aspect-[2/3] shrink-0 overflow-hidden rounded bg-elevated">
+          <span className="relative h-full aspect-[2/3] shrink-0 overflow-hidden rounded bg-well">
             {node.image && (
               <ImageWithFallback
                 src={thumbnailURL(node.image)}

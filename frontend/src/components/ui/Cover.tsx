@@ -40,7 +40,7 @@ export function Cover({
         onClick={() => setOpen(true)}
         aria-label={`View ${alt || 'image'} full size`}
         className={cn(
-          'group relative block overflow-hidden rounded-lg bg-elevated transition-shadow hover:ring-2 hover:ring-accent',
+          'group relative block overflow-hidden rounded-lg bg-well transition-shadow hover:ring-2 hover:ring-accent',
           className,
         )}
       >

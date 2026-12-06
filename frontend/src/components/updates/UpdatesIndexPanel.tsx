@@ -96,7 +96,7 @@ function FeedGroup({ type, lists }: { type: TrackableType; lists: Collection[] }
           <li>
             <Link
               href={`/u/updates/${type}`}
-              className="flex items-center gap-2 rounded-lg bg-surface px-3 py-2 text-xs font-medium transition-colors hover:text-accent"
+              className="flex items-center gap-2 rounded-lg bg-surface px-3 py-2 text-xs font-medium transition-colors hover:bg-surface-hover hover:text-accent"
             >
               <Rss className="icon-text h-3.5 w-3.5 shrink-0 text-muted" aria-hidden />
               <span className="min-w-0 flex-1 truncate">{allLabel(type)}</span>
@@ -111,7 +111,7 @@ function FeedGroup({ type, lists }: { type: TrackableType; lists: Collection[] }
             <li key={list.id}>
               <Link
                 href={`/u/updates/${list.id}`}
-                className="flex items-center gap-2 rounded-lg bg-surface px-3 py-2 text-xs transition-colors hover:text-accent"
+                className="flex items-center gap-2 rounded-lg bg-surface px-3 py-2 text-xs transition-colors hover:bg-surface-hover hover:text-accent"
               >
                 <span className="min-w-0 flex-1 truncate">{list.name}</span>
                 <span className="shrink-0 tabular-nums text-muted">{commas(list.count)}</span>

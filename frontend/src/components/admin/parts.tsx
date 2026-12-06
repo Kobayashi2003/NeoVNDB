@@ -3,10 +3,11 @@
 
 import { cn } from '@/lib/utils';
 import type { Job } from '@/lib/admin';
+import { actionButton, field } from '@/components/ui/Field';
+import { CONTROL_H } from '@/components/ui/Pill';
 import { surface } from '@/components/ui/Surface';
 
-export const FIELD =
-  'rounded-lg border border-white/10 bg-background/40 px-3 py-2 text-sm outline-none transition-colors focus:border-white/30';
+export const FIELD = field();
 
 export function Card({
   title,
@@ -47,10 +48,10 @@ export function Button({
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className={cn(
-        'inline-flex h-7 items-center rounded-full px-3 text-xs font-semibold transition-colors disabled:opacity-50',
-        danger ? 'bg-red-500/15 text-red-300 hover:bg-red-500/25' : 'bg-white/10 hover:bg-white/20',
-      )}
+      className={actionButton({
+        tone: danger ? 'danger' : 'secondary',
+        className: cn(CONTROL_H, 'py-0'),
+      })}
     >
       {children}
     </button>

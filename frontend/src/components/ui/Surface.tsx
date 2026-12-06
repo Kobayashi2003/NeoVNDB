@@ -4,9 +4,15 @@
 
 import { cn } from '@/lib/utils';
 
-/** The card everything sits on: sidebar panels, charts, forms, row lists. */
-export function surface(className?: string) {
-  return cn('rounded-lg border border-white/5 bg-surface', className);
+/** The card everything sits on: sidebar panels, charts, forms, row lists.
+ *  Static by default; pass `{ interactive: true }` on clickable cards so static
+ *  containers do not falsely glow on hover. */
+export function surface(className?: string, opts?: { interactive?: boolean }) {
+  return cn(
+    'rounded-lg border border-white/5 bg-surface',
+    opts?.interactive && 'transition-colors hover:bg-surface-hover',
+    className,
+  );
 }
 
 /** Shared frosted chrome for floating bars and panels. Uses opaque
@@ -14,11 +20,6 @@ export function surface(className?: string) {
  *  uniform 85% opacity everywhere instead of compounding alpha down to ~66%. */
 export const FROSTED =
   'border-white/10 bg-surface-solid/85 shadow-lg shadow-black/35 backdrop-blur-md';
-
-/** Same frosted fill/shadow/blur for a self-bordered pill (SearchPill) inside
- *  a stuck StickyBar, keeping border focus styles intact while matching FROSTED. */
-export const FROSTED_WHEN_STUCK =
-  'in-data-stuck:bg-surface-solid/85 in-data-stuck:shadow-lg in-data-stuck:shadow-black/35 in-data-stuck:backdrop-blur-md';
 
 /** A panel floating over content, translucent so what passes under it shows
  *  it is above the page rather than part of it. */

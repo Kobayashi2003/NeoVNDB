@@ -80,7 +80,7 @@ export function Summary({ scope, details }: { scope: Entry[]; details: Map<strin
 }
 
 const SLOT =
-  'block aspect-[2/3] w-14 overflow-hidden rounded-md bg-elevated shadow-[0_0_0_2px_var(--surface)] sm:w-16';
+  'block aspect-[2/3] w-14 overflow-hidden rounded-md bg-well shadow-[0_0_0_2px_var(--surface)] sm:w-16';
 
 /** The latest covers, overlapping; the one under the pointer comes forward.
  *  A slot is held for each before its cover is known, so nothing moves. */

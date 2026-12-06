@@ -8,6 +8,7 @@ import Link from 'next/link';
 import { errorText, RULES } from '@/lib/user';
 import { useNavigate } from '@/hooks/useNavigate';
 import { useSession } from '@/hooks/useSession';
+import { actionButton, field } from '@/components/ui/Field';
 import { surface } from '@/components/ui/Surface';
 
 /** These two, which are no place to arrive already signed in. */
@@ -106,7 +107,7 @@ export function AuthForm({ mode, next }: { mode: 'login' | 'register'; next?: st
       <button
         type="submit"
         disabled={busy}
-        className="rounded-full bg-accent px-4 py-2 text-sm font-semibold text-background transition-colors hover:bg-accent-hover disabled:opacity-60"
+        className={actionButton({ tone: 'primary', size: 'md', className: 'disabled:opacity-60' })}
       >
         {busy ? '…' : registering ? 'Create account' : 'Sign in'}
       </button>
@@ -133,11 +134,7 @@ function Field({
   return (
     <label className="flex flex-col gap-1">
       <span className="text-xs font-medium text-muted">{label}</span>
-      <input
-        name={name}
-        className="rounded-lg border border-white/10 bg-background/40 px-3 py-2 text-sm outline-none transition-colors focus:border-white/30"
-        {...rest}
-      />
+      <input name={name} className={field()} {...rest} />
       {hint && <span className="text-2xs text-muted">{hint}</span>}
     </label>
   );

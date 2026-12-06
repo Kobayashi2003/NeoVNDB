@@ -197,9 +197,8 @@ export function ShelfPanel({
       {(held.count > 0 || search) && (
         <StickyBar
           column={column}
-          style={still(`controls${path}`)}
+          stillName={`controls${path}`}
           end={<SearchInList path={path} params={params} initial={search} noun={noun} />}
-          endChrome="bare"
         >
           <SortLinks path={path} params={params} sorts={sorts} active={showing} reverse={reverse} />
         </StickyBar>
