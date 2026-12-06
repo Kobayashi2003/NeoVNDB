@@ -59,16 +59,19 @@ export function TimelineGroups({
   const groups = groupEntries(entries, view);
   const grid = target !== 'r';
 
+  const seenKeys = new Map<string, number>();
+
   return (
     <div className="flex flex-col gap-6">
       {groups.map(group => {
         const firstIdx = group.entries[0]?.index;
+        const occ = seenKeys.get(group.key) ?? 0;
+        seenKeys.set(group.key, occ + 1);
+        // Key by month/section identity rather than `firstIdx` so sliding the
+        // virtual window across a split month keeps visible cards mounted.
+        const sectionKey = occ === 0 ? group.key : `${group.key}#${occ}`;
         return (
-          <section
-            key={`${group.key}-${firstIdx ?? 0}`}
-            data-section-start={firstIdx}
-            className="flex flex-col gap-3"
-          >
+          <section key={sectionKey} data-section-start={firstIdx} className="flex flex-col gap-3">
             <div className="flex items-center gap-3">
               <h2 className="shrink-0 text-xs font-semibold tabular-nums text-muted">
                 {group.label}

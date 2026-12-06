@@ -6,6 +6,7 @@ import { forgetCollections } from '@/hooks/useCollections';
 import type { Session } from '@/hooks/useSession';
 import { UpdatesIndexPanel } from '@/components/updates/UpdatesIndexPanel';
 import { UpdatesPanel } from '@/components/updates/UpdatesPanel';
+import { TimelineGroups, type TimelineEntry } from '@/components/updates/UpdateCards';
 import { router } from '../router';
 
 let mockSession: Session = { status: 'out', user: null };
@@ -378,5 +379,40 @@ describe('UpdatesPanel', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(await screen.findByText('Classic 2020 Title')).toBeVisible();
     expect(screen.getByRole('heading', { name: '2020-08' })).toBeVisible();
+  });
+
+  it('keeps visible cards mounted when leading entries from the same month slide out', () => {
+    const entry = (index: number, id: string, title: string, date: string): TimelineEntry => ({
+      index,
+      meta: { id, date, created: date, because: [], total_reasons: 0 },
+      row: {
+        id,
+        title,
+        alttitle: null,
+        released: date,
+        rating: 80,
+        votecount: 10,
+        length: null,
+        length_minutes: null,
+        languages: ['ja'],
+        platforms: ['win'],
+        devstatus: 0,
+        image: null,
+      },
+    });
+
+    const first = entry(23, 'v23', 'Shared Month First', '2024-08-30');
+    const second = entry(24, 'v24', 'Shared Month Survivor', '2024-08-30');
+
+    const { rerender } = render(
+      <TimelineGroups source="p" target="v" view="recent" entries={[first, second]} />,
+    );
+    const cardBefore = screen.getByText('Shared Month Survivor').closest('[data-entry-index]');
+    expect(cardBefore).not.toBeNull();
+
+    // Simulate chunk 0 unmounting so the 2024-08 section now starts at index 24.
+    rerender(<TimelineGroups source="p" target="v" view="recent" entries={[second]} />);
+    const cardAfter = screen.getByText('Shared Month Survivor').closest('[data-entry-index]');
+    expect(cardAfter).toBe(cardBefore);
   });
 });

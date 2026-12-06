@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
+  computeWindowRange,
+  MOUNT_OVERSCAN_PX,
+  UNMOUNT_OVERSCAN_PX,
+} from '@/components/updates/timelineGeometry';
+import {
   bucketAtIndex,
   groupEntries,
   groupKey,
@@ -239,5 +244,34 @@ describe('bucketAtIndex & selectScrubberLabels', () => {
     for (let i = 1; i < idxs30.length; i++) {
       expect(idxs30[i] - idxs30[i - 1]).toBeGreaterThanOrEqual(2);
     }
+  });
+});
+
+describe('computeWindowRange hysteresis', () => {
+  // 6 chunks of 2000px each: tops = [0, 2000, 4000, 6000, 8000, 10000, 12000].
+  const tops = new Float64Array([0, 2000, 4000, 6000, 8000, 10000, 12000]);
+
+  it('prevents chunk 0/1 ping-pong even after a 400px anchor scroll adjustment', () => {
+    // Scroll down just past chunk 0 unmount threshold (2000 + 1800 = 3800).
+    const afterUnmount = computeWindowRange([0, 2], tops, 6, 3810, 4710);
+    expect(afterUnmount[0]).toBe(1);
+
+    // Anchor compensation pulling scrollTop back by 400px must NOT remount chunk 0.
+    const afterCompensate = computeWindowRange(afterUnmount, tops, 6, 3410, 4310);
+    expect(afterCompensate[0]).toBe(1);
+
+    // Scrolling back up into chunk 0 mount threshold (2000 + 720 = 2720) remounts it.
+    const afterScrollUp = computeWindowRange(afterCompensate, tops, 6, 2650, 3550);
+    expect(afterScrollUp[0]).toBe(0);
+
+    // Anchor compensation pushing scrollTop forward by 400px must NOT immediately unmount chunk 0.
+    const afterUpCompensate = computeWindowRange(afterScrollUp, tops, 6, 3050, 3950);
+    expect(afterUpCompensate[0]).toBe(0);
+    expect(UNMOUNT_OVERSCAN_PX - MOUNT_OVERSCAN_PX).toBeGreaterThanOrEqual(1000);
+  });
+
+  it('snaps directly to the mount window on a long jump across chunks', () => {
+    const jumped = computeWindowRange([0, 1], tops, 6, 10200, 11100);
+    expect(jumped).toEqual([4, 5]);
   });
 });

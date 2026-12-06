@@ -10,6 +10,83 @@ export type RenderSegment =
   | { kind: 'loading'; chunk: number; count: number; minHeight: number }
   | { kind: 'error'; chunk: number; message: string; minHeight: number };
 
+export interface MeasuredChunk {
+  height: number;
+  /** True when measured with the next chunk also rendered (exact boundary). */
+  merged: boolean;
+}
+
+/** Distance outside the viewport at which a chunk is mounted. */
+export const MOUNT_OVERSCAN_PX = 720;
+/** Distance outside the viewport beyond which an already-mounted chunk may
+ *  unmount. The wide deadband (1080px) prevents anchor scroll compensation from
+ *  ever pulling a just-unmounted chunk back into the mount window. */
+export const UNMOUNT_OVERSCAN_PX = 1800;
+
+function chunkSpanFor(
+  tops: Float64Array,
+  totalChunks: number,
+  topPx: number,
+  bottomPx: number,
+): [number, number] {
+  let lo = 0;
+  let hi = totalChunks - 1;
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1;
+    if (tops[mid + 1] <= topPx) lo = mid + 1;
+    else hi = mid;
+  }
+  const start = lo;
+
+  lo = start;
+  hi = totalChunks - 1;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >>> 1;
+    if (tops[mid] < bottomPx) lo = mid;
+    else hi = mid - 1;
+  }
+  return [start, hi];
+}
+
+/** Computes the next `[startChunk, endChunk]` window using asymmetric mount vs
+ *  unmount overscan so boundary transitions cannot oscillate. */
+export function computeWindowRange(
+  current: readonly [number, number],
+  tops: Float64Array,
+  totalChunks: number,
+  visibleTop: number,
+  visibleBottom: number,
+  mountOverscan = MOUNT_OVERSCAN_PX,
+  unmountOverscan = UNMOUNT_OVERSCAN_PX,
+): [number, number] {
+  if (totalChunks <= 0) return [0, 0];
+  const [mountStart, mountEnd] = chunkSpanFor(
+    tops,
+    totalChunks,
+    Math.max(0, visibleTop - mountOverscan),
+    visibleBottom + mountOverscan,
+  );
+  const [keepStart, keepEnd] = chunkSpanFor(
+    tops,
+    totalChunks,
+    Math.max(0, visibleTop - unmountOverscan),
+    visibleBottom + unmountOverscan,
+  );
+
+  const curStart = Math.max(0, Math.min(current[0], totalChunks - 1));
+  const curEnd = Math.max(curStart, Math.min(current[1], totalChunks - 1));
+
+  // If the previous window is completely outside the keep band (e.g. a fast
+  // scrollbar jump across decades), snap directly to the mount window.
+  if (curEnd < keepStart || curStart > keepEnd) {
+    return [mountStart, mountEnd];
+  }
+
+  const nextStart = Math.min(Math.max(curStart, keepStart), mountStart);
+  const nextEnd = Math.max(Math.min(curEnd, keepEnd), mountEnd);
+  return [nextStart, nextEnd];
+}
+
 export function gridColsFor(viewportWidth: number, target: TargetType): number {
   if (target === 'r') return 1;
   if (viewportWidth >= 1536) return 6;
@@ -164,14 +241,17 @@ export function buildSegments(
   return out;
 }
 
-/** Measures rendered ready chunks in `[startChunk..endChunk]` from the live DOM. */
+/** Measures rendered ready chunks in `[startChunk..endChunk]` from the live DOM.
+ *  Marks measurements made with the following chunk also ready as `merged` so
+ *  later unmounting of the following chunk cannot overwrite an exact boundary
+ *  measurement back to an unmerged estimate. */
 export function measureRenderedChunks(
   root: HTMLElement,
   startChunk: number,
   endChunk: number,
   chunks: Map<number, ChunkState>,
-): [number, number][] {
-  const out: [number, number][] = [];
+): [number, MeasuredChunk][] {
+  const out: [number, MeasuredChunk][] = [];
   for (let c = startChunk; c <= endChunk; c++) {
     const st = chunks.get(c);
     if (st?.status !== 'ready' || st.entries.length === 0) continue;
@@ -183,14 +263,21 @@ export function measureRenderedChunks(
 
     const startTop = startEl.getBoundingClientRect().top;
     let h = 0;
+    let merged = false;
 
     const nextState = c < endChunk ? chunks.get(c + 1) : undefined;
     if (nextState?.status === 'ready' && nextState.entries.length > 0) {
       const nextEl = findLandingElement(root, nextState.entries[0].index);
-      if (nextEl) h = nextEl.getBoundingClientRect().top - startTop;
+      if (nextEl) {
+        const diff = nextEl.getBoundingClientRect().top - startTop;
+        if (diff > 40) {
+          h = diff;
+          merged = true;
+        }
+      }
     }
     if (h <= 40) h = lastEl.getBoundingClientRect().bottom - startTop + 24;
-    if (h > 40) out.push([c, Math.round(h)]);
+    if (h > 40) out.push([c, { height: Math.round(h), merged }]);
   }
   return out;
 }

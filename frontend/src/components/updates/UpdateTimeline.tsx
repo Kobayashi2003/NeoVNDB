@@ -23,6 +23,7 @@ import { ChunkError, ChunkSkeleton, TimelineGroups } from './UpdateCards';
 import { CHUNK_SIZE, type ChunkState } from './useUpdatesFeed';
 import {
   buildSegments,
+  computeWindowRange,
   currentScrollTop,
   estimateChunkHeight,
   findLandingElement,
@@ -32,10 +33,9 @@ import {
   scrollByDelta,
   scrollMetrics,
   setScrollTop,
+  type MeasuredChunk,
 } from './timelineGeometry';
 
-/** Vertical overscan above and below the viewport (in px) to keep scrolling smooth. */
-const OVERSCAN_PX = 640;
 /** Short delay before fetching newly exposed chunks during rapid scrolling. */
 const FETCH_DEBOUNCE_MS = 50;
 
@@ -76,7 +76,10 @@ export function UpdateTimeline({
     width: 960,
     cols: gridColsFor(typeof window !== 'undefined' ? window.innerWidth : 1280, target),
   }));
-  const [measured, setMeasured] = useState<Map<number, number>>(() => new Map());
+  const [measured, setMeasured] = useState<Map<number, MeasuredChunk>>(() => new Map());
+  // Latched once from the first measured chunk per column count so measuring
+  // deeper chunks never shifts unmeasured spacers above the viewport.
+  const [baselineItemHeight, setBaselineItemHeight] = useState<number | null>(null);
   const prevColsRef = useRef(layout.cols);
 
   const [windowRange, setWindowRange] = useState<[number, number]>(() => [
@@ -89,7 +92,10 @@ export function UpdateTimeline({
   // through lazy chunk loads and overscan anchoring until the reader manually scrolls.
   const pinnedBucketRef = useRef<string | null>(null);
   const expectedScrollTopRef = useRef<number | null>(null);
-  const anchorRef = useRef<{ index: number; top: number } | null>(null);
+  const anchorRef = useRef<{ index: number; top: number; scrollTop: number } | null>(null);
+  const prevAboveRef = useRef<{ startChunk: number; topSpacerPx: number; sig: string } | null>(
+    null,
+  );
   const lastBucketRef = useRef<string | null>(null);
   const frameRef = useRef(0);
 
@@ -98,31 +104,24 @@ export function UpdateTimeline({
     [count],
   );
 
-  const avgItemHeight = useMemo(() => {
-    let totalH = 0;
-    let totalItems = 0;
-    for (const [c, h] of measured) {
-      const n = itemsInChunk(c);
-      if (n > 0 && h > 40) {
-        totalH += h;
-        totalItems += n;
-      }
-    }
-    return totalItems > 0 ? totalH / totalItems : null;
-  }, [measured, itemsInChunk]);
-
   const chunkTops = useMemo(() => {
     const tops = new Float64Array(totalChunks + 1);
     for (let c = 0; c < totalChunks; c++) {
-      const known = measured.get(c);
+      const known = measured.get(c)?.height;
       const h =
         known !== undefined
           ? known
-          : estimateChunkHeight(itemsInChunk(c), target, layout.cols, layout.width, avgItemHeight);
+          : estimateChunkHeight(
+              itemsInChunk(c),
+              target,
+              layout.cols,
+              layout.width,
+              baselineItemHeight,
+            );
       tops[c + 1] = tops[c] + h;
     }
     return tops;
-  }, [totalChunks, measured, itemsInChunk, target, layout.cols, layout.width, avgItemHeight]);
+  }, [totalChunks, measured, itemsInChunk, target, layout.cols, layout.width, baselineItemHeight]);
 
   const chunkTopsRef = useRef(chunkTops);
   const totalChunksRef = useRef(totalChunks);
@@ -133,13 +132,14 @@ export function UpdateTimeline({
   const captureAnchor = useCallback(() => {
     const root = rootRef.current;
     if (!root) return;
-    const { clearance } = scrollMetrics(root, controlsBarRef.current);
+    const { scroller, clearance } = scrollMetrics(root, controlsBarRef.current);
+    const scrollTop = currentScrollTop(scroller);
     const nodes = root.querySelectorAll<HTMLElement>('[data-entry-index]');
     for (const el of nodes) {
       const r = el.getBoundingClientRect();
       if (r.height > 0 && r.bottom >= clearance) {
         const idx = Number(el.dataset.entryIndex);
-        if (!Number.isNaN(idx)) anchorRef.current = { index: idx, top: r.top };
+        if (!Number.isNaN(idx)) anchorRef.current = { index: idx, top: r.top, scrollTop };
         return;
       }
     }
@@ -163,30 +163,17 @@ export function UpdateTimeline({
 
     const tops = chunkTopsRef.current;
     const { visibleTop, visibleBottom, clearance } = scrollMetrics(root, controlsBarRef.current);
-    const scanTop = Math.max(0, visibleTop - OVERSCAN_PX);
-    const scanBottom = visibleBottom + OVERSCAN_PX;
 
-    let lo = 0;
-    let hi = nChunks - 1;
-    while (lo < hi) {
-      const mid = (lo + hi) >>> 1;
-      if (tops[mid + 1] <= scanTop) lo = mid + 1;
-      else hi = mid;
-    }
-    const nextStart = lo;
-
-    lo = nextStart;
-    hi = nChunks - 1;
-    while (lo < hi) {
-      const mid = (lo + hi + 1) >>> 1;
-      if (tops[mid] < scanBottom) lo = mid;
-      else hi = mid - 1;
-    }
-    const nextEnd = hi;
-
-    setWindowRange(cur =>
-      cur[0] === nextStart && cur[1] === nextEnd ? cur : [nextStart, nextEnd],
-    );
+    setWindowRange(cur => {
+      const [nextStart, nextEnd] = computeWindowRange(
+        cur,
+        tops,
+        nChunks,
+        visibleTop,
+        visibleBottom,
+      );
+      return cur[0] === nextStart && cur[1] === nextEnd ? cur : [nextStart, nextEnd];
+    });
     captureAnchor();
 
     if (pendingJumpRef.current) return;
@@ -253,6 +240,7 @@ export function UpdateTimeline({
       if (cols !== prevColsRef.current) {
         prevColsRef.current = cols;
         setMeasured(cur => (cur.size === 0 ? cur : new Map()));
+        setBaselineItemHeight(null);
       }
       setLayout(cur =>
         Math.abs(cur.width - w) < 4 && cur.cols === cols ? cur : { width: w, cols },
@@ -422,6 +410,21 @@ export function UpdateTimeline({
 
     const { scroller, clearance } = scrollMetrics(root, controlsBarRef.current);
 
+    const anchor = anchorRef.current;
+    const anchorChunk = anchor ? Math.floor(anchor.index / CHUNK_SIZE) : startChunk;
+    const aboveParts: string[] = [];
+    for (let c = startChunk; c <= Math.min(endChunk, anchorChunk); c++) {
+      aboveParts.push(`${c}:${chunks.get(c)?.status ?? 'idle'}`);
+    }
+    const aboveState = { startChunk, topSpacerPx, sig: aboveParts.join(',') };
+    const prevAbove = prevAboveRef.current;
+    const aboveChanged =
+      prevAbove !== null &&
+      (prevAbove.startChunk !== aboveState.startChunk ||
+        prevAbove.topSpacerPx !== aboveState.topSpacerPx ||
+        prevAbove.sig !== aboveState.sig);
+    prevAboveRef.current = aboveState;
+
     const jump = pendingJumpRef.current;
     if (jump && chunks.get(jump.chunk)?.status === 'ready') {
       const landing = findLandingElement(root, jump.offset);
@@ -433,16 +436,22 @@ export function UpdateTimeline({
         }
         pendingJumpRef.current = null;
       }
-    } else if (!jump && anchorRef.current) {
-      const anchorEl = root.querySelector<HTMLElement>(
-        `[data-entry-index="${anchorRef.current.index}"]`,
-      );
+    } else if (!jump && anchor && aboveChanged) {
+      // Only compensate when spacers or chunks at/above the anchor actually
+      // changed, subtracting any user scroll that happened since capture so we
+      // never fight the scroll wheel.
+      const anchorEl = root.querySelector<HTMLElement>(`[data-entry-index="${anchor.index}"]`);
       if (anchorEl) {
         const rect = anchorEl.getBoundingClientRect();
         if (rect.height > 0) {
-          const moved = scrollByDelta(scroller, rect.top - anchorRef.current.top);
-          if (moved !== null && pinnedBucketRef.current !== null) {
-            expectedScrollTopRef.current = moved;
+          const scrollDeltaSinceCapture = currentScrollTop(scroller) - anchor.scrollTop;
+          const expectedTop = anchor.top - scrollDeltaSinceCapture;
+          const shift = rect.top - expectedTop;
+          if (Math.abs(shift) >= 1) {
+            const moved = scrollByDelta(scroller, shift);
+            if (moved !== null && pinnedBucketRef.current !== null) {
+              expectedScrollTopRef.current = moved;
+            }
           }
         }
       }
@@ -454,19 +463,39 @@ export function UpdateTimeline({
     if (updates.length === 0) return;
     const raf = requestAnimationFrame(() => {
       setMeasured(cur => {
-        let next: Map<number, number> | null = null;
-        for (const [c, h] of updates) {
+        let next: Map<number, MeasuredChunk> | null = null;
+        for (const [c, m] of updates) {
           const prev = cur.get(c);
-          if (prev === undefined || Math.abs(prev - h) > 4) {
+          // Never overwrite an exact merged boundary measurement with an
+          // unmerged one after the following chunk unmounts.
+          if (prev?.merged && !m.merged) continue;
+          const upgraded = !prev?.merged && m.merged;
+          if (prev === undefined || upgraded || Math.abs(prev.height - m.height) > 8) {
             if (!next) next = new Map(cur);
-            next.set(c, h);
+            next.set(c, m);
           }
         }
         return next ?? cur;
       });
+      setBaselineItemHeight(cur => {
+        if (cur !== null) return cur;
+        const first = updates[0];
+        if (!first) return cur;
+        const n = itemsInChunk(first[0]);
+        return n > 0 && first[1].height > 40 ? first[1].height / n : cur;
+      });
     });
     return () => cancelAnimationFrame(raf);
-  }, [startChunk, endChunk, mountedSig, topSpacerPx, chunks, controlsBarRef, captureAnchor]);
+  }, [
+    startChunk,
+    endChunk,
+    mountedSig,
+    topSpacerPx,
+    chunks,
+    controlsBarRef,
+    captureAnchor,
+    itemsInChunk,
+  ]);
 
   const visibleIdsKey = useMemo(() => {
     const ids: string[] = [];
@@ -485,6 +514,8 @@ export function UpdateTimeline({
     };
   }, [showing, visibleIdsKey]);
 
+  let readyRun = 0;
+
   return (
     <div ref={rootRef} data-virtual-timeline className="flex flex-col">
       {topSpacerPx > 0 && <div data-spacer="top" style={{ height: topSpacerPx }} aria-hidden />}
@@ -492,9 +523,12 @@ export function UpdateTimeline({
       <div className="flex flex-col gap-6">
         {segments.map(seg => {
           if (seg.kind === 'ready') {
+            // Key by ready-run ordinal rather than `seg.startChunk` so sliding
+            // the window never unmounts and remounts already-visible cards.
+            const runKey = `ready-run-${readyRun++}`;
             return (
               <TimelineGroups
-                key={`ready-${seg.startChunk}`}
+                key={runKey}
                 source={source}
                 target={target}
                 view={view}

@@ -218,3 +218,97 @@ test('updates uses the toolbar Jump-to-Year menu on narrow phones without overfl
   );
   expect(overflow).toBeLessThanOrEqual(1);
 });
+
+test('scrolling across virtual timeline chunk boundaries neither remounts visible cards nor oscillates', async ({
+  page,
+  member: user,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+
+  const prod = (await (
+    await user.call('POST', '/collections', { type: 'p', name: 'Many studios' })
+  ).json()) as { id: number };
+  // Prolific producers spanning decades of releases so chunk 0 -> 1 -> 2 scroll
+  // boundaries (with sparse 1-2 card months) are exercised on real data.
+  await user.call('POST', `/collections/${prod.id}/marks/add`, {
+    items: ['p24', 'p13', 'p4', 'p14', 'p20'],
+  });
+
+  await page.goto(`/u/updates/${prod.id}?view=recent`);
+  await expect(page.locator('[data-virtual-timeline]')).toBeVisible();
+  await expect(page.locator('[data-entry-index="0"]')).toBeVisible();
+
+  // Scroll to the tail of chunk 0 so chunk 1 enters the mount window and merges.
+  const tailOfChunk0 = page.locator('[data-entry-index="23"]');
+  await tailOfChunk0.evaluate(el => el.scrollIntoView({ block: 'center' }));
+  const chunk1Card = page.locator('[data-entry-index="26"]');
+  await expect(chunk1Card).toBeVisible();
+
+  // Stamp the live DOM element in chunk 1 before chunk 0 unmounts.
+  await chunk1Card.evaluate(el => el.setAttribute('data-same-card', '1'));
+
+  const scrollBy = (delta: number) =>
+    page.evaluate(dy => {
+      const box = document.querySelector<HTMLElement>('[data-scroll-top]');
+      if (box && getComputedStyle(box).overflowY !== 'visible') box.scrollTop += dy;
+      else window.scrollBy(0, dy);
+    }, delta);
+
+  const measureStability = () =>
+    page.evaluate(
+      () =>
+        new Promise<{ minTop: number; maxTop: number; spacerFlips: number }>(resolve => {
+          const box = document.querySelector<HTMLElement>('[data-scroll-top]');
+          const useBox = !!box && getComputedStyle(box).overflowY !== 'visible';
+          const readTop = () => (useBox ? box!.scrollTop : window.scrollY);
+          let minTop = readTop();
+          let maxTop = minTop;
+          let lastSpacer = !!document.querySelector('[data-spacer="top"]');
+          let spacerFlips = 0;
+          let frames = 0;
+          const step = () => {
+            const top = readTop();
+            if (top < minTop) minTop = top;
+            if (top > maxTop) maxTop = top;
+            const hasSpacer = !!document.querySelector('[data-spacer="top"]');
+            if (hasSpacer !== lastSpacer) {
+              spacerFlips++;
+              lastSpacer = hasSpacer;
+            }
+            if (++frames >= 15) resolve({ minTop, maxTop, spacerFlips });
+            else requestAnimationFrame(step);
+          };
+          requestAnimationFrame(step);
+        }),
+    );
+
+  // Keep scrolling past the unmount overscan band until chunk 0 is replaced by
+  // the top spacer while chunk 1 remains mounted.
+  for (let i = 0; i < 20; i++) {
+    if ((await page.locator('[data-spacer="top"]').count()) > 0) break;
+    await scrollBy(350);
+    await page.waitForTimeout(80);
+  }
+  await expect(page.locator('[data-spacer="top"]')).toBeVisible();
+  // The stamped card in chunk 1 must stay mounted (same DOM node, no remount flash).
+  await expect(page.locator('[data-entry-index="26"]')).toHaveAttribute('data-same-card', '1');
+
+  // With hands off the mouse right after chunk 0 unmounts, verify zero oscillation.
+  const downStability = await measureStability();
+  expect(downStability.spacerFlips).toBe(0);
+  expect(downStability.maxTop - downStability.minTop).toBeLessThanOrEqual(1);
+
+  // Scroll back up until chunk 0 remounts: chunk 1's stamped card must STILL
+  // stay mounted and show zero oscillation.
+  for (let i = 0; i < 20; i++) {
+    if ((await page.locator('[data-spacer="top"]').count()) === 0) break;
+    await scrollBy(-350);
+    await page.waitForTimeout(80);
+  }
+  await expect(page.locator('[data-spacer="top"]')).toHaveCount(0);
+  await expect(page.locator('[data-entry-index="26"]')).toHaveAttribute('data-same-card', '1');
+
+  const upStability = await measureStability();
+  expect(upStability.spacerFlips).toBe(0);
+  expect(upStability.maxTop - upStability.minTop).toBeLessThanOrEqual(1);
+});

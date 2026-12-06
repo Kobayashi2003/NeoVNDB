@@ -150,7 +150,9 @@ describe('VNCharacters', () => {
       <VNCharacters
         characters={[
           character('c1', {
-            seiyuu: [{ id: 's83', name: 'Tomonaga Akane', original: null, note: 'PC version' }],
+            seiyuu: [
+              { id: 's83', vn: 'v1', name: 'Tomonaga Akane', original: null, note: 'PC version' },
+            ],
           }),
         ]}
       />,
