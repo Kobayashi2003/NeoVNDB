@@ -209,9 +209,14 @@ test('updates uses the toolbar Jump-to-Year menu on narrow phones without overfl
   expect(chosenYear).toMatch(/^\d{4}$/);
 
   await targetOption.click();
-  await expect(
-    page.locator('[data-virtual-timeline] h2', { hasText: new RegExp(`^${chosenYear}`) }).first(),
-  ).toBeVisible();
+  const landedHeading = page
+    .locator('[data-virtual-timeline] h2', { hasText: new RegExp(`^${chosenYear}`) })
+    .first();
+  await expect(landedHeading).toBeVisible();
+  // Landing heading must clear the sticky site header on window-scrolled phones.
+  const headerBox = (await page.locator('header').first().boundingBox())!;
+  const headingBox = (await landedHeading.boundingBox())!;
+  expect(headingBox.y).toBeGreaterThanOrEqual(headerBox.y + headerBox.height - 1);
 
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,

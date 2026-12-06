@@ -93,9 +93,11 @@ export function UpdateTimeline({
   const pinnedBucketRef = useRef<string | null>(null);
   const expectedScrollTopRef = useRef<number | null>(null);
   const anchorRef = useRef<{ index: number; top: number; scrollTop: number } | null>(null);
-  const prevAboveRef = useRef<{ startChunk: number; topSpacerPx: number; sig: string } | null>(
-    null,
-  );
+  const prevAboveRef = useRef<{
+    startChunk: number;
+    topSpacerPx: number;
+    statuses: Map<number, string>;
+  } | null>(null);
   const lastBucketRef = useRef<string | null>(null);
   const frameRef = useRef(0);
 
@@ -161,6 +163,10 @@ export function UpdateTimeline({
     const nChunks = totalChunksRef.current;
     if (!root || nChunks === 0) return;
 
+    // While a Year Scrubber jump is still fetching its target chunk, leave the
+    // jump window alone so estimated scroll offsets do not pull in extra chunks.
+    if (pendingJumpRef.current) return;
+
     const tops = chunkTopsRef.current;
     const { visibleTop, visibleBottom, clearance } = scrollMetrics(root, controlsBarRef.current);
 
@@ -175,8 +181,6 @@ export function UpdateTimeline({
       return cur[0] === nextStart && cur[1] === nextEnd ? cur : [nextStart, nextEnd];
     });
     captureAnchor();
-
-    if (pendingJumpRef.current) return;
 
     const scrollerEl = root.closest<HTMLElement>('[data-scroll-top]');
     const colScroller = isColumnScroller(scrollerEl) ? scrollerEl : null;
@@ -412,18 +416,26 @@ export function UpdateTimeline({
 
     const anchor = anchorRef.current;
     const anchorChunk = anchor ? Math.floor(anchor.index / CHUNK_SIZE) : startChunk;
-    const aboveParts: string[] = [];
-    for (let c = startChunk; c <= Math.min(endChunk, anchorChunk); c++) {
-      aboveParts.push(`${c}:${chunks.get(c)?.status ?? 'idle'}`);
+    const statuses = new Map<number, string>();
+    for (let c = startChunk; c <= endChunk; c++) {
+      statuses.set(c, chunks.get(c)?.status ?? 'idle');
     }
-    const aboveState = { startChunk, topSpacerPx, sig: aboveParts.join(',') };
     const prevAbove = prevAboveRef.current;
+    let statusChangedAbove = false;
+    if (prevAbove !== null) {
+      for (let c = startChunk; c <= Math.min(endChunk, anchorChunk); c++) {
+        if (prevAbove.statuses.get(c) !== statuses.get(c)) {
+          statusChangedAbove = true;
+          break;
+        }
+      }
+    }
     const aboveChanged =
       prevAbove !== null &&
-      (prevAbove.startChunk !== aboveState.startChunk ||
-        prevAbove.topSpacerPx !== aboveState.topSpacerPx ||
-        prevAbove.sig !== aboveState.sig);
-    prevAboveRef.current = aboveState;
+      (prevAbove.startChunk !== startChunk ||
+        prevAbove.topSpacerPx !== topSpacerPx ||
+        statusChangedAbove);
+    prevAboveRef.current = { startChunk, topSpacerPx, statuses };
 
     const jump = pendingJumpRef.current;
     if (jump && chunks.get(jump.chunk)?.status === 'ready') {

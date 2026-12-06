@@ -127,8 +127,8 @@ export function isColumnScroller(el: HTMLElement | null): el is HTMLElement {
 }
 
 function getHeaderHeight(): number {
-  const raw = getComputedStyle(document.documentElement).getPropertyValue('--header-h');
-  return parseFloat(raw) || 56;
+  const h = document.querySelector('header')?.getBoundingClientRect().height;
+  return h && h > 0 ? h : 52;
 }
 
 export function scrollMetrics(

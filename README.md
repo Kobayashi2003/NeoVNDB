@@ -31,7 +31,8 @@ suggestive or explicit are blurred until a reader chooses otherwise.
   `character=(seiyuu=(gender=f))`),
   sorting, search (names, tags and traits by their translated name too, and
   descriptions with `description=`) and paging. Also the relation graph, facet counts,
-  similar titles, recommendations and whole-database statistics. It
+  similar titles, recommendations, collection-based update timelines (`POST /updates`),
+  and whole-database statistics. It
   describes itself as OpenAPI 3.1 (`/vndbserve/meta/openapi`, rendered at `/api`).
 - **All ages.** A reader not signed in only ever sees what is for all ages:
   no 18+ release, no work that has nothing else, no tag or trait about sex,
@@ -44,9 +45,10 @@ suggestive or explicit are blurred until a reader chooses otherwise.
   the reader to vndb and is fetched behind them, or, set to `fetch`, is
   fetched while they wait.
 - **Site.** Lists with a condition builder, detail pages, the relation graph,
-  a global search, statistics, and for signed-in readers lists, ratings,
-  saved searches, a dashboard and preferences that follow the account. Tag and
-  trait names have a translation, with the original one switch away.
+  a global search, statistics, and for signed-in readers collections, collection
+  update timelines, ratings, saved searches, a dashboard and preferences that
+  follow the account. Tag and trait names have a translation, with the original
+  one switch away.
 - **Admin page.** Generations, updates, rollback, the image crawl, user
   backups, translations and accounts, for administrators only. The schedules,
   the import guard, how images are served and all-ages mode can be changed
