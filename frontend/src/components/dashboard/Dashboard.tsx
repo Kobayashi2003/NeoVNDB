@@ -181,7 +181,7 @@ function Board() {
     >
       {/* Pinned from sm up, so the picks stay in sight while their effect is
           read further down; on a phone it would take a fifth of the screen. */}
-      <StickyBar gapCancel="-mb-8" barRef={setBar} className="z-30 flex flex-col gap-1.5">
+      <StickyBar gapCancel="-mb-8" barRef={setBar} className="flex flex-col gap-1.5">
         <div className="flex min-h-7 flex-wrap items-center gap-x-4 gap-y-1">
           <div className="flex min-w-0 items-center gap-1">
             <ControlLabel>Titles</ControlLabel>

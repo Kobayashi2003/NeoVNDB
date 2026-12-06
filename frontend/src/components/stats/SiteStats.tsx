@@ -87,7 +87,7 @@ export function SiteStats({ counted: { stats: s } }: { counted: CountedSite }) {
               <li key={key}>
                 <Link
                   href={href}
-                  className="group flex h-full flex-col gap-1 p-4 outline-none transition-colors hover:bg-white/[0.04] focus-visible:bg-white/[0.07]"
+                  className="group flex h-full flex-col gap-1 p-4 outline-none transition-colors hover:bg-surface-hover focus-visible:bg-white/[0.07]"
                 >
                   <span className="font-display text-2xl leading-none tracking-tight tabular-nums">
                     {commas(count(key))}

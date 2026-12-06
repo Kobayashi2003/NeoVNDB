@@ -11,6 +11,7 @@ import { readSex } from '@/lib/characters';
 import { display } from '@/lib/format';
 import { shouldBlur } from '@/lib/content';
 import { ImageWithFallback } from '@/components/ui/ImageWithFallback';
+import { CARD_PRIMARY_LINK, CARD_SECONDARY_LINK, cardFocusRing } from '@/components/ui/Surface';
 import { Tooltip } from '@/components/ui/Tooltip';
 import { usePrefs } from '@/hooks/usePrefs';
 import { SexLine } from '@/components/ui/SexLine';
@@ -33,7 +34,8 @@ export function VNCharacterTile({
   return (
     <div
       className={cn(
-        'group relative flex h-full flex-col overflow-hidden rounded-lg border bg-surface transition-[transform,background-color,border-color] duration-200 hover:scale-[1.02] hover:bg-surface-hover has-[[data-card-link]:focus-visible]:ring-2 has-[[data-card-link]:focus-visible]:ring-accent/60',
+        cardFocusRing(),
+        'flex h-full flex-col overflow-hidden rounded-lg border bg-surface transition-[transform,background-color,border-color] duration-200 hover:scale-[1.02] hover:bg-surface-hover',
         // The edge carries the character's own spoiler weight, so a revealed
         // one stands apart from the characters that were always shown.
         character.spoiler === 2
@@ -74,11 +76,7 @@ export function VNCharacterTile({
 
       <div className="flex min-h-18 flex-1 flex-col gap-0.5 overflow-hidden p-2">
         <p className="truncate text-xs font-semibold">
-          <Link
-            href={`/${character.id}`}
-            data-card-link
-            className="after:absolute after:inset-0 hover:text-accent focus-visible:outline-none"
-          >
+          <Link href={`/${character.id}`} data-card-link className={CARD_PRIMARY_LINK}>
             {display(character.name, character.original, original)}
           </Link>
         </p>
@@ -98,10 +96,7 @@ export function VNCharacterTile({
               <span key={`${s.id}-${i}`}>
                 {i > 0 && ', '}
                 <Tooltip label={s.note} className="relative z-[1]">
-                  <Link
-                    href={`/${s.id}`}
-                    className="relative z-[1] transition-colors hover:text-accent hover:underline focus-visible:rounded-sm focus-visible:text-accent focus-visible:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent/70"
-                  >
+                  <Link href={`/${s.id}`} className={CARD_SECONDARY_LINK}>
                     <Name name={s.name} original={s.original} />
                   </Link>
                 </Tooltip>

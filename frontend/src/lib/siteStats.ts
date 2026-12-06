@@ -2,7 +2,16 @@
  *  charts draw: every step of a range present (a quiet stretch shows as a
  *  gap rather than closing up), one sex or all of them, a median to quote. */
 import type { BySex, Counted } from '@/lib/api';
-import type { Column } from '@/components/dashboard/Columns';
+
+/** One bar in a column chart (shared by dashboard and site-stats charts). */
+export interface Column {
+  key: string;
+  /** Under the column, where there is room for it. */
+  label: string;
+  /** In the readout. */
+  title: string;
+  value: number;
+}
 
 /** Whose characters a chart counts: everyone's, or one sex's. */
 export type Sex = 'all' | 'f' | 'm';

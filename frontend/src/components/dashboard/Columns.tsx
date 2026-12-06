@@ -7,16 +7,10 @@
 import { useState } from 'react';
 import { cn } from '@/lib/utils';
 import { commas } from '@/lib/format';
+import type { Column } from '@/lib/siteStats';
 import { Grow } from './Grow';
 
-export interface Column {
-  key: string;
-  /** Under the column, where there is room for it. */
-  label: string;
-  /** In the readout. */
-  title: string;
-  value: number;
-}
+export type { Column };
 
 /** About this many labels fit under a chart half the page wide. */
 const LABELS = 6;

@@ -90,7 +90,7 @@ function Fan({ ids, details }: { ids: string[]; details: Map<string, Detail> }) 
   // pull every section below it up when a pick or a range empties it.
   if (ids.length === 0) return <div className={cn(SLOT, 'invisible')} aria-hidden />;
   return (
-    <ul aria-label="Latest titles" className="flex shrink-0">
+    <ul aria-label="Latest titles" className="isolate flex shrink-0">
       {ids.map((id, i) => {
         const r = details.get(id);
         const name = r ? display(r.title, r.alttitle, original) || id : id;
@@ -98,7 +98,7 @@ function Fan({ ids, details }: { ids: string[]; details: Map<string, Detail> }) 
         return (
           <li
             key={id}
-            className="z-(--z) -ml-7 first:ml-0 focus-within:z-50 hover:z-50 sm:-ml-8"
+            className="z-(--z) -ml-7 first:ml-0 focus-within:z-20 hover:z-20 sm:-ml-8"
             style={{ '--z': ids.length - i } as React.CSSProperties}
           >
             <Link

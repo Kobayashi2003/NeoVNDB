@@ -16,7 +16,12 @@ import { AgeRating } from '@/components/ui/AgeRating';
 import { Icon } from '@/components/ui/Icon';
 import { Name } from '@/components/ui/Name';
 import { ImageWithFallback } from '@/components/ui/ImageWithFallback';
-import { surface } from '@/components/ui/Surface';
+import {
+  CARD_PRIMARY_LINK,
+  CARD_SECONDARY_LINK,
+  cardFocusRing,
+  surface,
+} from '@/components/ui/Surface';
 import { usePrefs } from '@/hooks/usePrefs';
 import type {
   CharacterRow,
@@ -56,8 +61,7 @@ function Tile({
       className={surface(
         cn(
           'flex h-full flex-col overflow-hidden transition-[transform,background-color,border-color] duration-200 hover:scale-[1.02] hover:border-white/20',
-          !href &&
-            'group relative has-[[data-card-link]:focus-visible]:ring-2 has-[[data-card-link]:focus-visible]:ring-accent/60',
+          !href && cardFocusRing(),
         ),
         { interactive: true },
       )}
@@ -95,29 +99,13 @@ function Tile({
 export const COVER = 'aspect-[2/3]';
 export const PORTRAIT = 'aspect-[17/20]';
 
-/** Stretched primary link covering its relative card/row, and elevated secondary
- *  association links sitting above it without nesting `<a>`. */
-const CARD_PRIMARY_LINK =
-  'after:absolute after:inset-0 hover:text-accent focus-visible:outline-none';
-const CARD_SECONDARY_LINK =
-  'relative z-[1] transition-colors hover:text-accent hover:underline focus-visible:rounded-sm focus-visible:text-accent focus-visible:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent/70';
-
 /** The row frame the five text types share. Omit `href` when the row carries
  *  both a stretched primary link and a secondary association link. */
 function Row({ href, children }: { href?: string; children: React.ReactNode }) {
   const cls =
     'flex items-baseline gap-3 border-b border-white/5 px-3 py-2 transition-colors last:border-0 hover:bg-surface-hover';
   if (!href) {
-    return (
-      <div
-        className={cn(
-          'group relative has-[[data-card-link]:focus-visible]:ring-2 has-[[data-card-link]:focus-visible]:ring-inset has-[[data-card-link]:focus-visible]:ring-accent/60',
-          cls,
-        )}
-      >
-        {children}
-      </div>
-    );
+    return <div className={cn(cardFocusRing(true), cls)}>{children}</div>;
   }
   return (
     <Link href={href} className={cls}>

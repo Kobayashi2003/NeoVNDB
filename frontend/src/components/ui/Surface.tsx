@@ -27,6 +27,21 @@ export function floating(className?: string) {
   return cn('rounded-xl border', FROSTED, className);
 }
 
+/** Stretched primary link (`data-card-link`) covering its relative card/row,
+ *  secondary association links elevated cleanly above it without nesting `<a>`,
+ *  and keyboard focus-ring helper for the enclosing card/row. */
+export const CARD_PRIMARY_LINK =
+  'after:absolute after:inset-0 hover:text-accent focus-visible:outline-none';
+export const CARD_SECONDARY_LINK =
+  'relative z-[1] transition-colors hover:text-accent hover:underline focus-visible:rounded-sm focus-visible:text-accent focus-visible:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent/70';
+
+export function cardFocusRing(inset = false) {
+  return cn(
+    'group relative has-[[data-card-link]:focus-visible]:ring-2 has-[[data-card-link]:focus-visible]:ring-accent/60',
+    inset && 'has-[[data-card-link]:focus-visible]:ring-inset',
+  );
+}
+
 /** The pulsing block held where something will be; size it to what replaces
  *  it, so nothing moves when that arrives. Draw the parts that need no data
  *  (frames, titles, table heads) for real and hold only the rest with these,

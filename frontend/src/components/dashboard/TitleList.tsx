@@ -150,7 +150,7 @@ function TitleRow({ entry, detail, came }: { entry: Entry; detail?: Detail; came
       href={`/${detail.id}`}
       className={cn(
         ROW,
-        'group outline-none transition-colors hover:bg-white/[0.04] focus-visible:bg-white/[0.07]',
+        'group outline-none transition-colors hover:bg-surface-hover focus-visible:bg-white/[0.07]',
       )}
     >
       <span className="aspect-[2/3] w-8 shrink-0 overflow-hidden rounded bg-well">

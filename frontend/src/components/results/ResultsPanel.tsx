@@ -44,7 +44,7 @@ export function ResultsPanel({
     <Collecting type={type}>
       <div className="flex flex-col gap-4">
         {/* One row if it fits, else one group per line (sized by the row
-            itself). Select sits top right, or below the page's own controls. */}
+            itself). Select sits in StickyBar's right island. */}
         <StickyBar
           column={column}
           // By page, not type: a catalog page's tabs change the type.
