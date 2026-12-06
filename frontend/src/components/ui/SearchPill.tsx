@@ -41,7 +41,7 @@ export function SearchPill({
         'flex min-w-0 items-center gap-2 rounded-full border border-white/10 bg-surface px-3 transition-colors hover:bg-surface-hover focus-within:border-white/30',
         // Inside a stuck StickyBar island the outer island carries the frosted
         // capsule & focus ring, so this dissolves its inner chrome cleanly.
-        'in-data-stuck:border-transparent in-data-stuck:bg-transparent in-data-stuck:hover:bg-transparent',
+        'in-data-stuck:border-transparent in-data-stuck:bg-transparent in-data-stuck:hover:bg-transparent in-data-stuck:focus-within:border-transparent',
         CONTROL_H,
         className,
       )}

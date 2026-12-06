@@ -107,7 +107,7 @@ export function StickyBar({
           className={cn(
             ISLAND,
             'ml-auto -mr-2.5 flex items-center gap-3 px-2.5 py-1.5 empty:hidden',
-            stuck ? cn(FROSTED, 'has-[:focus-within]:border-white/30') : 'border-transparent',
+            stuck ? cn(FROSTED, 'focus-within:border-white/30') : 'border-transparent',
           )}
         >
           {end}
