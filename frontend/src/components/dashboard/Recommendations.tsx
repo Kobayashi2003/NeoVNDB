@@ -90,7 +90,9 @@ export function Recommendations({
           </p>
         </Plot>
       ) : !got ? (
-        <ResultsWaiting type="v" count={COUNT} />
+        <div className="skeleton-stage">
+          <ResultsWaiting type="v" count={COUNT} caption />
+        </div>
       ) : got.rows.length === 0 ? (
         <Plot className="flex h-64 items-center justify-center">
           <p className="text-center text-xs text-muted">

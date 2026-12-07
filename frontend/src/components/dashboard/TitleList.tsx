@@ -121,7 +121,7 @@ export function TitleList({
             </ol>
           )}
           {more && (
-            <div ref={end} className={cn(ROW, 'border-t border-white/5')}>
+            <div ref={end} className={cn(ROW, 'skeleton-stage border-t border-white/5')}>
               <Placeholder tone="well" className="aspect-[2/3] w-8 shrink-0 rounded" />
               <div className="flex min-w-0 flex-1 flex-col gap-1.5">
                 <Placeholder className="h-3 w-3/4 rounded" />
@@ -139,7 +139,7 @@ function TitleRow({ entry, detail, came }: { entry: Entry; detail?: Detail; came
   const { original, sexual, violence } = usePrefs();
   if (!detail) {
     return (
-      <div className={ROW}>
+      <div className={cn(ROW, 'skeleton-stage')}>
         <Placeholder tone="well" className="aspect-[2/3] w-8 shrink-0 rounded" />
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
           <Placeholder className="h-3 w-3/4 rounded" />

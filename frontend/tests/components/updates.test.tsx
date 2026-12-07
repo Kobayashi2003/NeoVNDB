@@ -416,7 +416,7 @@ describe('UpdatesPanel', () => {
     expect(cardAfter).toBe(cardBefore);
   });
 
-  it('keeps one continuous 1:1 placeholder from unknown session through lists load until the feed arrives', async () => {
+  it('waits until collection type is known, then mounts the real shell with a staged skeleton slot', async () => {
     mockSession = { status: 'unknown', user: null };
 
     let resolveLists!: (res: Response) => void;
@@ -442,26 +442,52 @@ describe('UpdatesPanel', () => {
     const { container, rerender } = render(
       <UpdatesPanel scope={{ kind: 'list', id: 10 }} params={{}} />,
     );
-    const firstPlaceholder = container.firstElementChild;
-    expect(firstPlaceholder).toHaveAttribute('aria-hidden', 'true');
-    expect(firstPlaceholder?.querySelector('.skeleton-well')).not.toBeNull();
+    // Before session and collection type are known, nothing is guessed.
+    expect(container.firstElementChild).toBeNull();
 
-    // Session resolves -> collections request begins, same placeholder root stays mounted.
+    // Session resolves -> collections request begins, still no mismatched placeholder guess.
     mockSession = {
       status: 'in',
       user: { id: 1, username: 'reader', email: null, is_admin: false, created_at: '' },
     };
     rerender(<UpdatesPanel scope={{ kind: 'list', id: 10 }} params={{}} />);
-    expect(container.firstElementChild).toBe(firstPlaceholder);
-
-    // Collections resolve -> items request begins, same placeholder root STILL stays mounted.
     await waitFor(() => expect(resolveLists).toBeDefined());
+    expect(container.firstElementChild).toBeNull();
+
+    // Collections resolve -> real shell mounts at once with a staged body skeleton matching target='v'.
     resolveLists(
       json({
         results: [{ id: 10, type: 'p', name: 'Studios', count: 1, created_at: '2026-01-01' }],
       }),
     );
     await waitFor(() => expect(resolveItems).toBeDefined());
-    expect(container.firstElementChild).toBe(firstPlaceholder);
+    expect(screen.getByRole('heading', { level: 1, name: 'Studios' })).toBeVisible();
+    expect(screen.getByRole('tab', { name: 'Visual Novels' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    expect(screen.getByRole('radio', { name: 'Upcoming' })).toHaveAttribute('aria-checked', 'true');
+    const stage = container.querySelector('.skeleton-stage');
+    expect(stage).not.toBeNull();
+    expect(stage?.querySelector('.skeleton-well')).not.toBeNull();
+  });
+
+  it('mounts the real shell with release-row placeholders immediately on /u/updates/v', () => {
+    mockSession = {
+      status: 'in',
+      user: { id: 1, username: 'reader', email: null, is_admin: false, created_at: '' },
+    };
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => new Promise<Response>(() => {})),
+    );
+
+    const { container } = render(<UpdatesPanel scope={{ kind: 'all', source: 'v' }} params={{}} />);
+    expect(screen.getByRole('heading', { level: 1, name: 'All visual novels' })).toBeVisible();
+    expect(screen.getByRole('tab', { name: 'Releases' })).toHaveAttribute('aria-selected', 'true');
+    const stage = container.querySelector('.skeleton-stage');
+    expect(stage).not.toBeNull();
+    // Releases target uses horizontal row skeletons, not vertical card cover wells.
+    expect(stage?.querySelector('.skeleton-well')).toBeNull();
   });
 });

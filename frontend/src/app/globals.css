@@ -240,6 +240,17 @@ html[data-selecting] [data-scroll-top] {
   .skeleton-well {
     background-color: var(--well);
   }
+  /* Whole-scaffold delayed reveal: keeps outer card frames, dividers, and
+     labels invisible during the first 150ms so fast/cached answers never
+     flash hollow boxes or ghost across a ViewTransition; leaf `.skeleton`
+     blocks inside reveal in unison without a second 150ms delay. */
+  .skeleton-stage {
+    animation: skeleton-in 200ms ease-out 150ms backwards;
+  }
+  .skeleton-stage .skeleton,
+  .skeleton-stage .skeleton-stage {
+    animation: none;
+  }
 }
 @media (prefers-reduced-motion: no-preference) {
   .skeleton::after {
@@ -249,23 +260,23 @@ html[data-selecting] [data-scroll-top] {
     pointer-events: none;
     background: linear-gradient(
       105deg,
-      transparent 18%,
-      rgba(255, 255, 255, 0.055) 48%,
-      rgba(255, 255, 255, 0.085) 52%,
-      rgba(255, 255, 255, 0.055) 56%,
-      transparent 82%
+      transparent 15%,
+      rgba(255, 255, 255, 0.03) 38%,
+      rgba(255, 255, 255, 0.05) 50%,
+      rgba(255, 255, 255, 0.03) 62%,
+      transparent 85%
     );
     transform: translateX(-100%);
-    animation: skeleton-shimmer 2.1s cubic-bezier(0.4, 0, 0.2, 1) 350ms infinite;
+    animation: skeleton-shimmer 2.2s cubic-bezier(0.4, 0, 0.2, 1) 350ms infinite;
   }
   .skeleton-well::after {
     background: linear-gradient(
       105deg,
-      transparent 18%,
-      rgba(255, 255, 255, 0.04) 48%,
-      rgba(255, 255, 255, 0.075) 52%,
-      rgba(255, 255, 255, 0.04) 56%,
-      transparent 82%
+      transparent 15%,
+      rgba(255, 255, 255, 0.025) 38%,
+      rgba(255, 255, 255, 0.045) 50%,
+      rgba(255, 255, 255, 0.025) 62%,
+      transparent 85%
     );
   }
 }

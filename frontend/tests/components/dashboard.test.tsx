@@ -83,6 +83,16 @@ describe('Columns', () => {
     expect(labels).not.toContain('2025-10');
     expect(labels).toContain('2025-08');
   });
+
+  it('holds a staged column placeholder while data is undefined, then draws empty state for []', () => {
+    const { container, rerender } = render(
+      <Columns data={undefined} unit="titles" label="By length" />,
+    );
+    expect(container.querySelector('.skeleton-stage')).not.toBeNull();
+    expect(screen.queryByText('Nothing yet.')).not.toBeInTheDocument();
+    rerender(<Columns data={[]} unit="titles" label="By length" />);
+    expect(screen.getByText('Nothing yet.')).toBeInTheDocument();
+  });
 });
 
 describe('Ranking', () => {

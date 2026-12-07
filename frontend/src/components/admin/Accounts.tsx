@@ -43,7 +43,7 @@ export function AccountsWaiting() {
   return (
     <Table>
       {[0, 1, 2].map(r => (
-        <tr key={r} className="border-t border-white/5" aria-hidden>
+        <tr key={r} className="skeleton-stage border-t border-white/5" aria-hidden>
           <td className="px-3 py-2">
             <Placeholder className="h-3 w-24 rounded" />
             <Placeholder className="mt-1.5 h-3 w-32 rounded" />

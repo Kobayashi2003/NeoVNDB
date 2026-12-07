@@ -8,6 +8,7 @@ import { useState } from 'react';
 import { cn } from '@/lib/utils';
 import { commas } from '@/lib/format';
 import type { Column } from '@/lib/siteStats';
+import { Placeholder } from '@/components/ui/Surface';
 import { Grow } from './Grow';
 
 export type { Column };
@@ -16,6 +17,7 @@ export type { Column };
 const LABELS = 6;
 /** Up to this many columns, each carries its count above it. */
 const COUNTED = 8;
+const PLACEHOLDER_BARS = [24, 48, 72, 92, 66, 44, 28];
 
 export function Columns({
   data,
@@ -24,13 +26,38 @@ export function Columns({
   picked,
   onPick,
 }: {
-  data: Column[];
+  /** Undefined while the underlying title details are still being fetched. */
+  data: Column[] | undefined;
   unit: string;
   label: string;
   picked?: string;
   onPick?: (key: string | undefined) => void;
 }) {
   const [hover, setHover] = useState<number | null>(null);
+  if (!data)
+    return (
+      <div className="skeleton-stage flex flex-col gap-1.5" aria-hidden>
+        <div className="flex h-5 items-center justify-between">
+          <Placeholder className="h-3 w-24 rounded" />
+          <Placeholder className="h-2.5 w-12 rounded" />
+        </div>
+        <div className="flex h-36 items-end gap-2 border-b border-white/10 px-1 pt-2">
+          {PLACEHOLDER_BARS.map((pct, i) => (
+            <div key={i} className="flex h-full flex-1 items-end">
+              <Placeholder
+                className="mx-auto w-full max-w-6 rounded-b-none rounded-t"
+                style={{ height: `${pct}%` }}
+              />
+            </div>
+          ))}
+        </div>
+        <div className="flex h-4 items-center justify-between px-1">
+          {Array.from({ length: 4 }, (_, i) => (
+            <Placeholder key={i} className="h-2.5 w-8 rounded" />
+          ))}
+        </div>
+      </div>
+    );
   // The same frame as a drawn chart, so nothing moves when the data comes.
   if (data.length === 0)
     return (

@@ -18,7 +18,7 @@ export function AccountPanel() {
     // Keyed apart from the panel, so the panel is a new element rather than
     // this one moved and grown (a layout shift).
     return (
-      <div key="waiting" className="flex w-full max-w-sm flex-col gap-4" aria-hidden>
+      <div key="waiting" className="skeleton-stage flex w-full max-w-sm flex-col gap-4" aria-hidden>
         <div className={surface('flex flex-col gap-3 p-6')}>
           <Placeholder className="h-6 w-32" />
           <PlaceholderLines lines={2} className="w-3/4" />
@@ -30,6 +30,7 @@ export function AccountPanel() {
           <Placeholder className="h-14" />
           <Placeholder className="h-9 rounded-full" />
         </div>
+        <Placeholder className="ml-1 h-3.5 w-24 rounded" />
       </div>
     );
   }

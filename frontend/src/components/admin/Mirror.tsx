@@ -61,24 +61,32 @@ async function read<T>(get: () => Promise<T>): Promise<Read<T>> {
 
 /** The cards with their titles, what they report still to come. */
 export function MirrorWaiting() {
+  const action = <Placeholder className="h-7 w-24 rounded-full" />;
   return (
     <div className="grid gap-4 lg:grid-cols-2">
-      <Card title="Generations">
-        <PlaceholderLines lines={5} />
+      <Card title="Generations" aside={action}>
+        <PlaceholderLines lines={5} className="skeleton-stage" />
       </Card>
-      <Card title="Update">
-        <PlaceholderLines lines={4} />
+      <Card title="Update" aside={action}>
+        <PlaceholderLines lines={4} className="skeleton-stage" />
       </Card>
-      <Card title="Images">
-        <Placeholder className="h-2 rounded-full" />
-        <PlaceholderLines lines={4} />
+      <Card title="Images" aside={action}>
+        <div className="skeleton-stage flex flex-col gap-3" aria-hidden>
+          <Placeholder className="h-2 rounded-full" />
+          <PlaceholderLines lines={4} />
+        </div>
       </Card>
-      <Card title="User database backups">
-        <PlaceholderLines lines={3} />
+      <Card title="User database backups" aside={action}>
+        <PlaceholderLines lines={3} className="skeleton-stage" />
       </Card>
-      <SettingsWaiting title="All ages" className="lg:col-span-2" />
-      <SettingsWaiting title="Update settings" />
-      <SettingsWaiting title="Image settings" />
+      <SettingsWaiting
+        title="All ages"
+        rows={ALL_AGES_FIELDS.length}
+        intro
+        className="lg:col-span-2"
+      />
+      <SettingsWaiting title="Update settings" rows={SERVE_FIELDS.length} />
+      <SettingsWaiting title="Image settings" rows={IMAGE_FIELDS.length} />
     </div>
   );
 }

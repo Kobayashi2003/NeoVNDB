@@ -114,9 +114,8 @@ function Board({ waiting }: { waiting: boolean }) {
     () => inRange(entries, range, today).sort((a, b) => b.at.localeCompare(a.at)),
     [entries, range, today],
   );
-  const { details, answered } = useDetails(
-    useMemo(() => scope.slice(0, MAX_IDS).map(e => e.id), [scope]),
-  );
+  const requested = useMemo(() => scope.slice(0, MAX_IDS).map(e => e.id), [scope]);
+  const { details, answered } = useDetails(requested);
   const picked = useMemo(() => narrow(scope, details, picks), [scope, details, picks]);
   const ids = useMemo(() => picked.slice(0, MAX_IDS).map(e => e.id), [picked]);
   const { stats, stale } = useStats(ids);
@@ -157,6 +156,14 @@ function Board({ waiting }: { waiting: boolean }) {
   const came = source === 'rated' ? 'Rated' : 'Added';
   const dates = without('added').map(e => e.at);
   const counting = stale || ids.some(id => !answered.has(id));
+  const requestedSet = new Set(requested);
+  const waitingFor = (list: Entry[]) => {
+    const asked = list.filter(e => requestedSet.has(e.id));
+    return asked.length > 0 && asked.every(e => !answered.has(e.id));
+  };
+  const released = without('released');
+  const lengths = without('length');
+  const langs = without('olang');
 
   const sources: MenuChoice<string>[] = [
     { value: 'all', label: 'Every list' },
@@ -281,7 +288,8 @@ function Board({ waiting }: { waiting: boolean }) {
 
           <div className={PAIR}>
             <ReleaseYears
-              rows={rowsOf(without('released'))}
+              rows={rowsOf(released)}
+              waiting={waitingFor(released)}
               picked={picks.released}
               onPick={pick('released')}
             />
@@ -290,12 +298,14 @@ function Board({ waiting }: { waiting: boolean }) {
 
           <div className={PAIR}>
             <Lengths
-              rows={rowsOf(without('length'))}
+              rows={rowsOf(lengths)}
+              waiting={waitingFor(lengths)}
               picked={picks.length}
               onPick={pick('length')}
             />
             <Languages
-              rows={rowsOf(without('olang'))}
+              rows={rowsOf(langs)}
+              waiting={waitingFor(langs)}
               picked={picks.olang}
               onPick={pick('olang')}
             />
@@ -376,7 +386,7 @@ function ChartBlockWaiting({ bars, ticks = 5 }: { bars: number[]; ticks?: number
  *  cards, and the titles column beside them. */
 function BoardWaiting() {
   return (
-    <div className="flex flex-col gap-8" aria-hidden>
+    <div className="skeleton-stage flex flex-col gap-8" aria-hidden>
       <div className="flex min-h-10 flex-wrap items-center gap-x-4 gap-y-1 py-1.5">
         {[
           { label: 'Titles', width: 'w-28' },

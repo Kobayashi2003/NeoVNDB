@@ -45,6 +45,7 @@ export function Ranking({
   onPick,
   of,
   format = commas,
+  placeholders = PLACEHOLDERS,
 }: {
   /** Undefined while still being counted. */
   rows: Ranked[] | undefined;
@@ -54,11 +55,13 @@ export function Ranking({
   of?: number;
   /** How a count is printed, where it is not a plain number (a rating). */
   format?: (count: number) => string;
+  /** Placeholder row count while `rows` is undefined. */
+  placeholders?: number;
 }) {
   if (!rows)
     return (
-      <ol className="flex flex-col" aria-hidden>
-        {Array.from({ length: PLACEHOLDERS }, (_, i) => (
+      <ol className="skeleton-stage flex flex-col" aria-hidden>
+        {Array.from({ length: placeholders }, (_, i) => (
           <li key={i} className="flex flex-col gap-1 py-1">
             <div className="flex items-center justify-between gap-3">
               <Placeholder className={cn('h-3.5 rounded', LABEL_W[i % LABEL_W.length])} />

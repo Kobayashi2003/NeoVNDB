@@ -23,11 +23,11 @@ import { Button, FIELD, Failure } from './parts';
  *  description beside the field for it. */
 function EntriesWaiting() {
   return (
-    <>
+    <div className="skeleton-stage flex flex-col gap-4" aria-hidden>
       <Placeholder className="h-3 w-3/5 rounded" />
       <div className="flex flex-col gap-3">
         {[0, 1, 2].map(i => (
-          <div key={i} className={surface('flex flex-col gap-3 p-4')} aria-hidden>
+          <div key={i} className={surface('flex flex-col gap-3 p-4')}>
             <Placeholder className="h-4 w-48 rounded" />
             <Placeholder className="h-9" />
             <div className="grid gap-3 lg:grid-cols-2">
@@ -37,15 +37,15 @@ function EntriesWaiting() {
           </div>
         ))}
       </div>
-    </>
+    </div>
   );
 }
 
 /** Before the session answers: the controls' row held too. */
 export function TranslationsWaiting() {
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center gap-3" aria-hidden>
+    <div className="skeleton-stage flex flex-col gap-4" aria-hidden>
+      <div className="flex flex-wrap items-center gap-3">
         <Placeholder className="h-7 w-40 rounded-full" />
         <Placeholder className="h-3 w-28 rounded" />
         <Placeholder className="h-7 w-56 rounded-full" />

@@ -87,7 +87,7 @@ function RowWaiting() {
  *  whole when the lists come, so a shelf holding two lists moves nothing. */
 function ShelvesWaiting() {
   return (
-    <div className="flex w-full flex-col gap-6" aria-hidden>
+    <div className="skeleton-stage flex w-full flex-col gap-6" aria-hidden>
       {TYPES.map(type => (
         <div key={type} className="flex flex-col gap-2">
           <p className="text-sm font-semibold text-muted">{LIST[type].label}</p>

@@ -10,7 +10,7 @@ import { ArrowUpRight, SearchX, TriangleAlert } from 'lucide-react';
 import type { UpdateBucket } from '@/lib/api';
 import { MAX_IDS } from '@/lib/dashboard';
 import { commas } from '@/lib/format';
-import { one, withParams, type Params } from '@/lib/href';
+import { withParams, type Params } from '@/lib/href';
 import { LIST } from '@/lib/list';
 import {
   allLabel,
@@ -27,14 +27,11 @@ import {
 } from '@/lib/updates';
 import type { Collection } from '@/lib/user';
 import { still } from '@/lib/viewTransitions';
-import { cn } from '@/lib/utils';
 import { useCollections } from '@/hooks/useCollections';
 import { useNavigate } from '@/hooks/useNavigate';
 import { useSession } from '@/hooks/useSession';
-import { ControlLabel } from '@/components/ui/ControlLabel';
 import { Notice, noticeAction } from '@/components/ui/Notice';
 import { pill } from '@/components/ui/Pill';
-import { Placeholder } from '@/components/ui/Surface';
 import { TabBar } from '@/components/ui/TabBar';
 import { Collecting } from '@/components/results/Collecting';
 import { TimelineSectionWaiting } from './UpdateCards';
@@ -43,16 +40,6 @@ import { UpdatesScrubber } from './UpdatesScrubber';
 import { UpdatesPicker } from './UpdatesSidebar';
 import { UpdateTimeline, type TimelineHandle } from './UpdateTimeline';
 import { useUpdatesFeed } from './useUpdatesFeed';
-
-function initialPlaceholderType(scope: UpdateScope, params: Params): TargetType {
-  const target = one(params, 'target');
-  if (target === 'r' || target === 'c' || target === 'v') return target;
-  if (scope.kind === 'all') {
-    if (scope.source === 'v') return 'r';
-    if (scope.source === 'i') return 'c';
-  }
-  return 'v';
-}
 
 export function UpdatesPanel({ scope, params }: { scope: UpdateScope; params: Params }) {
   const signedIn = useSession().status === 'in';
@@ -66,7 +53,17 @@ export function UpdatesPanel({ scope, params }: { scope: UpdateScope; params: Pa
     );
   }
 
-  const state = signedIn && lists ? resolveUpdatesState(lists, scope, params) : null;
+  // `scope.kind === 'all'` encodes the source type in the URL, so its shell
+  // resolves immediately once signed in; numeric collection scopes wait for
+  // `lists` rather than guessing a wrong grid/row layout or omitting tabs.
+  const state = !signedIn
+    ? null
+    : lists
+      ? resolveUpdatesState(lists, scope, params)
+      : scope.kind === 'all'
+        ? resolveUpdatesState([], scope, params)
+        : null;
+
   if (signedIn && lists && !state) {
     return (
       <Notice
@@ -83,76 +80,8 @@ export function UpdatesPanel({ scope, params }: { scope: UpdateScope; params: Pa
     );
   }
 
-  const fallbackTarget = initialPlaceholderType(scope, params);
-  const showWaitingTabs = scope.kind === 'all' && TARGETS_FOR[scope.source].length > 1;
-
-  // Keep UpdatesBody mounted from first paint so session -> lists -> feed
-  // keeps one continuous skeleton without double-fading.
   return (
-    <UpdatesBody
-      lists={signedIn ? lists : null}
-      scope={scope}
-      state={state}
-      fallbackTarget={fallbackTarget}
-      showWaitingTabs={showWaitingTabs}
-      params={params}
-    />
-  );
-}
-
-/** 1:1 loading silhouette for the updates panel: heading row, optional target
- *  tabs, View/Filter/Select toolbar, month-grouped timeline, and right-edge
- *  year scrubber track on md+. */
-function UpdatesBodyWaiting({ target, showTabs }: { target: TargetType; showTabs: boolean }) {
-  return (
-    <div className="flex flex-col gap-4" aria-hidden>
-      <div className="flex flex-col gap-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-baseline gap-3">
-            <Placeholder className="h-7 w-44 rounded-md sm:h-8 sm:w-52" />
-            <Placeholder className="h-4 w-10 rounded" />
-            <Placeholder className="hidden h-3 w-28 rounded sm:block" />
-          </div>
-          <Placeholder className="h-7 w-32 rounded-full" />
-        </div>
-        {showTabs && (
-          <div className="flex flex-wrap gap-1">
-            <Placeholder className="h-7 w-28 rounded-full" />
-            <Placeholder className="h-7 w-20 rounded-full" />
-          </div>
-        )}
-      </div>
-
-      <div className="flex min-h-10 flex-wrap items-center justify-between gap-2 py-1.5">
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-          <div className="flex flex-wrap items-center gap-1">
-            <ControlLabel>View</ControlLabel>
-            <Placeholder className="h-7 w-20 rounded-full" />
-            <Placeholder className="h-7 w-16 rounded-full" />
-            <Placeholder className="h-7 w-24 rounded-full" />
-          </div>
-          <div className="flex flex-wrap items-center gap-1">
-            <ControlLabel>Filter</ControlLabel>
-            <Placeholder className="h-7 w-24 rounded-full" />
-            <Placeholder className="h-7 w-20 rounded-full" />
-          </div>
-        </div>
-        <Placeholder className="ml-auto h-7 w-[4.5rem] rounded-full" />
-      </div>
-
-      <div className="flex items-start gap-4">
-        <div className="min-w-0 flex-1">
-          <TimelineSectionWaiting target={target} count={target === 'r' ? 10 : 12} />
-        </div>
-        <div className="hidden w-14 shrink-0 pt-24 md:flex">
-          <div className="flex w-full flex-col gap-3 border-l border-white/10 py-2 pl-2">
-            {Array.from({ length: 7 }, (_, i) => (
-              <Placeholder key={i} className={cn('h-2.5 rounded', i % 2 === 0 ? 'w-8' : 'w-3')} />
-            ))}
-          </div>
-        </div>
-      </div>
-    </div>
+    <UpdatesBody lists={signedIn ? lists : null} scope={scope} state={state} params={params} />
   );
 }
 
@@ -160,15 +89,11 @@ function UpdatesBody({
   lists,
   scope,
   state,
-  fallbackTarget,
-  showWaitingTabs,
   params,
 }: {
   lists: Collection[] | null;
   scope: UpdateScope;
   state: UpdatesState | null;
-  fallbackTarget: TargetType;
-  showWaitingTabs: boolean;
   params: Params;
 }) {
   const navigate = useNavigate();
@@ -236,18 +161,9 @@ function UpdatesBody({
     navigate.push(withParams(path, params, { ...patch, page: null }));
   };
 
-  if (!lists || !state || (!held && !error)) {
-    const waitingTarget = state?.target ?? fallbackTarget;
-    return (
-      <UpdatesBodyWaiting
-        key={`waiting-${waitingTarget}`}
-        target={waitingTarget}
-        showTabs={showWaitingTabs}
-      />
-    );
-  }
+  if (!state) return null;
 
-  const activeList = state.listId !== null ? lists.find(l => l.id === state.listId) : undefined;
+  const activeList = state.listId !== null ? lists?.find(l => l.id === state.listId) : undefined;
   const heading = activeList ? activeList.name : allLabel(state.source);
   const targets = TARGETS_FOR[state.source];
   const buckets = held && !stale ? held.buckets : [];
@@ -281,7 +197,7 @@ function UpdatesBody({
             </div>
 
             <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
-              <UpdatesPicker lists={lists} current={scope} className="lg:hidden" />
+              {lists && <UpdatesPicker lists={lists} current={scope} className="lg:hidden" />}
               <Link
                 href={activeList ? `/u/collections/${activeList.id}` : '/u/collections'}
                 className={pill({ tone: 'quiet', className: 'shrink-0 px-2.5 font-normal' })}
@@ -343,7 +259,13 @@ function UpdatesBody({
           </p>
         )}
 
-        {!held ? null : held.sourceCount === 0 ? (
+        {!held ? (
+          !error && (
+            <div key={`waiting-${state.target}`} className="skeleton-stage">
+              <TimelineSectionWaiting target={state.target} />
+            </div>
+          )
+        ) : held.sourceCount === 0 ? (
           <p data-results data-stale={stale || undefined} className="py-10 text-sm text-muted">
             {activeList
               ? 'This collection is empty.'

@@ -54,7 +54,11 @@ function asKey(pickable: Pickable<number>) {
   };
 }
 
-export function ReleaseYears({ rows, ...pick }: { rows: Detail[] } & Pickable<string>) {
+export function ReleaseYears({
+  rows,
+  waiting,
+  ...pick
+}: { rows: Detail[]; waiting?: boolean } & Pickable<string>) {
   const dated = rows.map(r => r.released).filter(d => /^\d{4}/.test(d));
   const data = columnsOf(dated, 'year');
   return (
@@ -63,7 +67,12 @@ export function ReleaseYears({ rows, ...pick }: { rows: Detail[] } & Pickable<st
       table={{ head: ['Year', 'Titles'], rows: data.map(d => [d.key, d.value]) }}
     >
       <Plot>
-        <Columns data={data} unit="titles" label="Titles by release year" {...pick} />
+        <Columns
+          data={waiting ? undefined : data}
+          unit="titles"
+          label="Titles by release year"
+          {...pick}
+        />
       </Plot>
     </Block>
   );
@@ -88,7 +97,11 @@ export function MyRatings({ scope, ...pick }: { scope: Entry[] } & Pickable<numb
   );
 }
 
-export function Lengths({ rows, ...pick }: { rows: Detail[] } & Pickable<number>) {
+export function Lengths({
+  rows,
+  waiting,
+  ...pick
+}: { rows: Detail[]; waiting?: boolean } & Pickable<number>) {
   const data: Column[] = [1, 2, 3, 4, 5].map(n => ({
     key: String(n),
     label: enumLabel('LENGTH', n),
@@ -101,13 +114,23 @@ export function Lengths({ rows, ...pick }: { rows: Detail[] } & Pickable<number>
       table={{ head: ['Length', 'Titles'], rows: data.map(d => [d.title, d.value]) }}
     >
       <Plot>
-        <Columns data={data} unit="titles" label="Titles by length" {...asKey(pick)} />
+        <Columns
+          data={waiting ? undefined : data}
+          unit="titles"
+          label="Titles by length"
+          {...asKey(pick)}
+        />
       </Plot>
     </Block>
   );
 }
 
-export function Languages({ rows, picked, onPick }: { rows: Detail[] } & Pickable<string>) {
+export function Languages({
+  rows,
+  waiting,
+  picked,
+  onPick,
+}: { rows: Detail[]; waiting?: boolean } & Pickable<string>) {
   const counted = tally(rows.map(r => r.olang)).map(t => ({
     id: t.value,
     label: enumLabel('LANGUAGE', t.value),
@@ -119,7 +142,12 @@ export function Languages({ rows, picked, onPick }: { rows: Detail[] } & Pickabl
       table={{ head: ['Language', 'Titles'], rows: counted.map(r => [r.label, r.count]) }}
     >
       <Plot>
-        <Ranking rows={counted.slice(0, 7)} picked={picked} onPick={onPick} />
+        <Ranking
+          rows={waiting ? undefined : counted.slice(0, 7)}
+          placeholders={5}
+          picked={picked}
+          onPick={onPick}
+        />
       </Plot>
     </Block>
   );

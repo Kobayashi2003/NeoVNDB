@@ -7,7 +7,7 @@ import { cn } from '@/lib/utils';
 import type { ImageSettings, ServeSettings, Settings } from '@/lib/admin';
 import { errorText } from '@/lib/user';
 import { Segmented } from '@/components/ui/Segmented';
-import { PlaceholderLines } from '@/components/ui/Surface';
+import { Placeholder } from '@/components/ui/Surface';
 import { Button, Card, FIELD, Failure } from './parts';
 
 type Kind =
@@ -130,10 +130,29 @@ function draftOf<T>(fields: Field<T>[], s: Settings<T>): Record<string, string> 
   return Object.fromEntries(fields.map(f => [f.key, shown(f.kind, values[f.key])]));
 }
 
-export function SettingsWaiting({ title, className }: { title: string; className?: string }) {
+export function SettingsWaiting({
+  title,
+  rows = 3,
+  intro = false,
+  className,
+}: {
+  title: string;
+  rows?: number;
+  intro?: boolean;
+  className?: string;
+}) {
   return (
     <Card title={title} className={className}>
-      <PlaceholderLines lines={4} />
+      <div className="skeleton-stage flex flex-col gap-3" aria-hidden>
+        {intro && <Placeholder className="h-3.5 w-2/3 rounded" />}
+        {Array.from({ length: rows }, (_, i) => (
+          <div key={i} className="flex flex-col gap-1.5">
+            <Placeholder className="h-3.5 w-44 rounded" />
+            <Placeholder className="h-9 rounded-lg" />
+            <Placeholder className="h-3 w-3/4 rounded" />
+          </div>
+        ))}
+      </div>
     </Card>
   );
 }
@@ -188,7 +207,7 @@ export function SettingsCard<T extends object>({
         <Failure text={trouble} />
       </Card>
     ) : (
-      <SettingsWaiting title={title} className={className} />
+      <SettingsWaiting title={title} rows={fields.length} intro={!!intro} className={className} />
     );
   }
 

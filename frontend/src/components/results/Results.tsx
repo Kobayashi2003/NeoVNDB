@@ -86,10 +86,20 @@ interface Card {
 const TILE_TITLE_W = ['w-4/5', 'w-11/12', 'w-3/4', 'w-2/3', 'w-5/6', 'w-[70%]'];
 const TILE_SUB_W = ['w-3/5', 'w-1/2', 'w-2/3', 'w-[55%]'];
 const ROW_TITLE_W = ['w-2/5', 'w-1/2', 'w-1/3', 'w-[45%]', 'w-[38%]', 'w-[56%]'];
+const ROW_DESC_W = ['w-3/5', 'w-2/3', 'w-1/2', 'w-[62%]', 'w-3/4', 'w-[55%]'];
 
 /** Results still to come, laid out as they will be: tiles with a picture for
- *  the types that have one, type-matched rows for the rest. */
-export function ResultsWaiting({ type, count = 12 }: { type: string; count?: number }) {
+ *  the types that have one, type-matched rows for the rest. Set `caption` when
+ *  cards carry an attribution line beneath them (e.g. Dashboard recommendations). */
+export function ResultsWaiting({
+  type,
+  count = 12,
+  caption = false,
+}: {
+  type: string;
+  count?: number;
+  caption?: boolean;
+}) {
   const ratio = SHAPES[type]?.ratio;
   if (!ratio) {
     return (
@@ -109,7 +119,6 @@ export function ResultsWaiting({ type, count = 12 }: { type: string; count?: num
                   <div className="ml-auto hidden shrink-0 items-center gap-1 sm:flex">
                     <Placeholder className="h-3 w-4 rounded-sm" />
                     <Placeholder className="h-3 w-4 rounded-sm" />
-                    <Placeholder className="h-3 w-4 rounded-sm" />
                   </div>
                 </>
               ) : type === 'p' || type === 's' ? (
@@ -120,9 +129,14 @@ export function ResultsWaiting({ type, count = 12 }: { type: string; count?: num
                 </>
               ) : (
                 <>
-                  <Placeholder className={cn('h-3.5 rounded', titleW)} />
-                  <Placeholder className="hidden h-3 w-1/4 rounded md:block" />
-                  <Placeholder className="ml-auto h-3 w-12 shrink-0 rounded" />
+                  <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+                    <Placeholder className={cn('h-3.5 rounded', titleW)} />
+                    <Placeholder
+                      className={cn('h-2.5 rounded', ROW_DESC_W[i % ROW_DESC_W.length])}
+                    />
+                  </div>
+                  <Placeholder className="hidden h-3 w-14 shrink-0 rounded sm:block" />
+                  <Placeholder className="h-3 w-10 shrink-0 rounded" />
                 </>
               )}
             </div>
@@ -133,29 +147,34 @@ export function ResultsWaiting({ type, count = 12 }: { type: string; count?: num
   }
   return (
     <div key="grid" className={GRID} aria-hidden>
-      {Array.from({ length: count }, (_, i) => (
-        <div key={i} className={surface('flex flex-col overflow-hidden')}>
-          <Placeholder tone="well" className={cn('w-full shrink-0 rounded-none', ratio)} />
-          <div className="flex min-h-14 flex-col gap-1.5 p-2">
-            <Placeholder className={cn('h-3 rounded', TILE_TITLE_W[i % TILE_TITLE_W.length])} />
-            <div className="flex items-center gap-1.5">
-              <Placeholder className="h-2.5 w-14 rounded" />
-              <Placeholder className="h-2.5 w-8 rounded" />
-            </div>
-            {type === 'v' ? (
-              <div className="mt-0.5 flex items-center gap-1">
-                <Placeholder className="h-2.5 w-3.5 rounded-sm" />
-                <Placeholder className="h-2.5 w-3.5 rounded-sm" />
-                <Placeholder className="h-2.5 w-3.5 rounded-sm" />
+      {Array.from({ length: count }, (_, i) => {
+        const tile = (
+          <div className={surface('flex flex-col overflow-hidden')}>
+            <Placeholder tone="well" className={cn('w-full shrink-0 rounded-none', ratio)} />
+            <div className="flex min-h-14 flex-col gap-1.5 p-2">
+              <Placeholder className={cn('h-3 rounded', TILE_TITLE_W[i % TILE_TITLE_W.length])} />
+              <div className="flex items-center gap-1.5">
+                <Placeholder className="h-2.5 w-14 rounded" />
+                <Placeholder className="h-2.5 w-8 rounded" />
               </div>
-            ) : (
-              <Placeholder
-                className={cn('mt-0.5 h-2.5 rounded', TILE_SUB_W[i % TILE_SUB_W.length])}
-              />
-            )}
+              {type === 'c' && (
+                <Placeholder
+                  className={cn('mt-0.5 h-2.5 rounded', TILE_SUB_W[i % TILE_SUB_W.length])}
+                />
+              )}
+            </div>
           </div>
-        </div>
-      ))}
+        );
+        if (!caption) return <Fragment key={i}>{tile}</Fragment>;
+        return (
+          <div key={i} className="flex min-w-0 flex-col gap-1">
+            {tile}
+            <Placeholder
+              className={cn('mx-0.5 h-2.5 rounded', TILE_SUB_W[i % TILE_SUB_W.length])}
+            />
+          </div>
+        );
+      })}
     </div>
   );
 }

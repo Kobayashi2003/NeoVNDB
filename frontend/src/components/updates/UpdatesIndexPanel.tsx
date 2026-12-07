@@ -69,11 +69,14 @@ function RowWaiting() {
 
 function FeedsWaiting() {
   return (
-    <div className="flex w-full flex-col gap-6" aria-hidden>
+    <div className="skeleton-stage flex w-full flex-col gap-6" aria-hidden>
       {TRACKABLE_TYPES.map(type => (
         <div key={type} className="flex flex-col gap-2">
           <p className="text-sm font-semibold text-muted">{LIST[type].label}</p>
-          <RowWaiting />
+          <div className="flex flex-col gap-1">
+            <RowWaiting />
+            <RowWaiting />
+          </div>
         </div>
       ))}
     </div>
