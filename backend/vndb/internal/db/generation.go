@@ -398,12 +398,21 @@ type LiveState struct {
 	WithheldReady bool
 }
 
+type rowQuerier interface {
+	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
+}
+
 // LiveState reads the live generation code, translation revision, and withheld
 // catalog status in a single query. Before a first import creates vndb, a
-// missing relation (42P01) is reported as a zero LiveState without error.
+// missing schema (3F000) or relation (42P01) is reported as a zero LiveState
+// without error.
 func (s *Store) LiveState(ctx context.Context) (LiveState, error) {
+	return queryLiveState(ctx, s.pool)
+}
+
+func queryLiveState(ctx context.Context, q rowQuerier) (LiveState, error) {
 	var st LiveState
-	err := s.pool.QueryRow(ctx, `
+	err := q.QueryRow(ctx, `
 		SELECT COALESCE((SELECT code FROM vndb.import_info LIMIT 1), ''),
 		       COALESCE((SELECT n FROM trans.revision LIMIT 1), 0),
 		       COALESCE(to_regclass($1)::oid, 0),
@@ -413,7 +422,7 @@ func (s *Store) LiveState(ctx context.Context) (LiveState, error) {
 	).Scan(&st.Code, &st.TransRevision, &st.WithheldOID, &st.WithheldReady)
 	if err != nil {
 		var pgErr *pgconn.PgError
-		if errors.As(err, &pgErr) && pgErr.Code == "42P01" {
+		if errors.As(err, &pgErr) && (pgErr.Code == "42P01" || pgErr.Code == "3F000") {
 			return LiveState{}, nil
 		}
 		return LiveState{}, err
@@ -430,16 +439,6 @@ func (s *Store) HasWithheld(ctx context.Context) (bool, error) {
 		pgx.Identifier{SchemaLive, "withheld"}.Sanitize(),
 		pgx.Identifier{SchemaLive, "vn_allages"}.Sanitize()).Scan(&ok)
 	return ok, err
-}
-
-// WithheldVersion names the live generation's withheld table as built: its
-// oid, which a rebuild changes, or 0 where there is none. Masked cache keys
-// carry it, so answers made from the old list are not served after a rebuild.
-func (s *Store) WithheldVersion(ctx context.Context) (uint32, error) {
-	var oid uint32
-	err := s.pool.QueryRow(ctx, `SELECT COALESCE(to_regclass($1)::oid, 0)`,
-		pgx.Identifier{SchemaLive, "withheld"}.Sanitize()).Scan(&oid)
-	return oid, err
 }
 
 // EnsureSearchLabels gives the live generation the search_labels view every

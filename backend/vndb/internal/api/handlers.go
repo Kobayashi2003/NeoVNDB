@@ -110,8 +110,15 @@ func (s *Server) facet(w http.ResponseWriter, r *http.Request) {
 	}
 	values := query.SplitValues(req.Filters["values"])
 	delete(req.Filters, "values")
+	// Enforce MaxFilterNodes on raw input before deduplicating so repeated
+	// values cannot bypass the limit via a cache hit.
+	if max := s.limits.MaxFilterNodes; max > 0 && len(values) > max {
+		fail(w, http.StatusBadRequest, fmt.Sprintf("at most %d values may be counted at once", max))
+		return
+	}
 	// Facet counts ignore the faceted filter's own value; drop it before
-	// building the cache key, and sort/dedup values so reordering hits cache.
+	// building the cache key, and sort/dedup values so reordering hits cache
+	// and SQL never evaluates duplicate COUNT(*) FILTER expressions.
 	delete(req.Filters, name)
 	normValues := slices.Clone(values)
 	slices.Sort(normValues)
@@ -122,7 +129,7 @@ func (s *Server) facet(w http.ResponseWriter, r *http.Request) {
 
 	key := cache.Key(s.gen.current(ctx), "facet", name, strings.Join(normValues, ","), req.Canonical(entity))
 	s.cached(ctx, w, key, "facet", func() (any, error) {
-		counts, err := resolver.Facet(ctx, req, name, values)
+		counts, err := resolver.Facet(ctx, req, name, normValues)
 		if err != nil {
 			return nil, err
 		}

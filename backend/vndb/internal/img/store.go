@@ -47,6 +47,12 @@ func (s *Store) Write(ref Ref, data []byte) error {
 		tmp.Close()
 		return err
 	}
+	// CreateTemp uses 0600; make mirrored files readable when the edge runs as
+	// a separate OS user (e.g. Caddy file_server on Linux).
+	if err := tmp.Chmod(0o644); err != nil {
+		tmp.Close()
+		return err
+	}
 	if err := tmp.Close(); err != nil {
 		return err
 	}

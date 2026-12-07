@@ -222,10 +222,11 @@ func TextColumn(column string) FilterFunc {
 	})
 }
 
-// ArrayColumn matches one value inside a text[] column.
+// ArrayColumn matches one value inside a text[] column using @> so Postgres
+// GIN array indexes (04_derived_indexes.sql) can satisfy the filter.
 func ArrayColumn(column string) FilterFunc {
 	return Match(func(b *Builder, v string) error {
-		b.Where("%s = ANY("+column+")", v)
+		b.Where(column+" @> ARRAY[%s]::text[]", v)
 		return nil
 	})
 }

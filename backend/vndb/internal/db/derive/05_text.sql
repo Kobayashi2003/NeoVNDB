@@ -2,9 +2,9 @@
 -- address, not words, and search_norm_term would keep it as text.
 --
 -- The trigram index is made here, after the rows, unlike the rest of the
--- derived tables' indexes (ddl/03_indexes.sql): this one script also brings a
--- generation from before it up to date (db.BuildSearchText), and a GIN index
--- built once over 50 MB is far quicker than one kept up a row at a time.
+-- derived tables' indexes (ddl/04_derived_indexes.sql): this one script also
+-- brings a generation from before it up to date (db.BuildSearchText), and a GIN
+-- index built once over 50 MB is far quicker than one kept up a row at a time.
 INSERT INTO search_text (entity_type, id, body)
 SELECT entity_type, id, search_norm_term(regexp_replace(body, '\[/?[a-z]+(=[^\]]*)?\]', '', 'gi'))
   FROM (

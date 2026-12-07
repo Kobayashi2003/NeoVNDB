@@ -1,11 +1,13 @@
 package api
 
 import (
+	"errors"
 	"net/http"
 	"sync"
 	"time"
 
 	"github.com/kobayashi/neovndb-users/internal/auth"
+	"github.com/kobayashi/neovndb-users/internal/store"
 )
 
 // The edge asks viewer before every read API request that carries a session
@@ -81,9 +83,12 @@ func (s *Server) viewer(w http.ResponseWriter, r *http.Request) {
 	case s.members.good(token, now):
 		kind = "member"
 	default:
-		if userID, _, err := s.store.Session(r.Context(), token); err == nil {
+		userID, _, err := s.store.Session(r.Context(), token)
+		if err == nil {
 			s.members.remember(token, userID, now)
 			kind = "member"
+		} else if !errors.Is(err, store.ErrNotFound) {
+			s.log.Warn("checking viewer session", "err", err)
 		}
 	}
 	w.Header().Set("X-Viewer", kind)

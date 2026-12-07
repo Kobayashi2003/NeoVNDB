@@ -65,32 +65,40 @@ func (g *generations) fetch(ctx context.Context) (db.LiveState, error) {
 	if err != nil {
 		return db.LiveState{}, err
 	}
+	g.record(st)
+	return st, nil
+}
+
+func (g *generations) record(st db.LiveState) {
 	g.mu.Lock()
 	if st.Code != "" {
 		g.last = st.Code + "+t" + strconv.FormatInt(st.TransRevision, 10)
 	}
 	g.lastList = st.WithheldOID
 	g.mu.Unlock()
-	return st, nil
 }
 
 // current returns the cache key prefix for ctx, reusing the LiveState resolved
 // by the request middleware when present so cache hits cost one DB query total.
 func (g *generations) current(ctx context.Context) string {
-	if st, ok := liveStateOf(ctx); ok {
-		return g.format(st, query.MaskOf(ctx) != nil)
-	}
-	return g.fresh(ctx)
-}
-
-// fresh bypasses any request-scoped LiveState snapshot to read the live state
-// right now (used under siteStats's lock after waiting on another build).
-func (g *generations) fresh(ctx context.Context) string {
-	st, err := g.fetch(ctx)
+	key, err := g.currentExact(ctx)
 	if err != nil {
 		return g.fallback(query.MaskOf(ctx) != nil)
 	}
-	return g.format(st, query.MaskOf(ctx) != nil)
+	return key
+}
+
+// currentExact returns the cache key prefix for ctx without falling back to a
+// stale generation on DB errors (reusing middleware LiveState when present).
+func (g *generations) currentExact(ctx context.Context) (string, error) {
+	if st, ok := liveStateOf(ctx); ok {
+		return g.format(st, query.MaskOf(ctx) != nil), nil
+	}
+	st, err := g.fetch(ctx)
+	if err != nil {
+		return "", err
+	}
+	return g.format(st, query.MaskOf(ctx) != nil), nil
 }
 
 func (g *generations) format(st db.LiveState, masked bool) string {

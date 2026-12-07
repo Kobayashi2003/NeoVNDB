@@ -93,7 +93,7 @@ handle_path /imgserve/* {
 		# A hit is served straight off disk; imgserve never wakes up. The shape is
 		# checked too, since a store also holds half-written temporaries.
 		@neovndb_img_original {
-			path_regexp ^/(cv|cv\.t|ch|sf|st)/\d+/\d+\.jpg$
+			path_regexp ^/(cv|cv\.t|ch|sf|st)/[0-9]{2}/[1-9][0-9]*\.jpg$
 			file {
 				root {$NEOVNDB_IMAGE_DIR:../data/images}
 			}

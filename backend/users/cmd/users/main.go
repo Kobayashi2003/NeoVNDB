@@ -130,6 +130,10 @@ func backUpIfDue(ctx context.Context, o backup.Options, every time.Duration, log
 	}
 	path, err := backup.Run(ctx, o, time.Now())
 	if path == "" {
+		if errors.Is(err, backup.ErrBusy) {
+			log.Info("scheduled backup skipped; another backup is already running")
+			return
+		}
 		log.Error("backing up", "err", err)
 		return
 	}

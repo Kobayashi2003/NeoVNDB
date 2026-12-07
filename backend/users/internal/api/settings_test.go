@@ -36,10 +36,13 @@ func TestSettingsRefuseWhatTheSiteWouldNotSend(t *testing.T) {
 	if w := call(h, "GET", "/me/prefs", "", session); w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"prefs":null`) {
 		t.Errorf("before any: %d %s", w.Code, w.Body)
 	}
-	for _, bad := range []string{`[1,2]`, `"dark"`, `null`, `{"a":`, `{"pad":"` + strings.Repeat("x", maxPrefs) + `"}`} {
+	for _, bad := range []string{`[1,2]`, `"dark"`, `null`, `{"a":`} {
 		if w := call(h, "PUT", "/me/prefs", bad, session); w.Code != http.StatusBadRequest {
 			t.Errorf("preferences %.20q: %d", bad, w.Code)
 		}
+	}
+	if w := call(h, "PUT", "/me/prefs", `{"pad":"`+strings.Repeat("x", maxPrefs)+`"}`, session); w.Code != http.StatusRequestEntityTooLarge {
+		t.Errorf("oversized preferences: %d", w.Code)
 	}
 	if w := call(h, "PUT", "/me/prefs", `{"spoiler":1}`, session); w.Code != http.StatusNoContent {
 		t.Fatalf("preferences: %d %s", w.Code, w.Body)

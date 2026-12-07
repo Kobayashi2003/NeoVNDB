@@ -139,28 +139,36 @@ const maskedViews = `
 	  JOIN chars c ON c.id = t.id JOIN traits ON traits.id = t.tid;`
 
 // SiteStats counts the live generation, everything in it or, masked, only
-// what all-ages mode shows. It reads whole tables, seconds of work, so callers
-// keep the answer for the generation rather than ask again.
-func (s *Store) SiteStats(ctx context.Context, masked bool) (*SiteStats, error) {
+// what all-ages mode shows, and returns the LiveState observed inside the same
+// REPEATABLE READ snapshot so callers cache the reply under an exact key.
+func (s *Store) SiteStats(ctx context.Context, masked bool) (*SiteStats, LiveState, error) {
 	opts := pgx.TxOptions{IsoLevel: pgx.RepeatableRead}
 	if !masked {
 		opts.AccessMode = pgx.ReadOnly
 	}
 	tx, err := s.pool.BeginTx(ctx, opts)
 	if err != nil {
-		return nil, err
+		return nil, LiveState{}, err
 	}
 	defer tx.Rollback(ctx)
+	snap, err := queryLiveState(ctx, tx)
+	if err != nil {
+		return nil, LiveState{}, fmt.Errorf("stats: live state: %w", err)
+	}
 	if masked {
 		vn, err := maskedVN(ctx, tx)
 		if err != nil {
-			return nil, fmt.Errorf("stats: masking: %w", err)
+			return nil, LiveState{}, fmt.Errorf("stats: masking: %w", err)
 		}
 		if _, err := tx.Exec(ctx, vn+";"+maskedViews); err != nil {
-			return nil, fmt.Errorf("stats: masking: %w", err)
+			return nil, LiveState{}, fmt.Errorf("stats: masking: %w", err)
 		}
 	}
-	return siteStats(ctx, tx, masked)
+	stats, err := siteStats(ctx, tx, masked)
+	if err != nil {
+		return nil, LiveState{}, err
+	}
+	return stats, snap, nil
 }
 
 // vnShown are vn's columns that vn_allages gives again for all-ages mode.
@@ -363,7 +371,7 @@ func siteStats(ctx context.Context, q querier, masked bool) (*SiteStats, error) 
 	if masked {
 		tagsSQL = `
 			WITH counted AS (
-				SELECT ti.tag AS id, COUNT(DISTINCT ti.vid) AS n
+				SELECT ti.tag AS id, COUNT(*) AS n
 				  FROM vndb.tags_vn_inherit ti
 				  JOIN vn ON vn.id = ti.vid
 				 WHERE NOT ti.lie AND ti.rating > 0
@@ -376,7 +384,7 @@ func siteStats(ctx context.Context, q querier, masked bool) (*SiteStats, error) 
 			SELECT cat, id, name, NULL::text, n FROM ranked WHERE rk <= $1 ORDER BY cat, rk`
 		traitsSQL = `
 			WITH counted AS (
-				SELECT cti.tid AS id, COUNT(DISTINCT cti.id) AS n
+				SELECT cti.tid AS id, COUNT(*) AS n
 				  FROM vndb.chars_traits_inherit cti
 				  JOIN chars ON chars.id = cti.id
 				 WHERE NOT cti.lie

@@ -66,9 +66,9 @@ var filters = map[string]query.FilterFunc{
 	// through a withheld release.
 	"developer": query.Masked(
 		query.Relation{Type: vndb.TypeProducer,
-			From: "producers p", Owner: "p.id = ANY(vn.c_developers)", ID: "p.id"}.Filter(),
+			From: "producers p", Owner: "vn.c_developers @> ARRAY[p.id]", ID: "p.id"}.Filter(),
 		query.Relation{Type: vndb.TypeProducer,
-			From: "producers p", Owner: "p.id = ANY(" + allAges("c_developers") + ")", ID: "p.id"}.Filter()),
+			From: "producers p", Owner: allAges("c_developers") + " @> ARRAY[p.id]", ID: "p.id"}.Filter()),
 	"publisher": byRelease(func(shown string) query.FilterFunc {
 		return query.Relation{Type: vndb.TypeProducer,
 			From:  "releases_vn rv JOIN releases_producers rp ON rp.id = rv.id",

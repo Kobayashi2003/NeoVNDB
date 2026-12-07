@@ -40,7 +40,12 @@ func (s *Server) prefs(w http.ResponseWriter, r *http.Request, userID int32) {
 func (s *Server) setPrefs(w http.ResponseWriter, r *http.Request, userID int32) {
 	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxPrefs))
 	if err != nil {
-		fail(w, http.StatusBadRequest, fmt.Sprintf("Preferences are at most %d bytes.", maxPrefs))
+		var tooBig *http.MaxBytesError
+		if errors.As(err, &tooBig) {
+			fail(w, http.StatusRequestEntityTooLarge, fmt.Sprintf("Preferences are at most %d bytes.", maxPrefs))
+			return
+		}
+		fail(w, http.StatusBadRequest, "Could not read preferences.")
 		return
 	}
 	var fields map[string]json.RawMessage

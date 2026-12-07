@@ -7,6 +7,8 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"runtime/debug"
+	"strings"
 	"time"
 
 	"github.com/kobayashi/neovndb/internal/admin"
@@ -80,9 +82,46 @@ func runImages(ctx context.Context, args []string) error {
 
 	return listen.Serve(ctx, &http.Server{
 		Addr:              cfg.ImageAddr(),
-		Handler:           routes,
+		Handler:           loggingImages(log, recoveringImages(log, routes)),
 		ReadHeaderTimeout: cfg.ReadHeaderTimeout,
 	}, cfg.ShutdownTimeout, log)
+}
+
+type imgRecorder struct {
+	http.ResponseWriter
+	status int
+}
+
+func (r *imgRecorder) WriteHeader(status int) {
+	r.status = status
+	r.ResponseWriter.WriteHeader(status)
+}
+
+func (r *imgRecorder) Unwrap() http.ResponseWriter { return r.ResponseWriter }
+
+func recoveringImages(log *slog.Logger, next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		defer func() {
+			if v := recover(); v != nil {
+				log.Error("panic", "path", r.URL.Path, "value", v, "stack", string(debug.Stack()))
+				http.Error(w, "internal error", http.StatusInternalServerError)
+			}
+		}()
+		next.ServeHTTP(w, r)
+	})
+}
+
+func loggingImages(log *slog.Logger, next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		started := time.Now()
+		rec := &imgRecorder{ResponseWriter: w, status: http.StatusOK}
+		next.ServeHTTP(rec, r)
+		if rec.status >= 400 || strings.HasPrefix(r.URL.Path, "/admin/") {
+			log.Info("request",
+				"method", r.Method, "path", r.URL.Path,
+				"status", rec.status, "took", time.Since(started).Round(time.Millisecond))
+		}
+	})
 }
 
 // crawlOnce opens the database for the length of one run. With no database

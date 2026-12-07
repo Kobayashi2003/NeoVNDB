@@ -71,12 +71,24 @@ func (s *Server) viewerFromState(r *http.Request, st db.LiveState, err error) (v
 	return viewer{Masked: true, Reason: &reason, Ready: true}, nil
 }
 
-// masked resolves the live generation state once per non-admin request, shares
-// it with downstream cache-key lookups via context, and attaches the all-ages
-// mask whenever it applies. Admin routes are the administrator's own business.
+// skipMask reports paths that never mask or consult response cache keys, so
+// health checks, static metadata, and admin routes avoid an unnecessary DB
+// lookup in the masking middleware.
+func skipMask(path string) bool {
+	return strings.HasPrefix(path, "/admin/") ||
+		path == "/health" ||
+		path == "/meta/generation" ||
+		path == "/meta/extlinks" ||
+		path == "/meta/openapi" ||
+		strings.HasPrefix(path, "/meta/fields/")
+}
+
+// masked resolves the live generation state once per content/viewer request,
+// shares it with downstream cache-key lookups via context, and attaches the
+// all-ages mask whenever it applies.
 func (s *Server) masked(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if !strings.HasPrefix(r.URL.Path, "/admin/") {
+		if !skipMask(r.URL.Path) {
 			st, err := s.gen.fetch(r.Context())
 			if err == nil {
 				r = r.WithContext(withLiveState(r.Context(), st))

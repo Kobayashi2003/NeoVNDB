@@ -81,19 +81,119 @@ func Run(ctx context.Context, o Options, now time.Time) (string, error) {
 	return path, nil
 }
 
-// splitPassword removes any password from a Postgres URL so it can be passed
-// via PGPASSWORD instead of exposing credentials in process command lines.
+// splitPassword removes any password from a Postgres URI or libpq key=value
+// connection string so it can be passed via PGPASSWORD instead of exposing
+// credentials in process command lines.
 func splitPassword(raw string) (cleaned, password string) {
-	u, err := url.Parse(raw)
-	if err != nil || u.User == nil {
+	if strings.HasPrefix(raw, "postgres://") || strings.HasPrefix(raw, "postgresql://") {
+		u, err := url.Parse(raw)
+		if err != nil {
+			return raw, ""
+		}
+		changed := false
+		if u.User != nil {
+			if pw, ok := u.User.Password(); ok {
+				password = pw
+				if user := u.User.Username(); user != "" {
+					u.User = url.User(user)
+				} else {
+					u.User = nil
+				}
+				changed = true
+			}
+		}
+		if q := u.Query(); q.Has("password") {
+			if password == "" {
+				password = q.Get("password")
+			}
+			q.Del("password")
+			u.RawQuery = q.Encode()
+			changed = true
+		}
+		if !changed {
+			return raw, ""
+		}
+		return u.String(), password
+	}
+	return splitKVPassword(raw)
+}
+
+// splitKVPassword strips a password=... parameter from a libpq keyword/value
+// connection string, supporting single-quoted values and \' / \\ escapes.
+func splitKVPassword(raw string) (string, string) {
+	var kept []string
+	var password string
+	found := false
+
+	for i := 0; i < len(raw); {
+		for i < len(raw) && isSpace(raw[i]) {
+			i++
+		}
+		if i >= len(raw) {
+			break
+		}
+		start := i
+		for i < len(raw) && raw[i] != '=' && !isSpace(raw[i]) {
+			i++
+		}
+		key := raw[start:i]
+		for i < len(raw) && isSpace(raw[i]) {
+			i++
+		}
+		if i >= len(raw) || raw[i] != '=' {
+			return raw, ""
+		}
+		i++
+		for i < len(raw) && isSpace(raw[i]) {
+			i++
+		}
+		var val strings.Builder
+		if i < len(raw) && raw[i] == '\'' {
+			i++
+			closed := false
+			for i < len(raw) {
+				if raw[i] == '\\' && i+1 < len(raw) {
+					val.WriteByte(raw[i+1])
+					i += 2
+					continue
+				}
+				if raw[i] == '\'' {
+					i++
+					closed = true
+					break
+				}
+				val.WriteByte(raw[i])
+				i++
+			}
+			if !closed {
+				return raw, ""
+			}
+		} else {
+			for i < len(raw) && !isSpace(raw[i]) {
+				if raw[i] == '\\' && i+1 < len(raw) {
+					val.WriteByte(raw[i+1])
+					i += 2
+					continue
+				}
+				val.WriteByte(raw[i])
+				i++
+			}
+		}
+		if key == "password" {
+			password = val.String()
+			found = true
+		} else {
+			kept = append(kept, raw[start:i])
+		}
+	}
+	if !found {
 		return raw, ""
 	}
-	pw, ok := u.User.Password()
-	if !ok {
-		return raw, ""
-	}
-	u.User = url.User(u.User.Username())
-	return u.String(), pw
+	return strings.Join(kept, " "), password
+}
+
+func isSpace(b byte) bool {
+	return b == ' ' || b == '\t' || b == '\n' || b == '\r' || b == '\v' || b == '\f'
 }
 
 // Due reports whether the newest backup is older than every, or missing.

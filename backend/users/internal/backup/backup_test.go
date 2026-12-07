@@ -70,6 +70,24 @@ func TestSplitPassword(t *testing.T) {
 	if empty != "" || plain != "postgres://user@localhost:5432/neovndb_users" {
 		t.Fatalf("no-password URL mutated: %q %q", plain, empty)
 	}
+
+	// Empty username with password must not leave a stray "@".
+	noUser, pw := splitPassword("postgres://:secret@localhost:5432/neovndb_users")
+	if pw != "secret" || noUser != "postgres://localhost:5432/neovndb_users" {
+		t.Fatalf("empty-user URL = %q pw=%q", noUser, pw)
+	}
+
+	// Query-string password parameter.
+	qClean, pw := splitPassword("postgres://user@localhost:5432/neovndb_users?password=qsecret&sslmode=disable")
+	if pw != "qsecret" || strings.Contains(qClean, "qsecret") || !strings.Contains(qClean, "sslmode=disable") {
+		t.Fatalf("query-password URL = %q pw=%q", qClean, pw)
+	}
+
+	// libpq key=value DSN (plain and single-quoted with escapes).
+	kvClean, pw := splitPassword(`host=localhost user=u password='s e\'c\\r' dbname=neovndb_users`)
+	if pw != `s e'c\r` || strings.Contains(kvClean, "password") || kvClean != "host=localhost user=u dbname=neovndb_users" {
+		t.Fatalf("kv DSN = %q pw=%q", kvClean, pw)
+	}
 }
 
 // A real dump, against the test database the store tests use.

@@ -135,12 +135,12 @@ func TestCompileExpr(t *testing.T) {
 		"patch":  BoolFilter("r.patch", "NOT r.patch"),
 	}
 	cases := []struct{ in, want string }{
-		{"lang=en", "$1 = ANY(vn.c_languages)"},
-		{"lang=en,lang=ja", "($1 = ANY(vn.c_languages) OR $2 = ANY(vn.c_languages))"},
-		{"lang=en+rating>=70", "($1 = ANY(vn.c_languages) AND vn.c_rating >= $2::bigint)"},
+		{"lang=en", "vn.c_languages @> ARRAY[$1]::text[]"},
+		{"lang=en,lang=ja", "(vn.c_languages @> ARRAY[$1]::text[] OR vn.c_languages @> ARRAY[$2]::text[])"},
+		{"lang=en+rating>=70", "(vn.c_languages @> ARRAY[$1]::text[] AND vn.c_rating >= $2::bigint)"},
 		{"!patch=true", "NOT (r.patch)"},
-		{"lang!=en", "NOT ($1 = ANY(vn.c_languages))"},
-		{"!(lang=en,lang=ja)", "NOT (($1 = ANY(vn.c_languages) OR $2 = ANY(vn.c_languages)))"},
+		{"lang!=en", "NOT (vn.c_languages @> ARRAY[$1]::text[])"},
+		{"!(lang=en,lang=ja)", "NOT ((vn.c_languages @> ARRAY[$1]::text[] OR vn.c_languages @> ARRAY[$2]::text[]))"},
 	}
 	for _, c := range cases {
 		n, err := ParseExpr(c.in, nil)
