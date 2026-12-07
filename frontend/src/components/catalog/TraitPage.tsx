@@ -107,7 +107,7 @@ export async function TraitPage({ trait: t, params }: { trait: TraitDetail; para
                   <Link
                     key={p.id}
                     href={`/${p.id}`}
-                    className="truncate text-white/80 hover:text-accent coarse:py-1"
+                    className="truncate text-body hover:text-accent coarse:py-1"
                   >
                     <Name name={p.name} original={p.translation?.name ?? null} />
                     {p.main && t.parents.length > 1 && (
@@ -126,7 +126,7 @@ export async function TraitPage({ trait: t, params }: { trait: TraitDetail; para
                   <Link
                     key={c.id}
                     href={`/${c.id}`}
-                    className="flex items-baseline justify-between gap-2 text-white/80 hover:text-accent coarse:py-1"
+                    className="flex items-baseline justify-between gap-2 text-body hover:text-accent coarse:py-1"
                   >
                     <span className="truncate">
                       <Name name={c.name} original={c.translation?.name ?? null} />

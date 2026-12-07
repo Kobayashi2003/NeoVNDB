@@ -88,7 +88,7 @@ function Credits({ credits, className }: { credits: StaffCredit[]; className?: s
           <dt className="shrink-0 pt-0.5 text-xs text-muted sm:w-28">
             {enumLabel('STAFF_ROLE', role)}
           </dt>
-          <dd className="min-w-0 flex-1 text-xs text-white/90">
+          <dd className="min-w-0 flex-1 text-xs text-body">
             {list.map((c, i) => (
               <span key={`${c.id}-${i}`}>
                 {i > 0 && ', '}

@@ -206,14 +206,14 @@ function Where({
       <span className="mr-1">Add to</span>
       {steps.map(({ s, on, go, after }, i) => (
         <Fragment key={i}>
-          {i > 0 && <ChevronRight className="size-3 shrink-0 text-white/25" aria-hidden />}
+          {i > 0 && <ChevronRight className="size-3 shrink-0 text-faint" aria-hidden />}
           <button
             type="button"
             onClick={go}
             aria-current={on || undefined}
             className={cn(
               'inline-flex items-center gap-1 rounded px-1 py-0.5 transition-colors hover:bg-white/10 hover:text-white',
-              on ? 'font-medium text-white' : after ? 'text-white/35' : 'text-sky-200/80',
+              on ? 'font-medium text-white' : after ? 'text-subtle' : 'text-sky-200/80',
             )}
           >
             <TypeIcon type={s.type} />

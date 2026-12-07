@@ -64,7 +64,7 @@ export function VNCharactersPanel({
           <div key={role} className="flex flex-col gap-3">
             <p className="text-xs font-semibold uppercase tracking-wider text-muted">
               {enumLabel('CHARACTER_ROLE', role)}
-              <span className="ml-2 text-muted/60">{list.length}</span>
+              <span className="ml-2 text-subtle">{list.length}</span>
             </p>
             {list.map(c => (
               <div key={c.id} id={`char-${c.id}`} className="scroll-mt-4">

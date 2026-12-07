@@ -54,7 +54,7 @@ export function ImageWithFallback({
     return (
       <span
         className={cn(
-          'flex items-center justify-center bg-well text-muted/40',
+          'flex items-center justify-center bg-well text-faint',
           wrapperClassName,
           className,
         )}

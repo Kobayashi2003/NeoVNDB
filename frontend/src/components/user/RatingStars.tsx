@@ -71,7 +71,7 @@ export function RatingStars({ id }: { id: string }) {
             <Star
               className={cn(
                 'h-4 w-4 transition-colors',
-                star <= lit ? 'fill-yellow-400 text-yellow-400' : 'fill-transparent text-white/30',
+                star <= lit ? 'fill-yellow-400 text-yellow-400' : 'fill-transparent text-faint',
               )}
               aria-hidden
             />

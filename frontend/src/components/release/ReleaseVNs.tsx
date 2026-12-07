@@ -13,7 +13,7 @@ import { surface } from '@/components/ui/Surface';
 const RTYPE_CLASS: Record<string, string> = {
   complete: 'bg-green-500/15 text-green-400',
   partial: 'bg-yellow-500/15 text-yellow-400',
-  trial: 'bg-white/10 text-white/60',
+  trial: 'bg-white/10 text-muted',
 };
 
 export function ReleaseVNs({ vns }: { vns: ReleasedVN[] }) {
@@ -27,7 +27,7 @@ export function ReleaseVNs({ vns }: { vns: ReleasedVN[] }) {
           <span
             className={cn(
               'shrink-0 rounded px-1.5 py-0.5 text-xs font-medium sm:w-20 sm:text-center',
-              RTYPE_CLASS[v.rtype] ?? 'bg-white/10 text-white/60',
+              RTYPE_CLASS[v.rtype] ?? 'bg-white/10 text-muted',
             )}
           >
             {enumLabel('RTYPE', v.rtype)}

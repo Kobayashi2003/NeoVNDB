@@ -67,7 +67,7 @@ export function VNCharacterTile({
             // white, where a fade the height of the text leaves the coloured
             // words on grey.
             'absolute bottom-1.5 left-1.5 rounded bg-black/75 px-1.5 py-0.5 text-xs font-medium backdrop-blur-sm',
-            CHARACTER_ROLE_TEXT[character.role] ?? 'text-white/70',
+            CHARACTER_ROLE_TEXT[character.role] ?? 'text-muted',
           )}
         >
           {enumLabel('CHARACTER_ROLE', character.role)}
@@ -85,13 +85,13 @@ export function VNCharacterTile({
           <SexLine
             reading={sex}
             icon={iconOf('CHARACTER_SEX', sex.code)}
-            className="text-xs text-muted/80"
+            className="text-xs text-muted"
           />
         )}
 
         {character.seiyuu.length > 0 && (
-          <p className="truncate text-xs text-muted/80">
-            <span className="text-muted/60">CV </span>
+          <p className="truncate text-xs text-muted">
+            <span className="text-subtle">CV </span>
             {character.seiyuu.map((s, i) => (
               <span key={`${s.id}-${i}`}>
                 {i > 0 && ', '}

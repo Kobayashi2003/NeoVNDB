@@ -63,11 +63,11 @@ export default async function SearchPage({ searchParams }: PageProps<'/q'>) {
       {term === '' ? (
         <p className="text-sm text-muted">
           Every kind of thing at once: works, characters, releases, companies, people, tags and
-          traits. A whole id such as <code className="text-white/80">v17</code> goes straight there.
+          traits. A whole id such as <code className="text-body">v17</code> goes straight there.
         </p>
       ) : found.length === 0 ? (
         <p className="text-sm text-muted">
-          Nothing matched <span className="text-white/80">{term}</span>.
+          Nothing matched <span className="text-body">{term}</span>.
         </p>
       ) : (
         <div data-results className="flex flex-col gap-8">
@@ -84,7 +84,7 @@ export default async function SearchPage({ searchParams }: PageProps<'/q'>) {
                         href={`/v?f=${encodeURIComponent(v.expression)}`}
                         className="inline-flex items-center gap-1 text-muted transition-colors hover:text-white coarse:py-1"
                       >
-                        <span className="tabular-nums text-white/80">{commas(v.count)}</span>
+                        <span className="tabular-nums text-body">{commas(v.count)}</span>
                         visual novels {v.label}
                         <ArrowRight className="icon-text size-3" aria-hidden />
                       </Link>

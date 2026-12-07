@@ -117,7 +117,7 @@ export function MonthPicker({
                   aria-current={here ? 'page' : undefined}
                   className={cn(
                     'rounded px-2 py-1.5 text-center text-xs transition-colors',
-                    here ? 'bg-accent text-background' : 'text-white/80 hover:bg-white/10',
+                    here ? 'bg-accent text-background' : 'text-body hover:bg-white/10',
                   )}
                 >
                   {name.slice(0, 3)}

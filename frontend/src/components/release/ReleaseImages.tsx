@@ -46,7 +46,7 @@ export function ReleaseImages({ images: given }: { images: ReleaseImage[] }) {
         <div key={itype}>
           <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted">
             {enumLabel('IMAGE_TYPE', itype)}
-            <span className="ml-2 font-normal normal-case tracking-normal text-muted/60">
+            <span className="ml-2 font-normal normal-case tracking-normal text-subtle">
               {groups.get(itype)!.length}
             </span>
           </p>

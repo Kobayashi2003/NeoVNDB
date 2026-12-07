@@ -274,7 +274,7 @@ function UpdatesBody({
                 </span>
               )}
               {held && !stale && held.sourceCount > 0 && (
-                <span className="hidden shrink-0 text-xs tabular-nums text-muted/70 sm:inline">
+                <span className="hidden shrink-0 text-xs tabular-nums text-subtle sm:inline">
                   from {commas(held.sourceCount)} {sourceNoun(held.source, held.sourceCount)}
                 </span>
               )}

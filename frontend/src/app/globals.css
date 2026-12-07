@@ -19,7 +19,10 @@
   --accent: #1db954;
   --accent-hover: #1ed760;
   --foreground: #ffffff;
+  --body: #e4e4e7;
   --muted: #b3b3b3;
+  --subtle: #86868f;
+  --faint: rgba(255, 255, 255, 0.28);
 }
 
 @theme inline {
@@ -32,7 +35,10 @@
   --color-accent: var(--accent);
   --color-accent-hover: var(--accent-hover);
   --color-foreground: var(--foreground);
+  --color-body: var(--body);
   --color-muted: var(--muted);
+  --color-subtle: var(--subtle);
+  --color-faint: var(--faint);
   /* Floating toolbar and pagination pill radius (20px) shared by StickyBar and Pagination. */
   --radius-bar: 1.25rem;
   /* Below text-xs, for counts, captions and chips. No line height of their
@@ -67,6 +73,24 @@ body {
    content (measured 4px on /u). */
 html {
   scrollbar-gutter: stable;
+}
+
+/* Global keyboard focus baseline: modern `outline` follows `border-radius`
+   natively and never alters box layout. Wrapped in `@layer base` + `:where()`
+   (zero specificity) so local `focus-visible:outline-none` overrides win cleanly;
+   excludes programmatic `tabindex="-1"` landmarks such as `ToTop`'s `h1`. */
+@layer base {
+  :where(
+    a,
+    button,
+    summary,
+    input[type='checkbox'],
+    input[type='radio'],
+    [tabindex]:not([tabindex='-1'])
+  ):focus-visible {
+    outline: 2px solid color-mix(in srgb, var(--accent) 75%, transparent);
+    outline-offset: 2px;
+  }
 }
 
 ::-webkit-scrollbar {

@@ -79,7 +79,7 @@ export function CharacterAppearances({
             <span
               className={cn(
                 'shrink-0 self-start rounded px-1.5 py-0.5 text-xs font-medium sm:w-28 sm:text-center',
-                CHARACTER_ROLE_CLASS[a.role] ?? 'bg-white/10 text-white/60',
+                CHARACTER_ROLE_CLASS[a.role] ?? 'bg-white/10 text-muted',
               )}
             >
               {enumLabel('CHARACTER_ROLE', a.role)}
@@ -98,7 +98,7 @@ export function CharacterAppearances({
                   {a.releases.map((r, i) => (
                     <span key={r}>
                       {i > 0 && ', '}
-                      <Link href={`/${r}`} className="hover:text-white/70">
+                      <Link href={`/${r}`} className="hover:text-body">
                         {r}
                       </Link>
                     </span>
@@ -107,11 +107,11 @@ export function CharacterAppearances({
               )}
               {voices.get(a.id)?.map((s, i) => (
                 <p key={`${s.id}-${i}`} className="mt-0.5 truncate text-xs text-muted">
-                  <span className="text-muted/60">CV </span>
+                  <span className="text-subtle">CV </span>
                   <Link href={`/${s.id}`} className="hover:text-accent coarse:py-1">
                     <Name name={s.name} original={s.original} />
                   </Link>
-                  {s.note && <span className="text-muted/60"> ({s.note})</span>}
+                  {s.note && <span className="text-subtle"> ({s.note})</span>}
                 </p>
               ))}
             </div>

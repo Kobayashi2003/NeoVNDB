@@ -21,6 +21,7 @@ import {
   type Sex,
 } from '@/lib/siteStats';
 import { ROLE_ORDER } from '@/lib/characters';
+import { cn } from '@/lib/utils';
 import { usePrefs } from '@/hooks/usePrefs';
 import type { Column } from '@/components/dashboard/Columns';
 import type { Ranked } from '@/components/dashboard/Ranking';
@@ -28,7 +29,7 @@ import { ControlLabel } from '@/components/ui/ControlLabel';
 import { Group, GROUP } from '@/components/ui/Group';
 import { SectionNav } from '@/components/ui/SectionNav';
 import { Segmented } from '@/components/ui/Segmented';
-import { surface } from '@/components/ui/Surface';
+import { ROW_FOCUS, surface } from '@/components/ui/Surface';
 import { Added, Chart, Choice, List, Measure, Picked, Released } from './blocks';
 
 /** Each total, and the page that lists what it counts. */
@@ -87,7 +88,10 @@ export function SiteStats({ counted: { stats: s } }: { counted: CountedSite }) {
               <li key={key}>
                 <Link
                   href={href}
-                  className="group flex h-full flex-col gap-1 p-4 outline-none transition-colors hover:bg-surface-hover focus-visible:bg-white/[0.07]"
+                  className={cn(
+                    'group flex h-full flex-col gap-1 p-4 transition-colors hover:bg-surface-hover',
+                    ROW_FOCUS,
+                  )}
                 >
                   <span className="font-display text-2xl leading-none tracking-tight tabular-nums">
                     {commas(count(key))}

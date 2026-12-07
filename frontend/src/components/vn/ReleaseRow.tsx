@@ -50,7 +50,7 @@ export function ReleaseRow({ release: r, striped }: { release: Release; striped:
 
         <span className="flex items-center gap-1 whitespace-nowrap">
           <Tooltip label={r.has_ero ? 'Contains erotic scenes' : 'No erotic scenes'}>
-            <span className={r.has_ero ? 'text-rose-400' : 'text-white/25'} aria-hidden>
+            <span className={r.has_ero ? 'text-rose-400' : 'text-faint'} aria-hidden>
               &hearts;
             </span>
           </Tooltip>
@@ -68,7 +68,7 @@ export function ReleaseRow({ release: r, striped }: { release: Release; striped:
       <div className="min-w-0">
         <Link
           href={`/${r.id}`}
-          className="text-white/90 transition-colors hover:text-accent coarse:py-1"
+          className="text-body transition-colors hover:text-accent coarse:py-1"
         >
           {display(r.title, r.alttitle, original) || r.id}
         </Link>

@@ -48,7 +48,7 @@ export function InfoRow({ label, children }: { label: string; children: React.Re
   return (
     <div className="flex flex-col gap-0.5 border-b border-white/5 py-1.5 last:border-0 sm:flex-row sm:gap-2">
       <span className="shrink-0 pt-0.5 text-xs text-muted sm:w-24">{label}</span>
-      <div className="flex min-w-0 flex-1 flex-wrap gap-1 text-xs text-white/90">{children}</div>
+      <div className="flex min-w-0 flex-1 flex-wrap gap-1 text-xs text-body">{children}</div>
     </div>
   );
 }
@@ -66,7 +66,7 @@ export function InlineList({
     <span>
       {items.map((item, i) => (
         <span key={i}>
-          {i > 0 && <span className="text-white/30">{separator}</span>}
+          {i > 0 && <span className="text-faint">{separator}</span>}
           {item}
         </span>
       ))}

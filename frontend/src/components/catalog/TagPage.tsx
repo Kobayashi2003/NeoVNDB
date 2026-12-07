@@ -92,7 +92,7 @@ export async function TagPage({ tag: t, params }: { tag: TagDetail; params: Para
                   <Link
                     key={p.id}
                     href={`/${p.id}`}
-                    className="truncate text-white/80 hover:text-accent coarse:py-1"
+                    className="truncate text-body hover:text-accent coarse:py-1"
                   >
                     <Name name={p.name} original={p.translation?.name ?? null} />
                     {/* Several parents are possible; one of them is the one the
@@ -113,7 +113,7 @@ export async function TagPage({ tag: t, params }: { tag: TagDetail; params: Para
                   <Link
                     key={c.id}
                     href={`/${c.id}`}
-                    className="flex items-baseline justify-between gap-2 text-white/80 hover:text-accent coarse:py-1"
+                    className="flex items-baseline justify-between gap-2 text-body hover:text-accent coarse:py-1"
                   >
                     <span className="truncate">
                       <Name name={c.name} original={c.translation?.name ?? null} />

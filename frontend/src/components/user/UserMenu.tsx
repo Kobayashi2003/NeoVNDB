@@ -123,7 +123,7 @@ function SignedIn() {
           <MenuLabel>
             {/* The name as it was chosen: the label's capitals would change it. */}
             Signed in as{' '}
-            <span className="break-all font-medium normal-case tracking-normal text-white/80">
+            <span className="break-all font-medium normal-case tracking-normal text-body">
               {session.user?.username}
             </span>
           </MenuLabel>

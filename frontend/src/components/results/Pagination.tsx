@@ -126,7 +126,7 @@ function Step({
 }) {
   if (disabled) {
     return (
-      <span aria-hidden className={cn(STEP, 'cursor-not-allowed text-muted/30')}>
+      <span aria-hidden className={cn(STEP, 'cursor-not-allowed text-faint')}>
         {children}
       </span>
     );

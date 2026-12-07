@@ -33,7 +33,7 @@ export default function Error({
     >
       The page could not be drawn. If this keeps happening, the read API is probably not answering.
       {error.digest && (
-        <span className="mt-2 block font-mono text-xs text-muted/60">{error.digest}</span>
+        <span className="mt-2 block font-mono text-xs text-subtle">{error.digest}</span>
       )}
     </Trouble>
   );

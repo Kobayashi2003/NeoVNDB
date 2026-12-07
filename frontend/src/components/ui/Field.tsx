@@ -4,6 +4,16 @@
 
 import { cn } from '@/lib/utils';
 
+/** Shared focus cue for text inputs: replaces the low-contrast white border
+ *  with an accessible brand-green focus border and soft outer glow. */
+export const FIELD_FOCUS =
+  'outline-none transition-colors focus:border-accent/65 focus:ring-2 focus:ring-accent/20';
+
+/** Matching wrapper focus cue when a borderless `<input>` sits inside a pill or
+ *  recessed search box (`SearchPill`, condition `SearchBox`). */
+export const FIELD_FOCUS_WITHIN =
+  'focus-within:border-accent/65 focus-within:ring-2 focus-within:ring-accent/20';
+
 /** Standard recessed text field (`md` for standalone forms, `sm` for inline or
  *  menu inputs). */
 export function field({
@@ -14,7 +24,8 @@ export function field({
   className?: string;
 } = {}) {
   return cn(
-    'rounded-lg border border-white/10 bg-background/40 outline-none transition-colors focus:border-white/30',
+    'rounded-lg border border-white/10 bg-background/40',
+    FIELD_FOCUS,
     size === 'md' ? 'px-3 py-2 text-sm' : 'px-2.5 py-1.5 text-xs',
     className,
   );

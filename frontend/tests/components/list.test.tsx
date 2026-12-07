@@ -223,7 +223,7 @@ describe('FilterBar', () => {
     expect(url.searchParams.has('page')).toBe(false);
     expect(url.searchParams.get('values')?.split(',')).toContain('lin');
     // A choice that would leave nothing is dimmed, still there to pick.
-    expect(screen.getByRole('link', { name: /linux/i })).toHaveClass('text-muted/60');
+    expect(screen.getByRole('link', { name: /linux/i })).toHaveClass('text-subtle');
   });
 });
 

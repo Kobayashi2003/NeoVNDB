@@ -2,10 +2,14 @@
 'use client';
 
 import { Search, X } from 'lucide-react';
+import { cn } from '@/lib/utils';
+import { FIELD_FOCUS, FIELD_FOCUS_WITHIN } from '@/components/ui/Field';
 import { menuItem } from '@/components/ui/Menu';
 
-export const INPUT =
-  'rounded-lg border border-white/10 bg-white/[0.06] px-2.5 py-1.5 text-xs text-white outline-none [color-scheme:dark] placeholder:text-muted focus:border-white/30';
+export const INPUT = cn(
+  'rounded-lg border border-white/10 bg-white/[0.06] px-2.5 py-1.5 text-xs text-white [color-scheme:dark] placeholder:text-muted',
+  FIELD_FOCUS,
+);
 
 export function SearchBox({
   value,
@@ -19,7 +23,12 @@ export function SearchBox({
   onEnter: () => void;
 }) {
   return (
-    <div className="mx-1 mb-1 flex items-center gap-2 rounded-lg bg-white/[0.06] px-2.5 py-1.5">
+    <div
+      className={cn(
+        'mx-1 mb-1 flex items-center gap-2 rounded-lg border border-transparent bg-white/[0.06] px-2.5 py-1.5 transition-colors',
+        FIELD_FOCUS_WITHIN,
+      )}
+    >
       <Search className="icon-text size-3.5 shrink-0 text-muted" aria-hidden />
       <input
         autoFocus

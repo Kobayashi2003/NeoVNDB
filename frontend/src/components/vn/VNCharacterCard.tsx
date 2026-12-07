@@ -32,9 +32,9 @@ function Stats({ items }: { items: [string, React.ReactNode][] }) {
     <div className="flex flex-wrap items-baseline gap-y-0.5 text-xs">
       {present.map(([label, value], i) => (
         <span key={label} className="inline-flex items-baseline">
-          {i > 0 && <span className="mx-2 text-white/20">&middot;</span>}
+          {i > 0 && <span className="mx-2 text-faint">&middot;</span>}
           <span className="mr-1 text-muted">{label}</span>
-          <span className="text-white/90">{value}</span>
+          <span className="text-body">{value}</span>
         </span>
       ))}
     </div>
@@ -105,7 +105,7 @@ export function VNCharacterCard({
           <span
             className={cn(
               'shrink-0 rounded px-1.5 py-0.5 text-xs font-medium',
-              CHARACTER_ROLE_CLASS[character.role] ?? 'bg-white/10 text-white/60',
+              CHARACTER_ROLE_CLASS[character.role] ?? 'bg-white/10 text-muted',
             )}
           >
             {enumLabel('CHARACTER_ROLE', character.role)}
@@ -119,7 +119,7 @@ export function VNCharacterCard({
           <SexLine
             reading={gender}
             icon={iconOf('CHARACTER_SEX', gender.code)}
-            className="text-xs text-white/70"
+            className="text-xs text-muted"
           />
         )}
 
@@ -162,7 +162,7 @@ export function VNCharacterCard({
                   className="transition-colors hover:text-accent"
                 >
                   <Name name={s.name} original={s.original} />
-                  {s.note && <span className="text-muted/60"> ({s.note})</span>}
+                  {s.note && <span className="text-subtle"> ({s.note})</span>}
                 </Link>
               ))}
             />
@@ -186,7 +186,7 @@ export function VNCharacterCard({
                         'inline-flex items-center rounded-full px-2 py-0.5 text-xs transition-colors',
                         t.lie
                           ? 'bg-white/5 text-muted line-through hover:bg-white/10'
-                          : 'bg-white/10 text-white/90 hover:bg-white/20',
+                          : 'bg-white/10 text-body hover:bg-white/20',
                         t.spoiler === 1 && 'border border-yellow-500/30',
                         t.spoiler === 2 && 'border border-orange-500/40',
                       )}

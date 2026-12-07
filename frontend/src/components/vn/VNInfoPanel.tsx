@@ -56,7 +56,7 @@ export function VNInfoPanel({ vn }: { vn: Omit<VN, 'characters'> }) {
             <span
               className={cn(
                 'rounded-full px-2 py-0.5 text-xs font-medium',
-                DEVSTATUS_CLASS[vn.devstatus] ?? 'bg-white/10 text-white/60',
+                DEVSTATUS_CLASS[vn.devstatus] ?? 'bg-white/10 text-muted',
               )}
             >
               {enumLabel('DEVSTATUS', vn.devstatus)}
@@ -156,7 +156,7 @@ export function VNInfoPanel({ vn }: { vn: Omit<VN, 'characters'> }) {
           <ul className="flex flex-col gap-1 text-xs">
             {vn.anime.map(a => (
               <li key={a.id} className="flex items-baseline gap-2">
-                <span className="min-w-0 flex-1 text-white/90">
+                <span className="min-w-0 flex-1 text-body">
                   {display(a.title, a.original, original)}
                 </span>
                 <span className="shrink-0 text-muted">
@@ -178,7 +178,7 @@ export function VNInfoPanel({ vn }: { vn: Omit<VN, 'characters'> }) {
                 key={`${l.site}-${i}`}
                 href={l.url}
                 rel="noreferrer noopener"
-                className="text-white/90 hover:text-accent coarse:py-1"
+                className="text-body hover:text-accent coarse:py-1"
               >
                 {l.label}
               </a>

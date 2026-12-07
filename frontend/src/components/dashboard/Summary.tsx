@@ -107,7 +107,7 @@ function Fan({ ids, details }: { ids: string[]; details: Map<string, Detail> }) 
               aria-label={name}
               className={cn(
                 SLOT,
-                'hover:-translate-y-1.5 focus-visible:-translate-y-1.5 motion-safe:transition-transform motion-safe:duration-200',
+                'hover:-translate-y-1.5 focus-visible:-translate-y-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/75 motion-safe:transition-transform motion-safe:duration-200',
               )}
             >
               {r?.image ? (

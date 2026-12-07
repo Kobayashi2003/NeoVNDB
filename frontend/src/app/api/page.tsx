@@ -48,7 +48,7 @@ export default async function ApiPage() {
 
       <section className={surface('p-4')}>
         <h2 className="mb-2 text-sm font-semibold">Filters and conditions</h2>
-        <pre className="whitespace-pre-wrap font-mono text-xs leading-relaxed text-white/80">
+        <pre className="whitespace-pre-wrap font-mono text-xs leading-relaxed text-body">
           {doc.info.description}
         </pre>
         <p className="mt-3 break-all text-xs text-muted">

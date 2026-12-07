@@ -46,10 +46,7 @@ export function Mine({
           </span>
         )}
         {date && (
-          <span
-            title={`${date.label}: ${date.at.slice(0, 10)}`}
-            className={cn(CHIP, 'text-white/90')}
-          >
+          <span title={`${date.label}: ${date.at.slice(0, 10)}`} className={cn(CHIP, 'text-body')}>
             {date.at.slice(0, 10)}
           </span>
         )}

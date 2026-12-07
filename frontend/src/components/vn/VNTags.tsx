@@ -63,7 +63,7 @@ export function VNTags({ tags }: { tags: Tag[] }) {
                     // part of what the votes said, and hiding it would be too.
                     tag.lie
                       ? 'bg-white/5 text-muted line-through hover:bg-white/10'
-                      : 'bg-white/10 text-white/90 hover:bg-white/20',
+                      : 'bg-white/10 text-body hover:bg-white/20',
                     tag.spoiler === 1 && 'border border-yellow-500/30',
                     tag.spoiler === 2 && 'border border-orange-500/40',
                   )}

@@ -279,7 +279,7 @@ function CardCaption({
 
   return (
     <div className="flex flex-col gap-0.5 px-0.5 text-2xs leading-snug text-muted">
-      {stamp && <p className="tabular-nums text-muted/80">{stamp}</p>}
+      {stamp && <p className="tabular-nums text-muted">{stamp}</p>}
       {meta.because.length > 0 && (
         <ReasonLine
           source={source}
@@ -338,7 +338,7 @@ function UpdateReleaseItem({
         <div className="truncate text-sm">
           <Link
             href={`/${row.id}`}
-            className="text-white/95 transition-colors hover:text-accent coarse:py-1"
+            className="text-white transition-colors hover:text-accent coarse:py-1"
           >
             <Name name={row.title} original={row.alttitle} fallback={row.id} />
           </Link>
@@ -361,20 +361,20 @@ function UpdateReleaseItem({
                   {i > 0 && ', '}
                   <Link
                     href={`/${v.id}`}
-                    className="text-white/75 transition-colors hover:text-accent coarse:py-1"
+                    className="text-body transition-colors hover:text-accent coarse:py-1"
                   >
                     {display(v.title, v.alttitle, original) || v.id}
                   </Link>
                 </span>
               ))}
-              {vns.length > 2 && <span className="ml-1 text-muted/70">+{vns.length - 2}</span>}
+              {vns.length > 2 && <span className="ml-1 text-subtle">+{vns.length - 2}</span>}
             </span>
           )}
 
           {meta.because.length > 0 && (
             <>
               {vns.length > 0 && (
-                <span className="text-white/20" aria-hidden>
+                <span className="text-faint" aria-hidden>
                   ·
                 </span>
               )}
@@ -390,10 +390,10 @@ function UpdateReleaseItem({
 
           {view === 'added' && meta.created && (
             <>
-              <span className="text-white/20" aria-hidden>
+              <span className="text-faint" aria-hidden>
                 ·
               </span>
-              <span className="tabular-nums text-muted/80">Added {meta.created}</span>
+              <span className="tabular-nums text-muted">Added {meta.created}</span>
             </>
           )}
         </div>
@@ -431,7 +431,7 @@ function ReasonLine({
 
   return (
     <Tag className={cn('min-w-0', inline ? 'truncate' : 'line-clamp-2')}>
-      <span className="mr-1 text-muted/70">{prefix}</span>
+      <span className="mr-1 text-subtle">{prefix}</span>
       {shown.map((r, i) => {
         const qual = reasonDetail(source, target, r.detail);
         return (
@@ -439,16 +439,16 @@ function ReasonLine({
             {i > 0 && ', '}
             <Link
               href={`/${r.id}`}
-              className="text-white/80 transition-colors hover:text-accent hover:underline"
+              className="text-body transition-colors hover:text-accent hover:underline"
             >
               {reasonName(source, r, original)}
             </Link>
-            {qual && <span className="ml-0.5 text-muted/70">({qual})</span>}
+            {qual && <span className="ml-0.5 text-subtle">({qual})</span>}
           </span>
         );
       })}
       {extra > 0 && (
-        <span className="ml-1 tabular-nums text-muted/70" title={restNames || undefined}>
+        <span className="ml-1 tabular-nums text-subtle" title={restNames || undefined}>
           +{extra}
         </span>
       )}

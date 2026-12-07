@@ -14,7 +14,7 @@ import { usePrefs } from '@/hooks/usePrefs';
 import { ImageWithFallback } from '@/components/ui/ImageWithFallback';
 import { ChoiceMenu } from '@/components/ui/ChoiceMenu';
 import { Section } from '@/components/ui/Section';
-import { Placeholder, surface } from '@/components/ui/Surface';
+import { Placeholder, ROW_FOCUS, surface } from '@/components/ui/Surface';
 
 /** Rows drawn at first, and how many more each time the end comes into view. */
 const PAGE = 40;
@@ -154,10 +154,7 @@ function TitleRow({ entry, detail, came }: { entry: Entry; detail?: Detail; came
   return (
     <Link
       href={`/${detail.id}`}
-      className={cn(
-        ROW,
-        'group outline-none transition-colors hover:bg-surface-hover focus-visible:bg-white/[0.07]',
-      )}
+      className={cn(ROW, 'group transition-colors hover:bg-surface-hover', ROW_FOCUS)}
     >
       <span className="aspect-[2/3] w-8 shrink-0 overflow-hidden rounded bg-well">
         {image && (

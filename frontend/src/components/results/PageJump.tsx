@@ -4,6 +4,7 @@
 
 import { useState } from 'react';
 import { useNavigate } from '@/hooks/useNavigate';
+import { FIELD_FOCUS } from '@/components/ui/Field';
 import { withParams, type Params } from '@/lib/href';
 import { cn } from '@/lib/utils';
 
@@ -64,7 +65,10 @@ export function PageJump({
         aria-label={`Page, 1 to ${last}`}
         onBlur={() => setOpen(false)}
         onKeyDown={e => e.key === 'Escape' && setOpen(false)}
-        className="h-8 w-20 rounded-full border border-white/10 bg-white/[0.06] px-2.5 text-xs tabular-nums text-white outline-none [appearance:textfield] [color-scheme:dark] placeholder:text-muted focus:border-white/30 [&::-webkit-inner-spin-button]:appearance-none"
+        className={cn(
+          'h-8 w-20 rounded-full border border-white/10 bg-white/[0.06] px-2.5 text-xs tabular-nums text-white [appearance:textfield] [color-scheme:dark] placeholder:text-muted [&::-webkit-inner-spin-button]:appearance-none',
+          FIELD_FOCUS,
+        )}
       />
     </form>
   );

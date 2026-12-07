@@ -216,7 +216,7 @@ export function FilterBar({
 
 /** A row in the narrow-screen filters panel. */
 const ROW =
-  'flex w-full items-center justify-between gap-3 rounded-lg px-2.5 py-2 text-left text-sm text-white/90 transition-colors hover:bg-white/[0.06]';
+  'flex w-full items-center justify-between gap-3 rounded-lg px-2.5 py-2 text-left text-sm text-body transition-colors hover:bg-white/[0.06]';
 
 function labelOf(filter: Filter, value: string): string {
   return filter.choices.find(c => c.value === value)?.label ?? value;
@@ -313,7 +313,7 @@ function FilterMenu({
         >
           {filter.label}
           {chosen.length === 1 && !filter.multiple && (
-            <span className="font-normal text-white/70">{labelOf(filter, chosen[0])}</span>
+            <span className="font-normal text-muted">{labelOf(filter, chosen[0])}</span>
           )}
           {filter.multiple && chosen.length > 0 && (
             <span className="tabular-nums text-muted">{chosen.length}</span>
@@ -369,7 +369,7 @@ function Option({
     <Link
       href={href}
       className={menuItem({
-        className: cn(on && 'text-white', count === 0 && !on && 'text-muted/60'),
+        className: cn(on && 'text-white', count === 0 && !on && 'text-subtle'),
       })}
       aria-current={on || undefined}
     >

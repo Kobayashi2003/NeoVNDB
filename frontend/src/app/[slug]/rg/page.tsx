@@ -188,7 +188,7 @@ function StepLink({
   );
   if (!href) {
     return (
-      <span aria-disabled aria-label={label} className={cn(style, 'text-muted/30')}>
+      <span aria-disabled aria-label={label} className={cn(style, 'text-faint')}>
         {children}
       </span>
     );

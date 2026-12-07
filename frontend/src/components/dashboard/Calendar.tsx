@@ -6,6 +6,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { cn } from '@/lib/utils';
+import { CHART_FOCUS } from '@/components/ui/Surface';
 import { commas } from '@/lib/format';
 import type { Bucket } from '@/lib/dashboard';
 
@@ -68,7 +69,8 @@ export function Calendar({
                     onFocus={() => setHover(d)}
                     onBlur={() => setHover(null)}
                     className={cn(
-                      'size-3 rounded-[3px] outline-none enabled:cursor-pointer focus-visible:ring-2 focus-visible:ring-white/60',
+                      'size-3 rounded-[3px] enabled:cursor-pointer',
+                      CHART_FOCUS,
                       STEPS[step(d.count)],
                       picked !== undefined && d.key !== picked && d.count > 0 && 'opacity-40',
                       d.key === picked && 'ring-2 ring-white/80',

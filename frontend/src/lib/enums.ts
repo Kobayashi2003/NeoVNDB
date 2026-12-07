@@ -272,8 +272,8 @@ export const ENUMS = {
 export const CHARACTER_ROLE_CLASS: Record<string, string> = {
   main: 'bg-green-500/15 text-green-400',
   primary: 'bg-blue-500/15 text-blue-400',
-  side: 'bg-white/10 text-white/60',
-  appears: 'bg-white/5 text-white/40',
+  side: 'bg-white/10 text-muted',
+  appears: 'bg-white/5 text-subtle',
 };
 
 // The same colours as text alone, for a role written over an image on a dark
@@ -281,8 +281,8 @@ export const CHARACTER_ROLE_CLASS: Record<string, string> = {
 export const CHARACTER_ROLE_TEXT: Record<string, string> = {
   main: 'text-green-400',
   primary: 'text-blue-400',
-  side: 'text-white/70',
-  appears: 'text-white/50',
+  side: 'text-muted',
+  appears: 'text-subtle',
 };
 
 /* ─── Per-group type aliases ───────────────────────────────────────────────── */

@@ -182,7 +182,7 @@ export function GraphPanel({
                     onClick={() => onRelation(k)}
                     className={cn(
                       'flex items-center gap-2 rounded-md px-1 py-1 text-xs transition-colors hover:bg-white/5',
-                      off ? 'text-muted/50' : 'text-foreground',
+                      off ? 'text-subtle' : 'text-foreground',
                     )}
                   >
                     <svg width="20" height="8" aria-hidden className="shrink-0">

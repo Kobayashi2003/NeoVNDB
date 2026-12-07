@@ -150,7 +150,7 @@ export async function StaffPage({ staff: s, params }: { staff: StaffDetail; para
                 {s.aliases.map(a => (
                   <span
                     key={a.aid}
-                    className={cn('truncate', a.ismain ? 'text-white/90' : 'text-muted')}
+                    className={cn('truncate', a.ismain ? 'text-body' : 'text-muted')}
                   >
                     <Name name={a.name} original={a.original} />
                     {a.ismain && <span className="ml-1.5 text-muted">(own name)</span>}
@@ -168,7 +168,7 @@ export async function StaffPage({ staff: s, params }: { staff: StaffDetail; para
                     key={`${l.site}-${i}`}
                     href={l.url}
                     rel="noreferrer noopener"
-                    className="text-white/90 hover:text-accent coarse:py-1"
+                    className="text-body hover:text-accent coarse:py-1"
                   >
                     {l.label}
                   </a>

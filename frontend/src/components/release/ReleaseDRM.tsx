@@ -11,7 +11,7 @@ export function ReleaseDRM({ drm }: { drm: Drm[] }) {
         <div key={d.id} className={surface('px-3 py-2')}>
           <p className="text-sm font-medium">{d.name}</p>
           {d.description && <p className="mt-0.5 text-xs text-muted">{d.description}</p>}
-          {d.notes && <p className="mt-1 text-xs text-white/80">{d.notes}</p>}
+          {d.notes && <p className="mt-1 text-xs text-body">{d.notes}</p>}
         </div>
       ))}
     </div>

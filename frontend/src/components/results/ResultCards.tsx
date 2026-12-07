@@ -212,7 +212,7 @@ export function CharacterCard({ row, sort }: { row: CharacterRow } & Sorted) {
               {enumLabel('CHARACTER_SEX', row.sex)}
             </>
           )}
-          {measure && <span className="tabular-nums text-white/80">{measure}</span>}
+          {measure && <span className="tabular-nums text-body">{measure}</span>}
         </p>
       )}
       {work && (

@@ -44,7 +44,7 @@ export function CharacterTraits({ traits, spoiler }: { traits: Trait[]; spoiler:
                   // part of what was assigned, and hiding it would be too.
                   t.lie
                     ? 'bg-white/5 text-muted line-through hover:bg-white/10'
-                    : 'bg-white/10 text-white/90 hover:bg-white/20',
+                    : 'bg-white/10 text-body hover:bg-white/20',
                   t.spoiler === 1 && 'border border-yellow-500/30',
                   t.spoiler === 2 && 'border border-orange-500/40',
                 )}

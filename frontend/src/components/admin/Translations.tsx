@@ -198,7 +198,7 @@ function Row({ category, item }: { category: Category; item: Translatable }) {
       {item.description && (
         <div className="grid gap-3 lg:grid-cols-2">
           {/* anywhere: a description's [url=…] has no space to break at. */}
-          <p className="min-w-0 whitespace-pre-wrap rounded-lg bg-background/40 p-3 text-xs leading-relaxed text-white/80 [overflow-wrap:anywhere]">
+          <p className="min-w-0 whitespace-pre-wrap rounded-lg bg-background/40 p-3 text-xs leading-relaxed text-body [overflow-wrap:anywhere]">
             {item.description}
           </p>
           <Field category={category} id={item.id} field="description" saved={item.description_to} />

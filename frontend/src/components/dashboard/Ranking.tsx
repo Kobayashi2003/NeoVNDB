@@ -75,7 +75,7 @@ export function Ranking({
     );
   const max = Math.max(...rows.map(r => r.count));
   const row =
-    'group grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 rounded py-1 text-left text-xs outline-none focus-visible:ring-2 focus-visible:ring-white/60';
+    'group grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 rounded py-1 text-left text-xs outline-none focus-visible:ring-2 focus-visible:ring-accent/75';
   return (
     <ol className="flex flex-col">
       {/* Keyed by place: on another role or category, each bar moves from
@@ -96,7 +96,7 @@ export function Ranking({
               {format(r.count)}
               {of ? (
                 // A column of its own width, so the shares line up.
-                <span className="ml-2 inline-block w-8 text-right text-2xs text-muted/70">
+                <span className="ml-2 inline-block w-8 text-right text-2xs text-subtle">
                   {share(r.count, of)}
                 </span>
               ) : null}

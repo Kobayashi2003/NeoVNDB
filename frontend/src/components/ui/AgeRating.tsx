@@ -13,7 +13,7 @@ function tone(minage: number, uncensored: boolean): string {
   if (minage >= 18) return 'text-red-400';
   if (minage >= 17) return 'text-orange-400';
   if (minage >= 15) return 'text-yellow-400';
-  return 'text-white/70';
+  return 'text-muted';
 }
 
 export function AgeRating({

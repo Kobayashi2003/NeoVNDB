@@ -5,6 +5,7 @@
 
 import { Search } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { FIELD_FOCUS_WITHIN } from './Field';
 import { CONTROL_H } from './Pill';
 
 export function SearchPill({
@@ -38,10 +39,11 @@ export function SearchPill({
         onSearch(String(new FormData(e.currentTarget).get(name) ?? ''));
       }}
       className={cn(
-        'flex min-w-0 items-center gap-2 rounded-full border border-white/10 bg-surface px-3 transition-colors hover:bg-surface-hover focus-within:border-white/30',
+        'flex min-w-0 items-center gap-2 rounded-full border border-white/10 bg-surface px-3 transition-colors hover:bg-surface-hover',
+        FIELD_FOCUS_WITHIN,
         // Inside a stuck StickyBar island the outer island carries the frosted
         // capsule & focus ring, so this dissolves its inner chrome cleanly.
-        'in-data-stuck:border-transparent in-data-stuck:bg-transparent in-data-stuck:hover:bg-transparent in-data-stuck:focus-within:border-transparent',
+        'in-data-stuck:border-transparent in-data-stuck:bg-transparent in-data-stuck:hover:bg-transparent in-data-stuck:focus-within:border-transparent in-data-stuck:focus-within:ring-0',
         CONTROL_H,
         className,
       )}

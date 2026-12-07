@@ -3,6 +3,7 @@
 
 import { Check } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { ROW_FOCUS } from './Surface';
 
 export function MenuPanel({
   align = 'start',
@@ -47,10 +48,11 @@ export function menuItem({
   className,
 }: { current?: boolean; className?: string } = {}) {
   return cn(
-    'flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-xs outline-none transition-colors',
+    'flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-xs transition-colors',
+    ROW_FOCUS,
     current
-      ? 'bg-white/10 text-white'
-      : 'text-white/80 hover:bg-white/[0.07] hover:text-white focus-visible:bg-white/[0.07] focus-visible:text-white',
+      ? 'bg-white/10 text-white focus-visible:bg-white/10'
+      : 'text-body hover:bg-white/[0.07] hover:text-white focus-visible:text-white',
     className,
   );
 }
@@ -100,7 +102,7 @@ export function MenuLabel({
 }) {
   return (
     <div className="flex items-center justify-between gap-4 px-2.5 pb-1 pt-1.5">
-      <span className="flex items-center gap-1.5 text-3xs font-semibold uppercase tracking-wider text-muted/70">
+      <span className="flex items-center gap-1.5 text-3xs font-semibold uppercase tracking-wider text-subtle">
         {icon && <span className="icon-caps flex">{icon}</span>}
         {children}
       </span>

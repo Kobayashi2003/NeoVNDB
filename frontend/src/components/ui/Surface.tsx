@@ -37,10 +37,19 @@ export const CARD_SECONDARY_LINK =
 
 export function cardFocusRing(inset = false) {
   return cn(
-    'group relative has-[[data-card-link]:focus-visible]:ring-2 has-[[data-card-link]:focus-visible]:ring-accent/60',
+    'group relative has-[[data-card-link]:focus-visible]:ring-2 has-[[data-card-link]:focus-visible]:ring-accent/70',
     inset && 'has-[[data-card-link]:focus-visible]:ring-inset',
   );
 }
+
+/** Shared keyboard focus cue for rows inside clipped scroll/menu containers
+ *  (`Menu`, `TitleList`, `SiteStats`) where an outward outline would clip. */
+export const ROW_FOCUS =
+  'outline-none focus-visible:bg-white/[0.07] focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-accent/60';
+
+/** High-contrast neutral ring for green accent-filled chart bars and heatmap
+ *  cells where a green ring would blend into the bar fill. */
+export const CHART_FOCUS = 'outline-none focus-visible:ring-2 focus-visible:ring-white/80';
 
 /** The shimmering block held where something will be; size it to what replaces
  *  it, so nothing moves when that arrives. Draw the parts that need no data

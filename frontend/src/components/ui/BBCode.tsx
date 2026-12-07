@@ -37,7 +37,7 @@ const EMPHASIS: Record<string, string> = {
 
 export function BBCode({ text }: { text: string }) {
   return (
-    <div className="whitespace-pre-wrap text-sm leading-relaxed text-white/90">{render(text)}</div>
+    <div className="whitespace-pre-wrap text-sm leading-relaxed text-body">{render(text)}</div>
   );
 }
 

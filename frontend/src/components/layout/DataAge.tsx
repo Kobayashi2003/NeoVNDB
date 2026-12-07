@@ -8,7 +8,7 @@ export async function DataAge() {
   if (!now) return null;
 
   return (
-    <p className="mt-10 text-xs text-muted/60">
+    <p className="mt-10 text-xs text-subtle">
       Mirror of vndb. {/* An archive imported from a file carries no publication date. */}
       {now.published_at ? `Dump published ${day(now.published_at)}` : `Dump ${now.code}`}, imported{' '}
       {day(now.imported_at)}.{' '}

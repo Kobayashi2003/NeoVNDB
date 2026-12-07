@@ -110,7 +110,7 @@ export function Recommendations({
                   {(because.get(card.id) ?? []).slice(0, 2).map((id, i) => (
                     <span key={id}>
                       {i > 0 && ', '}
-                      <Link href={`/${id}`} className="text-white/80 hover:text-accent">
+                      <Link href={`/${id}`} className="text-body hover:text-accent">
                         {name(id)}
                       </Link>
                     </span>

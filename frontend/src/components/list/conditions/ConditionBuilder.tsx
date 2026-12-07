@@ -13,7 +13,7 @@ import { group, type Group, outline, parse, print, tidy } from '@/lib/expr';
 import { filtersOf, type Params, withParams } from '@/lib/href';
 import { LIST } from '@/lib/list';
 import { cn } from '@/lib/utils';
-import { actionButton } from '@/components/ui/Field';
+import { actionButton, FIELD_FOCUS } from '@/components/ui/Field';
 import { surface } from '@/components/ui/Surface';
 import { type Builder, BuilderContext, describe, prune, update } from './context';
 import { ModeMenu } from './menus';
@@ -83,8 +83,10 @@ export function ConditionBuilder({
               aria-label="Conditions as text"
               placeholder="Write conditions as text"
               className={cn(
-                'min-h-8 w-full resize-none rounded-lg border bg-white/[0.04] px-3 py-1.5 font-mono text-xs leading-relaxed text-white outline-none [field-sizing:content] placeholder:font-sans placeholder:text-muted',
-                error ? 'border-red-400/60' : 'border-white/10 focus:border-white/30',
+                'min-h-8 w-full resize-none rounded-lg border bg-white/[0.04] px-3 py-1.5 font-mono text-xs leading-relaxed text-white [field-sizing:content] placeholder:font-sans placeholder:text-muted',
+                error
+                  ? 'border-red-400/60 outline-none focus:ring-2 focus:ring-red-400/20'
+                  : cn('border-white/10', FIELD_FOCUS),
               )}
             />
             <p

@@ -110,7 +110,7 @@ export function Columns({
                 size={d.value ? `${Math.max(2, (d.value / max) * 100)}%` : 0}
                 className={cn(
                   'w-full max-w-6 shrink-0 rounded-t motion-safe:transition-[height,opacity,background-color]',
-                  'group-focus-visible:ring-2 group-focus-visible:ring-white/60',
+                  'group-focus-visible:ring-2 group-focus-visible:ring-white/80',
                   picked === undefined || on ? 'bg-accent' : 'bg-accent/30',
                   hover !== null && hover !== i && !on && 'opacity-60',
                 )}

@@ -130,7 +130,7 @@ export function ReleaseInfoPanel({ release: r }: { release: ReleaseDetail }) {
               <Link
                 key={s.id}
                 href={`/${s.id}`}
-                className="truncate text-white/80 hover:text-accent coarse:py-1"
+                className="truncate text-body hover:text-accent coarse:py-1"
               >
                 <Name name={s.title} original={s.alttitle} />
               </Link>
@@ -147,7 +147,7 @@ export function ReleaseInfoPanel({ release: r }: { release: ReleaseDetail }) {
                 key={`${l.site}-${i}`}
                 href={l.url}
                 rel="noreferrer noopener"
-                className="text-white/90 hover:text-accent coarse:py-1"
+                className="text-body hover:text-accent coarse:py-1"
               >
                 {l.label}
               </a>

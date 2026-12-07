@@ -91,7 +91,7 @@ export function UpdatesColumn({
     <nav aria-label="Update sources" className={cn('flex flex-col gap-4', className)}>
       {groupedSources(lists).map(({ type, mine }) => (
         <div key={type} className="flex flex-col gap-0.5">
-          <p className="px-2.5 text-3xs font-semibold uppercase tracking-wider text-muted/70">
+          <p className="px-2.5 text-3xs font-semibold uppercase tracking-wider text-subtle">
             {LIST[type].label}
           </p>
           <AllRow
