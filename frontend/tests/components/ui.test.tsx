@@ -438,6 +438,22 @@ describe('Navigation progress bar', () => {
       });
       expect(track()).toHaveAttribute('data-nav-bar', 'idle');
       expect(fill()).toHaveClass('w-0', 'opacity-0', 'transition-none');
+
+      // A second slow navigation during the tail snaps to idle first (at t=120ms);
+      // cancelling inside that 16ms reset frame stays idle instead of flashing 0 -> 100%.
+      act(() => {
+        startNavigation('/p');
+        vi.advanceTimersByTime(140);
+        finishNavigation();
+        startNavigation('/r');
+        vi.advanceTimersByTime(125);
+      });
+      expect(track()).toHaveAttribute('data-nav-bar', 'idle');
+      act(() => {
+        finishNavigation();
+        vi.advanceTimersByTime(50);
+      });
+      expect(track()).toHaveAttribute('data-nav-bar', 'idle');
     } finally {
       finishNavigation();
       vi.useRealTimers();

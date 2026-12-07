@@ -11,6 +11,7 @@ import { commas } from '@/lib/format';
 import { LIST, PAGE_SIZE, readsDown, type Sort } from '@/lib/list';
 import { one, withParams, type Params } from '@/lib/href';
 import { readShelf, type OwnSort, type ShelfPage, type ShelfSource } from '@/lib/shelf';
+import { isTrackableType } from '@/lib/updates';
 import { errorText } from '@/lib/user';
 import { still } from '@/lib/viewTransitions';
 import { Results, ResultsWaiting } from '@/components/results/Results';
@@ -47,7 +48,11 @@ function ShelfWaiting({
             <Placeholder className="h-7 w-40 rounded-md sm:h-8 sm:w-48" />
             <Placeholder className="h-4 w-8 rounded" />
           </div>
-          {hasAside && <Placeholder className="h-7 w-28 rounded-full" />}
+          {hasAside && (
+            <Placeholder
+              className={cn('h-7 w-28 rounded-full', !isTrackableType(type) && 'lg:hidden')}
+            />
+          )}
         </div>
         {hasTabs && (
           <div className="flex flex-wrap gap-1">

@@ -58,7 +58,7 @@ export function UpdatesPanel({ scope, params }: { scope: UpdateScope; params: Pa
   const signedIn = useSession().status === 'in';
   const { lists, error: listsError } = useCollections(signedIn);
 
-  if (listsError && !lists) {
+  if (signedIn && listsError && !lists) {
     return (
       <Notice icon={TriangleAlert} title="Your collections could not be loaded" tone="trouble">
         {listsError}

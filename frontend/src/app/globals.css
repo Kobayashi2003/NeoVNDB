@@ -233,7 +233,6 @@ html[data-selecting] [data-scroll-top] {
     );
     transform: translateX(-100%);
     animation: skeleton-shimmer 2.1s cubic-bezier(0.4, 0, 0.2, 1) 350ms infinite;
-    will-change: transform;
   }
   .skeleton-well::after {
     background: linear-gradient(

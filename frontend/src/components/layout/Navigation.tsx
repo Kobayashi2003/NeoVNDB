@@ -43,7 +43,7 @@ export function Navigation() {
       barRef.current = phase;
       setBar(phase);
     };
-    let prev = isNavigating();
+    let prev = false;
     const syncBar = () => {
       const next = isNavigating();
       if (next === prev) return;
@@ -58,7 +58,7 @@ export function Navigation() {
         } else {
           moveBar('active');
         }
-      } else {
+      } else if (barRef.current !== 'idle') {
         moveBar('completing');
         barTimers.current.push(
           setTimeout(() => moveBar('fading'), 180),
@@ -66,6 +66,10 @@ export function Navigation() {
         );
       }
     };
+    if (isNavigating()) {
+      prev = true;
+      barTimers.current.push(setTimeout(() => moveBar('active'), 0));
+    }
     const offNavigating = onNavigating(syncBar);
     rewordHiddenAborts(document);
     const stopWatching = onViewTransition(watchTransition);
