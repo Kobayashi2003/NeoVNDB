@@ -185,26 +185,35 @@ function Canvas({
     return edges.size ? { edges, nodes } : null;
   }, [focus, laid]);
 
+  // Viewport stacking order (scoped inside .react-flow__viewport, below panels):
+  //   0: dimmed / default edges, dimmed cards
+  //   1: focused edges, default edge labels
+  //   2: default / focused cards
+  //   3: focused edge labels (always above focused lines and adjacent cards)
   const nodes = useMemo<CardNode[]>(
     () =>
-      (laid?.nodes ?? []).map(n => ({
-        id: n.node.id,
-        type: 'card',
-        position: { x: n.x, y: n.y },
-        width: laid!.card.w,
-        height: laid!.card.h,
-        draggable: false,
-        data: {
-          node: n.node,
-          root: n.node.id === graph.root,
-          covers: laid!.covers,
-          size: laid!.card,
-          dim: !!lit && !lit.nodes.has(n.node.id),
-          picked: n.node.id === activeStart,
-          pulse: pulse > 0 && n.node.id === graph.root,
-          choosing,
-        },
-      })),
+      (laid?.nodes ?? []).map(n => {
+        const dim = !!lit && !lit.nodes.has(n.node.id);
+        return {
+          id: n.node.id,
+          type: 'card',
+          position: { x: n.x, y: n.y },
+          width: laid!.card.w,
+          height: laid!.card.h,
+          zIndex: dim ? 0 : 2,
+          draggable: false,
+          data: {
+            node: n.node,
+            root: n.node.id === graph.root,
+            covers: laid!.covers,
+            size: laid!.card,
+            dim,
+            picked: n.node.id === activeStart,
+            pulse: pulse > 0 && n.node.id === graph.root,
+            choosing,
+          },
+        };
+      }),
     [laid, graph.root, lit, activeStart, pulse, choosing],
   );
 
@@ -213,19 +222,20 @@ function Canvas({
       (laid?.edges ?? []).map(e => {
         const { colour, dashed } = relationStyle(e.edge.relation);
         const on = !lit || lit.edges.has(e.key);
+        const picked = !!lit && on;
         const name = VN_RELATION[e.edge.relation] ?? e.edge.relation;
         return {
           id: e.key,
           source: e.edge.from,
           target: e.edge.to,
           type: 'line',
-          zIndex: lit && on ? 1 : 0,
+          zIndex: picked ? 1 : 0,
           markerEnd: isSymmetric(e.edge.relation)
             ? undefined
             : { type: MarkerType.ArrowClosed, color: colour },
           style: {
             stroke: colour,
-            strokeWidth: lit && on ? 2.5 : 1.75,
+            strokeWidth: picked ? 2.5 : 1.75,
             strokeDasharray: dashed ? '6 5' : undefined,
             opacity: on ? (e.edge.official ? 0.9 : 0.45) : 0.08,
             transition: 'opacity 200ms',
@@ -237,6 +247,7 @@ function Canvas({
             colour,
             // Crowded labels are hidden, but never on a line that is picked out.
             showLabel: labels && on && (!!lit || e.labelFits),
+            lit: picked,
           },
         };
       }),

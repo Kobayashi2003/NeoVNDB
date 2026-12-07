@@ -19,6 +19,8 @@ type LineData = {
   text: string;
   colour: string;
   showLabel: boolean;
+  /** True while this edge is part of the active focus (edge, relation or path). */
+  lit: boolean;
 };
 
 export type Line = Edge<LineData, 'line'>;
@@ -81,11 +83,14 @@ export function GraphLine({ id, data, style, markerEnd }: EdgeProps<Line>) {
       {data?.showLabel && (
         <EdgeLabelRenderer>
           <span
-            className="nodrag nopan pointer-events-none absolute rounded-full border bg-background/90 px-1.5 py-px text-3xs font-semibold leading-tight"
+            className="nodrag nopan pointer-events-none absolute rounded-full border bg-background px-1.5 py-px text-3xs font-semibold leading-tight"
             style={{
               transform: `translate(-50%, -50%) translate(${data.label.x}px, ${data.label.y}px)`,
               color: data.colour,
               borderColor: `${data.colour}66`,
+              // Sit above unfocused edges (0) by default, and above focused
+              // edges (1) and cards (2) when this line is picked out.
+              zIndex: data.lit ? 3 : 1,
             }}
           >
             {data.text}

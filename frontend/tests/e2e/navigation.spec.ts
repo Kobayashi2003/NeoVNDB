@@ -182,6 +182,48 @@ test('a click on the empty graph lets go of a half-picked path', async ({ page }
   );
 });
 
+test('a focused relation line keeps its label above the stroke', async ({ page }) => {
+  await page.goto('/v84/rg', { waitUntil: 'networkidle' });
+  const label = page.locator('.react-flow__edgelabel-renderer > span').first();
+  await expect(label).toBeVisible();
+
+  // Default stacking inside .react-flow__viewport: edges (0) < labels (1) < cards (2).
+  const before = await page.evaluate(() => {
+    const z = (el: Element | null) => Number(el ? getComputedStyle(el).zIndex : NaN);
+    return {
+      edge: z(document.querySelector('.react-flow__edges > svg:has(.react-flow__edge)')),
+      label: z(document.querySelector('.react-flow__edgelabel-renderer > span')),
+      card: z(document.querySelector('.react-flow__node')),
+    };
+  });
+  expect(before.label).toBeGreaterThan(before.edge);
+  expect(before.card).toBeGreaterThan(before.label);
+
+  // Clicking right on the label passes through pointer-events-none to the line.
+  const box = (await label.boundingBox())!;
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(page.getByRole('status')).toBeVisible();
+
+  // Focused stacking: focused edge (1) < lit card (2) < focused label (3).
+  const after = await page.evaluate(() => {
+    const z = (el: Element | null) => Number(el ? getComputedStyle(el).zIndex : NaN);
+    const edges = [
+      ...document.querySelectorAll('.react-flow__edges > svg:has(.react-flow__edge)'),
+    ].map(z);
+    const labels = [...document.querySelectorAll('.react-flow__edgelabel-renderer > span')].map(z);
+    const cards = [...document.querySelectorAll('.react-flow__node')].map(z);
+    return {
+      focusedEdge: Math.max(...edges),
+      focusedLabel: Math.min(...labels),
+      litCard: Math.max(...cards),
+    };
+  });
+  expect(after.focusedEdge).toBeGreaterThan(0);
+  expect(after.litCard).toBeGreaterThan(after.focusedEdge);
+  expect(after.focusedLabel).toBeGreaterThan(after.focusedEdge);
+  expect(after.focusedLabel).toBeGreaterThan(after.litCard);
+});
+
 test('the keys page through a list and move about a page', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   // The keys are the page's once it is live.
