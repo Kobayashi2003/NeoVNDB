@@ -16,6 +16,8 @@ import { SearchX, TriangleAlert } from 'lucide-react';
 import { Notice } from '@/components/ui/Notice';
 import { Rolling } from '@/components/ui/Rolling';
 import { Placeholder, PlaceholderLines } from '@/components/ui/Surface';
+import { Navigation } from '@/components/layout/Navigation';
+import { finishNavigation, startNavigation } from '@/lib/navigating';
 import { Trouble } from '@/components/ui/Trouble';
 import { usePrefs } from '@/hooks/usePrefs';
 import { Collapsible } from '@/components/ui/Collapsible';
@@ -382,7 +384,64 @@ describe('placeholders', () => {
     );
     expect(container.firstElementChild).toHaveClass('skeleton', 'h-7', 'rounded-full');
     expect(container.firstElementChild).not.toHaveClass('rounded-lg');
+    expect(container.firstElementChild).not.toHaveClass('skeleton-well');
     expect((container.firstElementChild as HTMLElement).style.width).toBe('40px');
+  });
+
+  it('uses the well tone for media slots so placeholders match bg-well', () => {
+    const { container } = render(<Placeholder tone="well" className="aspect-[2/3] rounded-none" />);
+    expect(container.firstElementChild).toHaveClass('skeleton', 'skeleton-well', 'aspect-[2/3]');
+  });
+});
+
+describe('Navigation progress bar', () => {
+  it('stays idle for fast navigations and completes to 100% before fading on slow ones', () => {
+    vi.useFakeTimers();
+    try {
+      const { container } = render(<Navigation />);
+      const track = () => container.querySelector<HTMLElement>('[data-nav-bar]')!;
+      const fill = () => track().firstElementChild as HTMLElement;
+
+      expect(track()).toHaveAttribute('data-nav-bar', 'idle');
+
+      // Fast navigation (< 120ms quiet gate) never flashes the bar.
+      act(() => {
+        startNavigation('/v');
+        vi.advanceTimersByTime(100);
+        finishNavigation();
+        vi.advanceTimersByTime(500);
+      });
+      expect(track()).toHaveAttribute('data-nav-bar', 'idle');
+
+      // Slow navigation (>= 120ms quiet gate) grows active, then completes to w-full and fades cleanly.
+      act(() => {
+        startNavigation('/c');
+        vi.advanceTimersByTime(140);
+      });
+      expect(track()).toHaveAttribute('data-nav-bar', 'active');
+      expect(fill()).toHaveClass('nav-bar-sheen', 'w-[84%]', 'opacity-100');
+
+      act(() => {
+        finishNavigation();
+      });
+      expect(track()).toHaveAttribute('data-nav-bar', 'completing');
+      expect(fill()).toHaveClass('w-full', 'opacity-100');
+
+      act(() => {
+        vi.advanceTimersByTime(180);
+      });
+      expect(track()).toHaveAttribute('data-nav-bar', 'fading');
+      expect(fill()).toHaveClass('w-full', 'opacity-0');
+
+      act(() => {
+        vi.advanceTimersByTime(220);
+      });
+      expect(track()).toHaveAttribute('data-nav-bar', 'idle');
+      expect(fill()).toHaveClass('w-0', 'opacity-0', 'transition-none');
+    } finally {
+      finishNavigation();
+      vi.useRealTimers();
+    }
   });
 });
 

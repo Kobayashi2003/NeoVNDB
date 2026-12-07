@@ -6,7 +6,7 @@
  *  their own go back to the top, as the window does. */
 'use client';
 
-import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
 import {
   finishNavigation,
@@ -17,18 +17,56 @@ import {
   startPopState,
   watchTransition,
 } from '@/lib/navigating';
+import { cn } from '@/lib/utils';
 import { onViewTransition, rewordHiddenAborts } from '@/lib/viewTransitions';
 
 const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
 
-/** Clicks on links start the sign; a new address ends it. */
+type BarPhase = 'idle' | 'active' | 'completing' | 'fading';
+
+/** Clicks on links start the sign; a new address completes it cleanly to 100%
+ *  before dissolving rather than rewinding back to zero. */
 export function Navigation() {
   const path = usePathname();
   const search = useSearchParams().toString();
-  const showing = useSyncExternalStore(onNavigating, isNavigating, () => false);
+  const [bar, setBar] = useState<BarPhase>('idle');
+  const barRef = useRef<BarPhase>('idle');
+  const barTimers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const lastAddress = useRef('');
 
   useEffect(() => {
+    const clearBarTimers = () => {
+      for (const t of barTimers.current) clearTimeout(t);
+      barTimers.current = [];
+    };
+    const moveBar = (phase: BarPhase) => {
+      barRef.current = phase;
+      setBar(phase);
+    };
+    let prev = isNavigating();
+    const syncBar = () => {
+      const next = isNavigating();
+      if (next === prev) return;
+      prev = next;
+      clearBarTimers();
+      if (next) {
+        // If a new slow navigation starts during the previous bar's 400ms tail,
+        // snap to 0% first so the next run grows forward instead of shrinking.
+        if (barRef.current !== 'idle') {
+          moveBar('idle');
+          barTimers.current.push(setTimeout(() => moveBar('active'), 16));
+        } else {
+          moveBar('active');
+        }
+      } else {
+        moveBar('completing');
+        barTimers.current.push(
+          setTimeout(() => moveBar('fading'), 180),
+          setTimeout(() => moveBar('idle'), 400),
+        );
+      }
+    };
+    const offNavigating = onNavigating(syncBar);
     rewordHiddenAborts(document);
     const stopWatching = onViewTransition(watchTransition);
     const onClick = (e: MouseEvent) => {
@@ -54,6 +92,8 @@ export function Navigation() {
     document.addEventListener('click', onClick, true);
     window.addEventListener('popstate', onPopState);
     return () => {
+      offNavigating();
+      clearBarTimers();
       stopWatching();
       document.removeEventListener('click', onClick, true);
       window.removeEventListener('popstate', onPopState);
@@ -79,14 +119,19 @@ export function Navigation() {
   return (
     <div
       aria-hidden
-      className="pointer-events-none fixed inset-x-0 top-0 z-[70] h-0.5 overflow-hidden"
+      data-nav-bar={bar}
+      className="pointer-events-none fixed inset-x-0 top-0 z-[70] h-0.5"
     >
       <div
-        className={
-          showing
-            ? 'h-full w-[85%] bg-accent transition-[width] duration-[8000ms] ease-out'
-            : 'h-full w-0 bg-accent opacity-0 transition-opacity duration-200'
-        }
+        className={cn(
+          'nav-bar-fill relative h-full overflow-hidden',
+          bar === 'active' &&
+            'nav-bar-sheen w-[84%] opacity-100 transition-[width] duration-[2600ms] ease-[cubic-bezier(0.08,0.85,0.2,1)]',
+          bar === 'completing' &&
+            'w-full opacity-100 transition-[width] duration-[180ms] ease-[cubic-bezier(0.16,1,0.3,1)]',
+          bar === 'fading' && 'w-full opacity-0 transition-opacity duration-[220ms] ease-out',
+          bar === 'idle' && 'w-0 opacity-0 transition-none',
+        )}
       />
     </div>
   );

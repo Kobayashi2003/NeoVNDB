@@ -18,6 +18,19 @@ export function share(n: number, of: number): string {
 
 /** Rows held for a ranking still being counted: the read API's default top. */
 const PLACEHOLDERS = 10;
+const LABEL_W = ['w-2/5', 'w-1/2', 'w-1/3', 'w-[44%]', 'w-[36%]'];
+const BAR_W = [
+  'w-full',
+  'w-[86%]',
+  'w-[74%]',
+  'w-[62%]',
+  'w-[52%]',
+  'w-[44%]',
+  'w-[36%]',
+  'w-[30%]',
+  'w-[24%]',
+  'w-[18%]',
+];
 
 export interface Ranked {
   id: string;
@@ -47,8 +60,11 @@ export function Ranking({
       <ol className="flex flex-col" aria-hidden>
         {Array.from({ length: PLACEHOLDERS }, (_, i) => (
           <li key={i} className="flex flex-col gap-1 py-1">
-            <Placeholder className="h-4 w-1/3 rounded" />
-            <Placeholder className="h-1 rounded-full" />
+            <div className="flex items-center justify-between gap-3">
+              <Placeholder className={cn('h-3.5 rounded', LABEL_W[i % LABEL_W.length])} />
+              <Placeholder className="h-3 w-8 rounded" />
+            </div>
+            <Placeholder className={cn('h-1 rounded-full', BAR_W[i % BAR_W.length])} />
           </li>
         ))}
       </ol>

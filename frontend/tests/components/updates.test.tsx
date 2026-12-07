@@ -415,4 +415,53 @@ describe('UpdatesPanel', () => {
     const cardAfter = screen.getByText('Shared Month Survivor').closest('[data-entry-index]');
     expect(cardAfter).toBe(cardBefore);
   });
+
+  it('keeps one continuous 1:1 placeholder from unknown session through lists load until the feed arrives', async () => {
+    mockSession = { status: 'unknown', user: null };
+
+    let resolveLists!: (res: Response) => void;
+    let resolveItems!: (res: Response) => void;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: string | URL | Request) => {
+        const url = new URL(String(input), 'http://x');
+        if (url.pathname === '/userserve/collections') {
+          return new Promise<Response>(r => {
+            resolveLists = r;
+          });
+        }
+        if (url.pathname === '/userserve/collections/10/items') {
+          return new Promise<Response>(r => {
+            resolveItems = r;
+          });
+        }
+        return new Promise<Response>(() => {});
+      }),
+    );
+
+    const { container, rerender } = render(
+      <UpdatesPanel scope={{ kind: 'list', id: 10 }} params={{}} />,
+    );
+    const firstPlaceholder = container.firstElementChild;
+    expect(firstPlaceholder).toHaveAttribute('aria-hidden', 'true');
+    expect(firstPlaceholder?.querySelector('.skeleton-well')).not.toBeNull();
+
+    // Session resolves -> collections request begins, same placeholder root stays mounted.
+    mockSession = {
+      status: 'in',
+      user: { id: 1, username: 'reader', email: null, is_admin: false, created_at: '' },
+    };
+    rerender(<UpdatesPanel scope={{ kind: 'list', id: 10 }} params={{}} />);
+    expect(container.firstElementChild).toBe(firstPlaceholder);
+
+    // Collections resolve -> items request begins, same placeholder root STILL stays mounted.
+    await waitFor(() => expect(resolveLists).toBeDefined());
+    resolveLists(
+      json({
+        results: [{ id: 10, type: 'p', name: 'Studios', count: 1, created_at: '2026-01-01' }],
+      }),
+    );
+    await waitFor(() => expect(resolveItems).toBeDefined());
+    expect(container.firstElementChild).toBe(firstPlaceholder);
+  });
 });

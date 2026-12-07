@@ -83,33 +83,76 @@ interface Card {
   grid: boolean;
 }
 
+const TILE_TITLE_W = ['w-4/5', 'w-11/12', 'w-3/4', 'w-2/3', 'w-5/6', 'w-[70%]'];
+const TILE_SUB_W = ['w-3/5', 'w-1/2', 'w-2/3', 'w-[55%]'];
+const ROW_TITLE_W = ['w-2/5', 'w-1/2', 'w-1/3', 'w-[45%]', 'w-[38%]', 'w-[56%]'];
+
 /** Results still to come, laid out as they will be: tiles with a picture for
- *  the types that have one, rows for the rest. */
+ *  the types that have one, type-matched rows for the rest. */
 export function ResultsWaiting({ type, count = 12 }: { type: string; count?: number }) {
   const ratio = SHAPES[type]?.ratio;
   if (!ratio) {
     return (
-      <div className={LIST} aria-hidden>
-        {Array.from({ length: count }, (_, i) => (
-          <div
-            key={i}
-            className="flex items-center gap-3 border-b border-white/5 px-3 py-3 last:border-0"
-          >
-            <Placeholder className="h-3 w-1/3 rounded" />
-            <Placeholder className="ml-auto h-3 w-16 rounded" />
-          </div>
-        ))}
+      <div key="rows" className={LIST} aria-hidden>
+        {Array.from({ length: count }, (_, i) => {
+          const titleW = ROW_TITLE_W[i % ROW_TITLE_W.length];
+          return (
+            <div
+              key={i}
+              className="flex items-center gap-3 border-b border-white/5 px-3 py-2.5 last:border-0"
+            >
+              {type === 'r' ? (
+                <>
+                  <Placeholder className="hidden h-3 w-20 shrink-0 rounded sm:block" />
+                  <Placeholder className="hidden h-3 w-10 shrink-0 rounded sm:block" />
+                  <Placeholder className={cn('h-3.5 rounded', titleW)} />
+                  <div className="ml-auto hidden shrink-0 items-center gap-1 sm:flex">
+                    <Placeholder className="h-3 w-4 rounded-sm" />
+                    <Placeholder className="h-3 w-4 rounded-sm" />
+                    <Placeholder className="h-3 w-4 rounded-sm" />
+                  </div>
+                </>
+              ) : type === 'p' || type === 's' ? (
+                <>
+                  <Placeholder className="h-3 w-4 shrink-0 rounded-sm" />
+                  <Placeholder className={cn('h-3.5 rounded', titleW)} />
+                  <Placeholder className="ml-auto h-3 w-14 shrink-0 rounded" />
+                </>
+              ) : (
+                <>
+                  <Placeholder className={cn('h-3.5 rounded', titleW)} />
+                  <Placeholder className="hidden h-3 w-1/4 rounded md:block" />
+                  <Placeholder className="ml-auto h-3 w-12 shrink-0 rounded" />
+                </>
+              )}
+            </div>
+          );
+        })}
       </div>
     );
   }
   return (
-    <div className={GRID} aria-hidden>
+    <div key="grid" className={GRID} aria-hidden>
       {Array.from({ length: count }, (_, i) => (
         <div key={i} className={surface('flex flex-col overflow-hidden')}>
-          <Placeholder className={cn('w-full rounded-none', ratio)} />
+          <Placeholder tone="well" className={cn('w-full shrink-0 rounded-none', ratio)} />
           <div className="flex min-h-14 flex-col gap-1.5 p-2">
-            <Placeholder className="h-3 w-4/5 rounded" />
-            <Placeholder className="h-3 w-1/2 rounded" />
+            <Placeholder className={cn('h-3 rounded', TILE_TITLE_W[i % TILE_TITLE_W.length])} />
+            <div className="flex items-center gap-1.5">
+              <Placeholder className="h-2.5 w-14 rounded" />
+              <Placeholder className="h-2.5 w-8 rounded" />
+            </div>
+            {type === 'v' ? (
+              <div className="mt-0.5 flex items-center gap-1">
+                <Placeholder className="h-2.5 w-3.5 rounded-sm" />
+                <Placeholder className="h-2.5 w-3.5 rounded-sm" />
+                <Placeholder className="h-2.5 w-3.5 rounded-sm" />
+              </div>
+            ) : (
+              <Placeholder
+                className={cn('mt-0.5 h-2.5 rounded', TILE_SUB_W[i % TILE_SUB_W.length])}
+              />
+            )}
           </div>
         </div>
       ))}

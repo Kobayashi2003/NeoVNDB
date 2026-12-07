@@ -126,7 +126,7 @@ export function ImageWithFallback({
         )}
       />
       {pending && !backdrop && (
-        <span className="skeleton absolute inset-0 rounded-[inherit] bg-white/5" aria-hidden />
+        <span className="skeleton skeleton-well absolute inset-0 rounded-[inherit]" aria-hidden />
       )}
     </span>
   );

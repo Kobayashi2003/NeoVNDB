@@ -188,39 +188,105 @@ html[data-selecting] [data-scroll-top] {
   animation: menu-in 140ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
 }
 
-/* Something still loading (ui/Surface's Placeholder). It comes in after a
-   beat, so an answer that is quick never flashes one, then breathes. */
+/* Something still loading (ui/Surface's Placeholder). Comes in after 150ms so
+   fast/cached answers never flash a skeleton, then sweeps a soft GPU-composited
+   highlight (transform only, zero repaints). Declared inside @layer components
+   so Tailwind utilities like `absolute` on ImageWithFallback always win. */
 @keyframes skeleton-in {
   from {
     opacity: 0;
   }
 }
-@keyframes skeleton-pulse {
-  50% {
-    opacity: 0.45;
+@keyframes skeleton-shimmer {
+  0% {
+    transform: translateX(-100%);
+  }
+  65%,
+  100% {
+    transform: translateX(100%);
   }
 }
-.skeleton {
-  animation: skeleton-in 200ms ease-out 150ms backwards;
+@layer components {
+  .skeleton {
+    position: relative;
+    overflow: hidden;
+    background-color: rgba(255, 255, 255, 0.055);
+    animation: skeleton-in 200ms ease-out 150ms backwards;
+  }
+  .skeleton-well {
+    background-color: var(--well);
+  }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .skeleton {
-    animation:
-      skeleton-in 200ms ease-out 150ms backwards,
-      skeleton-pulse 1.8s ease-in-out 350ms infinite;
+  .skeleton::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(
+      105deg,
+      transparent 18%,
+      rgba(255, 255, 255, 0.055) 48%,
+      rgba(255, 255, 255, 0.085) 52%,
+      rgba(255, 255, 255, 0.055) 56%,
+      transparent 82%
+    );
+    transform: translateX(-100%);
+    animation: skeleton-shimmer 2.1s cubic-bezier(0.4, 0, 0.2, 1) 350ms infinite;
+    will-change: transform;
+  }
+  .skeleton-well::after {
+    background: linear-gradient(
+      105deg,
+      transparent 18%,
+      rgba(255, 255, 255, 0.04) 48%,
+      rgba(255, 255, 255, 0.075) 52%,
+      rgba(255, 255, 255, 0.04) 56%,
+      transparent 82%
+    );
   }
 }
 
-/* An image that has just loaded (ui/ImageWithFallback) comes up over its
-   placeholder instead of cutting in. */
+/* Top navigation progress bar travelling sheen while a route fetch is in flight. */
+@keyframes nav-sheen {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(260%);
+  }
+}
+.nav-bar-fill {
+  background: linear-gradient(
+    90deg,
+    rgba(29, 185, 84, 0.78),
+    var(--accent) 82%,
+    var(--accent-hover)
+  );
+  box-shadow: 0 0 8px rgba(29, 185, 84, 0.45);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .nav-bar-sheen::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    width: 38%;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.55), transparent);
+    animation: nav-sheen 1.2s ease-in-out infinite;
+  }
+}
+
+/* An image that has just loaded (ui/ImageWithFallback) settles softly over its
+   well placeholder instead of cutting in. */
 @keyframes image-in {
   from {
     opacity: 0;
+    scale: 1.012;
   }
 }
 @media (prefers-reduced-motion: no-preference) {
   .animate-image-in {
-    animation: image-in 280ms ease-out;
+    animation: image-in 280ms cubic-bezier(0.16, 1, 0.3, 1);
   }
 }
 
@@ -245,11 +311,11 @@ html[data-selecting] [data-scroll-top] {
    set (data-stale on the results themselves). Dimmed, not hidden: the reader
    keeps their place, and a fast answer barely shows the change. */
 [data-results] {
-  transition: opacity 150ms ease-out;
+  transition: opacity 200ms ease-out;
 }
 [data-navigating] [data-results],
 [data-results][data-stale] {
-  opacity: 0.5;
+  opacity: 0.55;
 }
 
 /* One page into the next (the <ViewTransition default="page"> around every

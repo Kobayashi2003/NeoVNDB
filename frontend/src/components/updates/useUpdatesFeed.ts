@@ -92,7 +92,13 @@ async function hydrateItems(
   return entries;
 }
 
-export function useUpdatesFeed({ lists, state }: { lists: Collection[]; state: UpdatesState }) {
+export function useUpdatesFeed({
+  lists,
+  state,
+}: {
+  lists: Collection[] | null;
+  state: UpdatesState | null;
+}) {
   const { spoiler } = usePrefs();
   const today = useMemo(() => localToday(), []);
 
@@ -111,40 +117,44 @@ export function useUpdatesFeed({ lists, state }: { lists: Collection[]; state: U
   const readyRef = useRef(new Set<number>());
   const failedRef = useRef(new Set<number>());
 
-  const sourceLists = useMemo(
-    () =>
-      state.listId !== null
-        ? lists.filter(l => l.id === state.listId)
-        : lists.filter(l => l.type === state.source),
-    [lists, state.listId, state.source],
-  );
+  const sourceLists = useMemo(() => {
+    if (!lists || !state) return [];
+    return state.listId !== null
+      ? lists.filter(l => l.id === state.listId)
+      : lists.filter(l => l.type === state.source);
+  }, [lists, state]);
 
-  const ownedTargetLists = useMemo(
-    () => lists.filter(l => l.type === state.target && l.count > 0),
-    [lists, state.target],
-  );
+  const ownedTargetLists = useMemo(() => {
+    if (!lists || !state) return [];
+    return lists.filter(l => l.type === state.target && l.count > 0);
+  }, [lists, state]);
 
   const sourceSig = sourceLists.map(l => `${l.id}:${l.count}`).join(',');
-  const ownedSig = state.hideOwned ? ownedTargetLists.map(l => `${l.id}:${l.count}`).join(',') : '';
+  const ownedSig = state?.hideOwned
+    ? ownedTargetLists.map(l => `${l.id}:${l.count}`).join(',')
+    : '';
 
-  const want = [
-    sourceSig,
-    ownedSig,
-    state.source,
-    state.target,
-    state.view,
-    state.dates,
-    state.role,
-    state.direct ? '1' : '0',
-    spoiler,
-    state.official ? '1' : '0',
-    state.noMtl ? '1' : '0',
-    state.lang,
-    state.hideOwned ? '1' : '0',
-    today,
-  ].join('|');
+  const want = state
+    ? [
+        sourceSig,
+        ownedSig,
+        state.source,
+        state.target,
+        state.view,
+        state.dates,
+        state.role,
+        state.direct ? '1' : '0',
+        spoiler,
+        state.official ? '1' : '0',
+        state.noMtl ? '1' : '0',
+        state.lang,
+        state.hideOwned ? '1' : '0',
+        today,
+      ].join('|')
+    : '';
 
   useEffect(() => {
+    if (!lists || !state) return;
     let live = true;
     baseRef.current = null;
     inFlightRef.current = new Set();
@@ -328,8 +338,8 @@ export function useUpdatesFeed({ lists, state }: { lists: Collection[]; state: U
 
   return {
     held,
-    stale: !!held && held.key !== want,
-    error: error?.key === want ? error.message : null,
+    stale: !!held && !!want && held.key !== want,
+    error: want && error?.key === want ? error.message : null,
     hasOwnedTargets: ownedTargetLists.length > 0,
     loadChunk,
   };

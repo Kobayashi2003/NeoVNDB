@@ -131,6 +131,79 @@ export function TimelineGroups({
   );
 }
 
+const TIMELINE_TITLE_W = ['w-4/5', 'w-11/12', 'w-3/4', 'w-2/3', 'w-5/6', 'w-[70%]'];
+const TIMELINE_CAP_W = ['w-3/4', 'w-2/3', 'w-4/5', 'w-3/5', 'w-5/6', 'w-[65%]'];
+const RELEASE_TITLE_W = ['w-2/5', 'w-1/2', 'w-1/3', 'w-[45%]', 'w-[38%]', 'w-[54%]'];
+
+/** Shared month-grouped timeline placeholder used by both the initial page
+ *  skeleton (`UpdatesBodyWaiting`) and in-flight virtual chunks (`ChunkSkeleton`). */
+export function TimelineSectionWaiting({ target, count }: { target: TargetType; count: number }) {
+  const ratio = target === 'v' ? COVER : target === 'c' ? PORTRAIT : undefined;
+
+  return (
+    <div className="flex flex-col gap-3" aria-hidden>
+      <div className="flex items-center gap-3">
+        <Placeholder className="h-3 w-16 rounded" />
+        <span className="h-px flex-1 bg-white/5" />
+      </div>
+      {ratio ? (
+        <div key="grid" className={TIMELINE_GRID}>
+          {Array.from({ length: count }, (_, i) => (
+            <div key={i} className="flex min-w-0 flex-col gap-1">
+              <div className={surface('flex flex-col overflow-hidden')}>
+                <Placeholder tone="well" className={cn('w-full shrink-0 rounded-none', ratio)} />
+                <div className="flex min-h-14 flex-col gap-1.5 p-2">
+                  <Placeholder
+                    className={cn('h-3 rounded', TIMELINE_TITLE_W[i % TIMELINE_TITLE_W.length])}
+                  />
+                  <div className="flex items-center gap-1.5">
+                    <Placeholder className="h-2.5 w-14 rounded" />
+                    <Placeholder className="h-2.5 w-8 rounded" />
+                  </div>
+                  {target === 'v' ? (
+                    <div className="mt-0.5 flex items-center gap-1">
+                      <Placeholder className="h-2.5 w-3.5 rounded-sm" />
+                      <Placeholder className="h-2.5 w-3.5 rounded-sm" />
+                      <Placeholder className="h-2.5 w-3.5 rounded-sm" />
+                    </div>
+                  ) : (
+                    <Placeholder className="mt-0.5 h-2.5 w-3/5 rounded" />
+                  )}
+                </div>
+              </div>
+              <Placeholder
+                className={cn('mx-0.5 h-2.5 rounded', TIMELINE_CAP_W[i % TIMELINE_CAP_W.length])}
+              />
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div key="rows" className={surface('divide-y divide-white/5')}>
+          {Array.from({ length: count }, (_, i) => (
+            <div key={i} className="flex items-center gap-3 px-3 py-2.5">
+              <Placeholder className="hidden h-3 w-20 shrink-0 rounded sm:block" />
+              <Placeholder className="hidden h-3 w-10 shrink-0 rounded sm:block" />
+              <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+                <Placeholder
+                  className={cn('h-3.5 rounded', RELEASE_TITLE_W[i % RELEASE_TITLE_W.length])}
+                />
+                <Placeholder
+                  className={cn('h-2.5 rounded', TIMELINE_CAP_W[i % TIMELINE_CAP_W.length])}
+                />
+              </div>
+              <div className="ml-auto hidden shrink-0 items-center gap-1 sm:flex">
+                <Placeholder className="h-3 w-4 rounded-sm" />
+                <Placeholder className="h-3 w-4 rounded-sm" />
+                <Placeholder className="h-3 w-4 rounded-sm" />
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 /** Placeholder geometry for an in-flight virtual timeline chunk. */
 export function ChunkSkeleton({
   target,
@@ -142,46 +215,15 @@ export function ChunkSkeleton({
   minHeight: number;
 }) {
   const shown = Math.max(1, Math.min(count, 12));
-  const ratio = target === 'v' ? COVER : target === 'c' ? PORTRAIT : undefined;
 
   return (
     <div
       data-chunk-loading
       style={{ minHeight }}
-      className="flex flex-col gap-3"
       aria-busy="true"
       aria-label="Loading timeline entries"
     >
-      <div className="flex items-center gap-3" aria-hidden>
-        <Placeholder className="h-3 w-16 rounded" />
-        <span className="h-px flex-1 bg-white/5" />
-      </div>
-      {ratio ? (
-        <div className={TIMELINE_GRID} aria-hidden>
-          {Array.from({ length: shown }, (_, i) => (
-            <div key={i} className="flex min-w-0 flex-col gap-1">
-              <div className={surface('flex flex-col overflow-hidden')}>
-                <Placeholder className={cn('w-full rounded-none', ratio)} />
-                <div className="flex min-h-14 flex-col gap-1.5 p-2">
-                  <Placeholder className="h-3 w-4/5 rounded" />
-                  <Placeholder className="h-3 w-1/2 rounded" />
-                </div>
-              </div>
-              <Placeholder className="mx-0.5 h-2.5 w-3/4 rounded" />
-            </div>
-          ))}
-        </div>
-      ) : (
-        <div className={surface('divide-y divide-white/5')} aria-hidden>
-          {Array.from({ length: shown }, (_, i) => (
-            <div key={i} className="flex items-center gap-3 px-3 py-3">
-              <Placeholder className="hidden h-3 w-20 rounded sm:block" />
-              <Placeholder className="h-3 w-2/5 rounded" />
-              <Placeholder className="ml-auto h-3 w-16 rounded" />
-            </div>
-          ))}
-        </div>
-      )}
+      <TimelineSectionWaiting target={target} count={shown} />
     </div>
   );
 }

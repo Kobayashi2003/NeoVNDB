@@ -23,11 +23,12 @@ export interface Holdings {
   unread: number;
 }
 
-export function useHoldings(): { held: Holdings | null; error: string | null } {
+export function useHoldings(enabled = true): { held: Holdings | null; error: string | null } {
   const [held, setHeld] = useState<Holdings | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    if (!enabled) return;
     let live = true;
     (async () => {
       const [lists, rated] = await Promise.all([
@@ -52,7 +53,7 @@ export function useHoldings(): { held: Holdings | null; error: string | null } {
     return () => {
       live = false;
     };
-  }, []);
+  }, [enabled]);
 
   return { held, error };
 }

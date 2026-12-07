@@ -19,18 +19,57 @@ import { SortLinks } from '@/components/results/SortLinks';
 import { Selectable, SelectButton } from '@/components/ui/Selection';
 import { useNavigate } from '@/hooks/useNavigate';
 import { useShelfChoice, type Choosing } from '@/hooks/useShelfChoice';
+import { cn } from '@/lib/utils';
+import { ControlLabel } from '@/components/ui/ControlLabel';
 import { Notice, noticeAction } from '@/components/ui/Notice';
 import { StickyBar } from '@/components/ui/StickyBar';
 import { Placeholder } from '@/components/ui/Surface';
 import { Mine, Missing, SearchInList } from './ShelfParts';
 
-/** The whole panel before its first answer: its title, its order row and a
- *  page of results, all still to come. */
-function ShelfWaiting({ type }: { type: string }) {
+const TAB_W = ['w-24', 'w-20', 'w-16', 'w-20', 'w-14', 'w-12', 'w-14'];
+
+/** The whole panel before its first answer: heading, optional type tabs,
+ *  toolbar row, and a page of results laid out 1:1 with the real panel. */
+function ShelfWaiting({
+  type,
+  hasTabs,
+  hasAside,
+}: {
+  type: string;
+  hasTabs: boolean;
+  hasAside: boolean;
+}) {
   return (
     <div className="flex flex-col gap-4" aria-hidden>
-      <Placeholder className="h-8 w-48" />
-      <Placeholder className="h-7 w-72 max-w-full rounded-full" />
+      <div className="flex flex-col gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <Placeholder className="h-7 w-40 rounded-md sm:h-8 sm:w-48" />
+            <Placeholder className="h-4 w-8 rounded" />
+          </div>
+          {hasAside && <Placeholder className="h-7 w-28 rounded-full" />}
+        </div>
+        {hasTabs && (
+          <div className="flex flex-wrap gap-1">
+            {TAB_W.map((w, i) => (
+              <Placeholder key={i} className={cn('h-7 rounded-full', w)} />
+            ))}
+          </div>
+        )}
+      </div>
+      <div className="flex min-h-10 flex-wrap items-center justify-between gap-2 py-1.5">
+        <div className="flex flex-wrap items-center gap-1">
+          <ControlLabel>Sort</ControlLabel>
+          <Placeholder className="h-7 w-16 rounded-full" />
+          <Placeholder className="h-7 w-20 rounded-full" />
+          <Placeholder className="h-7 w-16 rounded-full" />
+          <Placeholder className="h-7 w-14 rounded-full" />
+        </div>
+        <div className="ml-auto flex items-center gap-2">
+          <Placeholder className="h-7 w-36 rounded-full sm:w-44" />
+          <Placeholder className="h-7 w-[4.5rem] rounded-full" />
+        </div>
+      </div>
       <ResultsWaiting type={type} />
     </div>
   );
@@ -139,7 +178,15 @@ export function ShelfPanel({
     // One placeholder from the first paint until the first answer, whatever
     // arrives on the way (the session, the lists, a title): each new one
     // faded in afresh, so swapping between them flashed (2026-11-14).
-    if (!error) return <ShelfWaiting type={shownType} />;
+    if (!error)
+      return (
+        <ShelfWaiting
+          key={`waiting-${shownType}`}
+          type={shownType}
+          hasTabs={!!tabs}
+          hasAside={!!aside}
+        />
+      );
     return (
       <Notice
         icon={TriangleAlert}
@@ -167,7 +214,7 @@ export function ShelfPanel({
   };
 
   return (
-    <div className="flex flex-col gap-4">
+    <div key="shelf" className="flex flex-col gap-4">
       {/* Still across pages, orders and searches of one list; raised so the
           list picker opens over the sticky toolbar and results. */}
       <div style={still(`head${path}`)} className="relative z-30 flex flex-col gap-4">

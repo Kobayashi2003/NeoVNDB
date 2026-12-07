@@ -43,7 +43,7 @@ import { ControlLabel } from '@/components/ui/ControlLabel';
 import { Segmented } from '@/components/ui/Segmented';
 import { Notice, noticeAction } from '@/components/ui/Notice';
 import { StickyBar } from '@/components/ui/StickyBar';
-import { Placeholder } from '@/components/ui/Surface';
+import { Placeholder, surface } from '@/components/ui/Surface';
 import { Block, Plot } from './Block';
 import { Columns } from './Columns';
 import { Calendar } from './Calendar';
@@ -74,7 +74,6 @@ const PAIR =
 
 export function Dashboard() {
   const session = useSession();
-  if (session.status === 'unknown') return <BoardWaiting />;
   if (session.status === 'out') {
     return (
       <SignInFirst next="/u/dashboard" icon={LayoutDashboard} title="Your dashboard lives here">
@@ -82,11 +81,13 @@ export function Dashboard() {
       </SignInFirst>
     );
   }
-  return <Board />;
+  // Keep Board mounted across session === 'unknown' -> held === null so the
+  // dashboard holds one continuous placeholder without double-fading.
+  return <Board waiting={session.status !== 'in'} />;
 }
 
-function Board() {
-  const { held, error } = useHoldings();
+function Board({ waiting }: { waiting: boolean }) {
+  const { held, error } = useHoldings(!waiting);
   const { original, sexual } = usePrefs();
   const [source, setSource] = useState('all');
   const [range, setRange] = useState<Range>('all');
@@ -127,7 +128,7 @@ function Board() {
       </Notice>
     );
   }
-  if (!held) return <BoardWaiting />;
+  if (!held) return <BoardWaiting key="waiting" />;
   if (held.lists.every(l => l.marks.length === 0) && held.rated.length === 0) {
     return (
       <Notice
@@ -176,6 +177,7 @@ function Board() {
 
   return (
     <div
+      key="board"
       className="flex flex-col gap-8"
       style={{ '--bar-h': `${barHeight}px` } as React.CSSProperties}
     >
@@ -330,36 +332,131 @@ function Board() {
   );
 }
 
-/** The board before the reader's lists are in: the picks' row with its
- *  labels, the figures' card, the first charts and the titles beside them. */
-function BoardWaiting() {
-  const block = (
-    <div className="flex flex-col gap-3">
-      <Placeholder className="h-4 w-28 rounded" />
-      {/* A column chart's height: count line, columns, labels. */}
-      <Placeholder className="h-56" />
+const SUMMARY_VALUE_W = ['w-14', 'w-16', 'w-16', 'w-14', 'w-20'];
+const WIDE_BARS = [24, 42, 68, 52, 86, 74, 96, 60, 48, 78];
+const PAIR_BARS_LEFT = [20, 44, 66, 92, 70, 52, 34];
+const PAIR_BARS_RIGHT = [18, 32, 58, 84, 96, 62, 40];
+const TITLE_ROW_W = ['w-4/5', 'w-11/12', 'w-2/3', 'w-3/4', 'w-5/6', 'w-[70%]'];
+
+function ChartBlockWaiting({ bars, ticks = 5 }: { bars: number[]; ticks?: number }) {
+  return (
+    <div className="flex flex-col">
+      <div className="mb-3 flex min-h-7 items-center gap-2.5">
+        <span className="h-4 w-1 shrink-0 rounded-full bg-accent/55" />
+        <Placeholder className="h-4 w-28 rounded" />
+        <Placeholder className="ml-auto h-7 w-7 rounded-full" />
+      </div>
+      <div className={surface('flex h-56 flex-col justify-between gap-2 p-4')}>
+        <div className="flex items-center justify-between">
+          <Placeholder className="h-2.5 w-20 rounded" />
+          <Placeholder className="h-2.5 w-12 rounded" />
+        </div>
+        <div className="flex flex-1 items-end gap-2 border-b border-white/10 px-1 pt-2">
+          {bars.map((pct, i) => (
+            <div key={i} className="flex h-full flex-1 items-end">
+              <Placeholder
+                className="mx-auto w-full max-w-8 rounded-b-none rounded-t"
+                style={{ height: `${pct}%` }}
+              />
+            </div>
+          ))}
+        </div>
+        <div className="flex items-center justify-between px-1">
+          {Array.from({ length: ticks }, (_, i) => (
+            <Placeholder key={i} className="h-2.5 w-8 rounded" />
+          ))}
+        </div>
+      </div>
     </div>
   );
+}
+
+/** The board before the reader's lists are in: the picks' row with its real
+ *  labels, the summary metrics and fanned cover silhouettes, structured chart
+ *  cards, and the titles column beside them. */
+function BoardWaiting() {
   return (
     <div className="flex flex-col gap-8" aria-hidden>
-      <div className="flex min-h-9 flex-wrap items-center gap-x-4 gap-y-1">
-        {['Titles', 'Over', 'By'].map(label => (
+      <div className="flex min-h-10 flex-wrap items-center gap-x-4 gap-y-1 py-1.5">
+        {[
+          { label: 'Titles', width: 'w-28' },
+          { label: 'Over', width: 'w-24' },
+          { label: 'By', width: 'w-36' },
+        ].map(({ label, width }) => (
           <div key={label} className="flex items-center gap-1">
             <ControlLabel>{label}</ControlLabel>
-            <Placeholder className="h-7 w-24 rounded-full" />
+            <Placeholder className={cn('h-7 rounded-full', width)} />
           </div>
         ))}
       </div>
       <div className="grid grid-cols-1 gap-8 xl:grid-cols-[minmax(0,1fr)_19rem] xl:items-start">
         <div className="flex min-w-0 flex-col gap-8">
-          <Placeholder className="h-[8.5rem]" />
-          {block}
+          <div
+            className={surface(
+              'flex flex-col gap-5 p-4 sm:p-5 lg:flex-row lg:items-center lg:justify-between',
+            )}
+          >
+            <div className="grid min-w-0 grid-cols-3 gap-x-4 gap-y-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.45fr)] sm:gap-x-0 lg:flex-1">
+              {SUMMARY_VALUE_W.map((w, i) => (
+                <div
+                  key={i}
+                  className={cn(
+                    'flex flex-col gap-2 sm:px-5 sm:first:pl-0',
+                    i > 0 && 'sm:border-l sm:border-white/10',
+                    i === SUMMARY_VALUE_W.length - 1 && 'col-span-2 sm:col-span-1',
+                  )}
+                >
+                  <Placeholder className={cn('h-7 rounded', w)} />
+                  <Placeholder className="h-3 w-16 rounded" />
+                </div>
+              ))}
+            </div>
+            <div className="isolate flex shrink-0">
+              {Array.from({ length: 7 }, (_, i) => (
+                <Placeholder
+                  key={i}
+                  tone="well"
+                  style={{ zIndex: 7 - i }}
+                  className="-ml-7 aspect-[2/3] w-14 rounded-md shadow-[0_0_0_2px_var(--surface-solid)] first:ml-0 sm:-ml-8 sm:w-16"
+                />
+              ))}
+            </div>
+          </div>
+
+          <ChartBlockWaiting bars={WIDE_BARS} ticks={6} />
           <div className={PAIR}>
-            {block}
-            {block}
+            <ChartBlockWaiting bars={PAIR_BARS_LEFT} ticks={4} />
+            <ChartBlockWaiting bars={PAIR_BARS_RIGHT} ticks={4} />
           </div>
         </div>
-        <Placeholder className="hidden h-[36rem] xl:block" />
+
+        <div className="hidden flex-col xl:flex">
+          <div className="mb-3 flex min-h-7 items-center gap-2.5">
+            <span className="h-4 w-1 shrink-0 rounded-full bg-accent/55" />
+            <Placeholder className="h-4 w-16 rounded" />
+            <Placeholder className="ml-auto h-7 w-28 rounded-full" />
+          </div>
+          <div className={surface('overflow-hidden')}>
+            <div className="border-b border-white/5 bg-surface-solid px-3 py-1.5">
+              <Placeholder className="h-2.5 w-14 rounded" />
+            </div>
+            {Array.from({ length: 9 }, (_, i) => (
+              <div
+                key={i}
+                className="flex h-14 items-center gap-2.5 border-b border-white/5 px-3 last:border-0"
+              >
+                <Placeholder tone="well" className="aspect-[2/3] w-8 shrink-0 rounded" />
+                <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+                  <Placeholder className={cn('h-3 rounded', TITLE_ROW_W[i % TITLE_ROW_W.length])} />
+                  <div className="flex items-center gap-2">
+                    <Placeholder className="h-2.5 w-8 rounded" />
+                    <Placeholder className="ml-auto h-2.5 w-16 rounded" />
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
       </div>
     </div>
   );

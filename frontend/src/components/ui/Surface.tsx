@@ -42,19 +42,26 @@ export function cardFocusRing(inset = false) {
   );
 }
 
-/** The pulsing block held where something will be; size it to what replaces
+/** The shimmering block held where something will be; size it to what replaces
  *  it, so nothing moves when that arrives. Draw the parts that need no data
  *  (frames, titles, table heads) for real and hold only the rest with these,
- *  shaped like it: a line of text, a cover, a chart. */
+ *  shaped like it: a line of text, a cover, a chart. Use `tone="well"` for
+ *  media/cover slots so the fill matches `bg-well` when images fade in. */
 export function Placeholder({
+  tone = 'subtle',
   className,
   style,
 }: {
+  tone?: 'subtle' | 'well';
   className?: string;
   style?: React.CSSProperties;
 }) {
   return (
-    <div className={cn('skeleton rounded-lg bg-white/5', className)} style={style} aria-hidden />
+    <div
+      className={cn('skeleton rounded-lg', tone === 'well' && 'skeleton-well', className)}
+      style={style}
+      aria-hidden
+    />
   );
 }
 

@@ -353,16 +353,19 @@ describe('ResultsWaiting', () => {
     const grid = container.firstElementChild!;
     expect(grid).toHaveClass('grid');
     expect(grid.children).toHaveLength(4);
-    // A cover's shape, so the real tile takes exactly its place.
-    expect(grid.querySelector('.aspect-\\[2\\/3\\]')).not.toBeNull();
+    // A cover's shape using the well tone, so the real tile takes exactly its place.
+    expect(grid.querySelector('.aspect-\\[2\\/3\\].skeleton-well')).not.toBeNull();
     expect(grid).toHaveAttribute('aria-hidden', 'true');
 
     rerender(<ResultsWaiting type="c" count={2} />);
-    expect(container.querySelector('.aspect-\\[17\\/20\\]')).not.toBeNull();
+    expect(container.querySelector('.aspect-\\[17\\/20\\].skeleton-well')).not.toBeNull();
 
-    rerender(<ResultsWaiting type="r" count={3} />);
-    expect(container.firstElementChild).not.toHaveClass('grid');
-    expect(container.firstElementChild!.children).toHaveLength(3);
+    for (const type of ['r', 'p', 's', 'g', 'i']) {
+      rerender(<ResultsWaiting type={type} count={3} />);
+      expect(container.firstElementChild).not.toHaveClass('grid');
+      expect(container.firstElementChild!.children).toHaveLength(3);
+      expect(container.querySelectorAll('.skeleton').length).toBeGreaterThanOrEqual(6);
+    }
   });
 });
 

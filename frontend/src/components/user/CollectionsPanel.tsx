@@ -75,7 +75,7 @@ export function CollectionsPanel() {
 /** Built from the same parts as a real row, so it has exactly its height. */
 function RowWaiting() {
   return (
-    <div className="skeleton flex items-center rounded-lg bg-white/5 px-3 py-1.5" aria-hidden>
+    <div className="skeleton flex items-center rounded-lg px-3 py-1.5" aria-hidden>
       <span className="p-1">
         <span className="block h-3.5 w-3.5" />
       </span>

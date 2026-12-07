@@ -122,8 +122,11 @@ export function TitleList({
           )}
           {more && (
             <div ref={end} className={cn(ROW, 'border-t border-white/5')}>
-              <Placeholder className="aspect-[2/3] w-8 shrink-0 rounded" />
-              <Placeholder className="h-3 w-2/3 rounded" />
+              <Placeholder tone="well" className="aspect-[2/3] w-8 shrink-0 rounded" />
+              <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+                <Placeholder className="h-3 w-3/4 rounded" />
+                <Placeholder className="h-2.5 w-1/3 rounded" />
+              </div>
             </div>
           )}
         </div>
@@ -137,8 +140,11 @@ function TitleRow({ entry, detail, came }: { entry: Entry; detail?: Detail; came
   if (!detail) {
     return (
       <div className={ROW}>
-        <Placeholder className="aspect-[2/3] w-8 shrink-0 rounded" />
-        <Placeholder className="h-3 w-2/3 rounded" />
+        <Placeholder tone="well" className="aspect-[2/3] w-8 shrink-0 rounded" />
+        <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+          <Placeholder className="h-3 w-3/4 rounded" />
+          <Placeholder className="h-2.5 w-1/3 rounded" />
+        </div>
       </div>
     );
   }

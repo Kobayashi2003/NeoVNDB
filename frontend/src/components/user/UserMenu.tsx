@@ -35,22 +35,14 @@ export function UserMenu({ name }: { name: string | null }) {
     if (name) {
       // The signed-in button's own shape, with the name drawn but unseen.
       return (
-        <span
-          className={cn(NAME_BUTTON, 'skeleton shrink-0 bg-white/5 text-transparent')}
-          aria-hidden
-        >
+        <span className={cn(NAME_BUTTON, 'skeleton shrink-0 text-transparent')} aria-hidden>
           <span className="truncate">{name}</span>
           <Chevron open={false} />
         </span>
       );
     }
     // The sign-in link's size.
-    return (
-      <span
-        className={cn(CONTROL_H, 'skeleton w-16 shrink-0 rounded-full bg-white/5')}
-        aria-hidden
-      />
-    );
+    return <span className={cn(CONTROL_H, 'skeleton w-16 shrink-0 rounded-full')} aria-hidden />;
   }
   if (session.status === 'out') return <SignInLink />;
   return <SignedIn />;
