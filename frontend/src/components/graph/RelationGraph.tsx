@@ -289,12 +289,13 @@ function Canvas({
     setStart(null);
   }, []);
 
+  const hasLaid = laid !== null;
   const letGo = useCallback(() => {
     setFocus(null);
     setNote(null);
-    setFailed(false);
+    if (hasLaid) setFailed(false);
     stopChoosing();
-  }, [stopChoosing]);
+  }, [hasLaid, stopChoosing]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {

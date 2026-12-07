@@ -8,6 +8,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { imageURL } from '@/lib/images';
+import { cn } from '@/lib/utils';
 import { ImageWithFallback } from './ImageWithFallback';
 
 export interface LightboxImage {
@@ -139,29 +140,30 @@ export function Lightbox({
           className="flex min-h-0 min-w-0 flex-1 justify-center"
           onClick={e => e.stopPropagation()}
         >
-          {hidden ? (
-            <button
-              type="button"
-              onClick={() => setRevealed(true)}
-              className="min-h-0 min-w-0"
-              aria-label="Reveal image"
-            >
-              {/* No width: the viewer is the one place the original is wanted. */}
-              <ImageWithFallback
-                src={imageURL(image.url)}
-                alt={image.caption ?? ''}
-                className="max-h-[80vh] max-w-full rounded object-contain blur-2xl transition-[filter] duration-300"
+          <div className="relative min-h-0 min-w-0">
+            {/* No width: the viewer is the one place the original is wanted.
+                Keep a single persistent image element so revealing smoothly
+                transitions the blur filter instead of remounting. */}
+            <ImageWithFallback
+              src={imageURL(image.url)}
+              alt={image.caption ?? ''}
+              className={cn(
+                'max-h-[80vh] max-w-full rounded object-contain transition-[filter] duration-300',
+                hidden && 'blur-2xl',
+              )}
+            />
+            {hidden && (
+              <button
+                type="button"
+                onClick={() => {
+                  setRevealed(true);
+                  close.current?.focus();
+                }}
+                aria-label="Reveal image"
+                className="absolute inset-0 cursor-pointer rounded"
               />
-            </button>
-          ) : (
-            <div className="min-h-0 min-w-0">
-              <ImageWithFallback
-                src={imageURL(image.url)}
-                alt={image.caption ?? ''}
-                className="max-h-[80vh] max-w-full rounded object-contain transition-[filter] duration-300"
-              />
-            </div>
-          )}
+            )}
+          </div>
         </div>
         {images.length > 1 && <Arrow side="right" onClick={() => step(1)} />}
       </div>

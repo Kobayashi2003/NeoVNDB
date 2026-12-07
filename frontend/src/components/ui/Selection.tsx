@@ -47,12 +47,15 @@ export function Selectable({
   active = true,
   on,
   grid,
+  label,
   onToggle,
   children,
 }: {
   active?: boolean;
   on: boolean;
   grid: boolean;
+  /** Item name for screen readers while `inert` hides the underlying card. */
+  label?: string;
   onToggle: () => void;
   children: React.ReactNode;
 }) {
@@ -67,12 +70,23 @@ export function Selectable({
       <div className={active ? 'pointer-events-none' : 'contents'} inert={active || undefined}>
         {children}
       </div>
-      {active && <SelectBox on={on} grid={grid} onToggle={onToggle} />}
+      {active && <SelectBox on={on} grid={grid} label={label} onToggle={onToggle} />}
     </div>
   );
 }
 
-function SelectBox({ on, grid, onToggle }: { on: boolean; grid: boolean; onToggle: () => void }) {
+function SelectBox({
+  on,
+  grid,
+  label,
+  onToggle,
+}: {
+  on: boolean;
+  grid: boolean;
+  label?: string;
+  onToggle: () => void;
+}) {
+  const action = on ? 'Deselect' : 'Select';
   return (
     <button
       type="button"
@@ -89,7 +103,7 @@ function SelectBox({ on, grid, onToggle }: { on: boolean; grid: boolean; onToggl
       >
         {on && <Check className="h-3.5 w-3.5 text-background" strokeWidth={4} aria-hidden />}
       </span>
-      <span className="sr-only">{on ? 'Deselect' : 'Select'}</span>
+      <span className="sr-only">{label ? `${action} ${label}` : action}</span>
     </button>
   );
 }

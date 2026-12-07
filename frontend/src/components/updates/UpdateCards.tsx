@@ -93,6 +93,11 @@ export const TimelineGroups = memo(function TimelineGroups({
                       active={!!selection}
                       on={chosenSet.has(meta.id)}
                       grid
+                      label={
+                        target === 'v'
+                          ? (row as VNRow).title || meta.id
+                          : (row as CharacterRow).name || meta.id
+                      }
                       onToggle={() => selection?.toggle(meta.id)}
                     >
                       {target === 'v' ? (
@@ -113,6 +118,7 @@ export const TimelineGroups = memo(function TimelineGroups({
                       active={!!selection}
                       on={chosenSet.has(meta.id)}
                       grid={false}
+                      label={(row as UpdateReleaseRow).title || meta.id}
                       onToggle={() => selection?.toggle(meta.id)}
                     >
                       <UpdateReleaseItem

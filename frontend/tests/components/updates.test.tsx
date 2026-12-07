@@ -490,4 +490,31 @@ describe('UpdatesPanel', () => {
     // Releases target uses horizontal row skeletons, not vertical card cover wells.
     expect(stage?.querySelector('.skeleton-well')).toBeNull();
   });
+
+  it('leaves the waiting state when /u/updates/v resolves with no collections of that type', async () => {
+    mockSession = {
+      status: 'in',
+      user: { id: 1, username: 'reader', email: null, is_admin: false, created_at: '' },
+    };
+    let resolveCollections: ((res: Response) => void) | undefined;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        () =>
+          new Promise<Response>(resolve => {
+            resolveCollections = resolve;
+          }),
+      ),
+    );
+
+    const { container } = render(<UpdatesPanel scope={{ kind: 'all', source: 'v' }} params={{}} />);
+    expect(container.querySelector('.skeleton-stage')).not.toBeNull();
+
+    resolveCollections?.(new Response(JSON.stringify({ results: [] })));
+
+    await waitFor(() => {
+      expect(container.querySelector('.skeleton-stage')).toBeNull();
+    });
+    expect(screen.getByText(/your visual novels collections are empty/i)).toBeVisible();
+  });
 });

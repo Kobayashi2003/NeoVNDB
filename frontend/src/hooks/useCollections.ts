@@ -15,6 +15,7 @@ export interface Lists {
 const NONE: Lists = { lists: null, error: null };
 let current: Lists = NONE;
 let asking: Promise<void> | null = null;
+let next: Promise<void> | null = null;
 /** Set when a refresh is requested while an older fetch is still in flight,
  *  so post-mutation refreshes are never silently coalesced onto stale reads. */
 let dirty = false;
@@ -42,12 +43,20 @@ function serverSnapshot(): Lists {
   return NONE;
 }
 
-/** Ask again; a call while one is in flight schedules one follow-up fetch so
- *  mutations that landed mid-request are always observed. */
+/** Ask again; a call while one is in flight schedules one follow-up fetch and
+ *  resolves only once that follow-up completes, so mutations that landed
+ *  mid-request are always observed before callers continue. */
 export function refreshCollections(): Promise<void> {
   if (asking) {
     dirty = true;
-    return asking.then(() => (dirty ? refreshCollections() : undefined));
+    if (!next) {
+      const asked = era;
+      next = asking.then(() => {
+        next = null;
+        if (dirty && era === asked) return refreshCollections();
+      });
+    }
+    return next;
   }
   dirty = false;
   const asked = era;
@@ -62,7 +71,6 @@ export function refreshCollections(): Promise<void> {
     )
     .finally(() => {
       if (asking === mine) asking = null;
-      if (dirty && era === asked) void refreshCollections();
     });
   asking = mine;
   return mine;
@@ -73,6 +81,7 @@ export function refreshCollections(): Promise<void> {
 export function forgetCollections() {
   era++;
   asking = null;
+  next = null;
   dirty = false;
   set(NONE);
 }

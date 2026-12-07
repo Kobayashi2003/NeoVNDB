@@ -3,6 +3,7 @@
  *  goes in `before` (a label) and `after` (a clear link). */
 'use client';
 
+import { useEffect, useRef } from 'react';
 import { Search } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { FIELD_FOCUS_WITHIN } from './Field';
@@ -31,6 +32,14 @@ export function SearchPill({
   before?: React.ReactNode;
   after?: React.ReactNode;
 }) {
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  // Sync URL-driven changes without remounting `<input>` so keyboard focus is
+  // preserved across submissions.
+  useEffect(() => {
+    if (inputRef.current) inputRef.current.value = initial;
+  }, [initial]);
+
   return (
     <form
       role={role}
@@ -51,7 +60,7 @@ export function SearchPill({
       {before}
       <Search className="icon-text size-3.5 shrink-0 text-muted" aria-hidden />
       <input
-        key={initial}
+        ref={inputRef}
         name={name}
         type="search"
         defaultValue={initial}

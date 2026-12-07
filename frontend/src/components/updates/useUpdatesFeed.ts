@@ -134,24 +134,25 @@ export function useUpdatesFeed({
     ? ownedTargetLists.map(l => `${l.id}:${l.count}`).join(',')
     : '';
 
-  const want = state
-    ? [
-        sourceSig,
-        ownedSig,
-        state.source,
-        state.target,
-        state.view,
-        state.dates,
-        state.role,
-        state.direct ? '1' : '0',
-        spoiler,
-        state.official ? '1' : '0',
-        state.noMtl ? '1' : '0',
-        state.lang,
-        state.hideOwned ? '1' : '0',
-        today,
-      ].join('|')
-    : '';
+  const want =
+    lists && state
+      ? [
+          sourceSig,
+          ownedSig,
+          state.source,
+          state.target,
+          state.view,
+          state.dates,
+          state.role,
+          state.direct ? '1' : '0',
+          spoiler,
+          state.official ? '1' : '0',
+          state.noMtl ? '1' : '0',
+          state.lang,
+          state.hideOwned ? '1' : '0',
+          today,
+        ].join('|')
+      : '';
 
   const listsRef = useRef(lists);
   const sourceListsRef = useRef(sourceLists);

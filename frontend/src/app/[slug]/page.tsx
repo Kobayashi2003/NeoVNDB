@@ -75,12 +75,12 @@ export default async function Page({ params, searchParams }: PageProps<'/[slug]'
             instances: top.instances,
           }
         : null;
-      return <CharacterPage character={character} parent={parent} />;
+      return <CharacterPage key={character.id} character={character} parent={parent} />;
     }
     case 'r': {
       const release = await byId<ReleaseDetail>('release', slug, RELEASE_PAGE);
       if (!release) return missing('release', slug, RELEASE_PAGE);
-      return <ReleasePage release={release} />;
+      return <ReleasePage key={release.id} release={release} />;
     }
     case 'p': {
       const producer = await byId<ProducerDetail>('producer', slug, PRODUCER_PAGE);

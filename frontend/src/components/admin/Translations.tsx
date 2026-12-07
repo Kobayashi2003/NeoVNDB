@@ -99,6 +99,7 @@ export function Translations() {
           onChange={v => {
             setCategory(v);
             setPage(1);
+            setError(null);
           }}
           className="w-40"
         />

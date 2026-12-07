@@ -66,8 +66,9 @@ function build(
   const grid = shape.ratio !== undefined;
   return {
     layout: grid ? GRID : LIST,
-    cards: (rows as { id: string }[]).map(r => ({
+    cards: (rows as { id: string; title?: string; name?: string }[]).map(r => ({
       id: r.id,
+      label: isGone(r) ? r.id : r.title || r.name || r.id,
       grid,
       node: isGone(r) ? <GoneCard id={r.id} ratio={shape.ratio} /> : shape.card(r as never, sort),
     })),
@@ -76,6 +77,7 @@ function build(
 
 interface Card {
   id: string;
+  label: string;
   node: React.ReactNode;
   /** A tile in a grid, rather than a row in a stack. Whatever a caller puts
    *  around a card has to go somewhere different in the two: a tile has a
@@ -218,6 +220,7 @@ export function Results({
         active={!!selection}
         on={chosenSet.has(card.id)}
         grid={card.grid}
+        label={card.label}
         onToggle={() => selection?.toggle(card.id)}
       >
         {card.node}

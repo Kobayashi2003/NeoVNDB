@@ -44,25 +44,45 @@ export interface Laid {
 
 /** In a worker: a few hundred titles held the page still for seconds while ELK
  *  worked them out, and its 1.4 MB is parsed there as well. Lazily created and
- *  recreated on failure so a worker crash never bricks the page. */
-let elk: InstanceType<typeof ELK> | null = null;
-
-function getElk(): InstanceType<typeof ELK> {
-  if (!elk) {
-    elk = new ELK({
-      workerFactory: () => new Worker(new URL('./elk.worker.ts', import.meta.url)),
-    });
-  }
-  return elk;
+ *  recreated on failure so a worker crash never bricks the page; terminating an
+ *  instance explicitly rejects all in-flight promises on that worker because
+ *  elkjs's PromisedWorker.terminate() leaves pending resolvers unsettled. */
+interface ElkHandle {
+  elk: InstanceType<typeof ELK>;
+  pending: Set<(err: Error) => void>;
 }
 
-function resetElk() {
+let currentElk: ElkHandle | null = null;
+
+function resetElk(handle: ElkHandle, reason: Error) {
+  if (currentElk === handle) currentElk = null;
+  for (const abort of [...handle.pending]) abort(reason);
+  handle.pending.clear();
   try {
-    elk?.terminateWorker();
+    handle.elk.terminateWorker();
   } catch {
     // Already terminated.
   }
-  elk = null;
+}
+
+function getElk(): ElkHandle {
+  if (!currentElk) {
+    const pending = new Set<(err: Error) => void>();
+    const handle: ElkHandle = {
+      pending,
+      elk: new ELK({
+        workerFactory: () => {
+          const worker = new Worker(new URL('./elk.worker.ts', import.meta.url));
+          worker.addEventListener('error', event => {
+            resetElk(handle, new Error(event.message || 'ELK worker failed'));
+          });
+          return worker;
+        },
+      }),
+    };
+    currentElk = handle;
+  }
+  return currentElk;
 }
 
 const OPTIONS: Record<string, string> = {
@@ -88,24 +108,37 @@ export async function layoutGraph(
   // within and routes between them.
   const layer = years ? yearLayers(nodes, edges) : null;
 
+  const handle = getElk();
+  let abortLayout: ((err: Error) => void) | null = null;
+  const aborted = new Promise<never>((_, reject) => {
+    abortLayout = reject;
+    handle.pending.add(reject);
+  });
+
   let laid: ElkNode;
   try {
-    laid = await getElk().layout({
-      id: 'graph',
-      layoutOptions: layer ? { ...OPTIONS, 'elk.partitioning.activate': 'true' } : OPTIONS,
-      children: nodes.map(n => ({
-        id: n.id,
-        width: card.w,
-        height: card.h,
-        ...(layer && {
-          layoutOptions: { 'elk.partitioning.partition': String(layer.get(n.id) ?? 0) },
-        }),
-      })),
-      edges: edges.map(e => ({ id: edgeKey(e), sources: [e.from], targets: [e.to] })),
-    });
+    laid = await Promise.race([
+      handle.elk.layout({
+        id: 'graph',
+        layoutOptions: layer ? { ...OPTIONS, 'elk.partitioning.activate': 'true' } : OPTIONS,
+        children: nodes.map(n => ({
+          id: n.id,
+          width: card.w,
+          height: card.h,
+          ...(layer && {
+            layoutOptions: { 'elk.partitioning.partition': String(layer.get(n.id) ?? 0) },
+          }),
+        })),
+        edges: edges.map(e => ({ id: edgeKey(e), sources: [e.from], targets: [e.to] })),
+      }),
+      aborted,
+    ]);
   } catch (err) {
-    resetElk();
+    if (abortLayout) handle.pending.delete(abortLayout);
+    resetElk(handle, err instanceof Error ? err : new Error(String(err)));
     throw err;
+  } finally {
+    if (abortLayout) handle.pending.delete(abortLayout);
   }
 
   const at = new Map((laid.children ?? []).map(c => [c.id, { x: c.x ?? 0, y: c.y ?? 0 }]));

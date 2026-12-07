@@ -111,6 +111,7 @@ class Parser {
   }
 
   factor(depth: number): Node {
+    if (depth > MAX_DEPTH) throw new ExprError('Nested too deeply', this.at);
     const c = this.peek();
     if (c === '') throw new ExprError('Ended early; a condition was expected', this.at);
     if (c === '!') {

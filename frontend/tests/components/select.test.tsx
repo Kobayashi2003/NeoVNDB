@@ -37,11 +37,12 @@ describe('selecting results', () => {
     const before = screen.getByText('Title 1').closest('a')!;
 
     fireEvent.click(screen.getByTitle('Select results to save them to a list'));
-    expect(screen.getAllByRole('button', { name: 'Select' })).toHaveLength(2);
+    expect(screen.getAllByRole('button', { name: /^Select Title \d+$/ })).toHaveLength(2);
     expect(screen.getByText('Title 1').closest('a')).toBe(before);
 
     fireEvent.click(screen.getByRole('button', { pressed: true }));
     // The toggle alone: the cards' boxes are gone.
+    expect(screen.queryAllByRole('button', { name: /^Select Title \d+$/ })).toHaveLength(0);
     expect(screen.getAllByRole('button', { name: 'Select' })).toHaveLength(1);
     expect(screen.getByText('Title 1').closest('a')).toBe(before);
   });

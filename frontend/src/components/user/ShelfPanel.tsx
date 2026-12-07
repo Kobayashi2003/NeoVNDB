@@ -292,6 +292,7 @@ export function ShelfPanel({
                     active={choice.selecting}
                     on={choice.chosen.includes(card.id)}
                     grid={card.grid}
+                    label={card.label}
                     onToggle={() => choice.toggle(card.id)}
                   >
                     <Mine

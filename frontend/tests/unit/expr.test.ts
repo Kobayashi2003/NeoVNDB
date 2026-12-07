@@ -59,6 +59,7 @@ describe('parse and print', () => {
 
   it('refuses a tree nested past the guard', () => {
     expect(() => parse('('.repeat(200) + 'a=1' + ')'.repeat(200))).toThrow();
+    expect(() => parse('!'.repeat(200) + 'a=1')).toThrow();
   });
 
   // A group of one, all its other parts unfinished, prints where it stands:

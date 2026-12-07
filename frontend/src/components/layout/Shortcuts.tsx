@@ -70,14 +70,19 @@ export function Shortcuts() {
         ),
       ];
       if (focusable.length === 0) return;
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-      if (e.shiftKey && document.activeElement === first) {
+      const at =
+        document.activeElement instanceof HTMLElement
+          ? focusable.indexOf(document.activeElement)
+          : -1;
+      if (at === -1) {
         e.preventDefault();
-        last.focus();
-      } else if (!e.shiftKey && document.activeElement === last) {
+        (e.shiftKey ? focusable[focusable.length - 1] : focusable[0]).focus();
+      } else if (e.shiftKey && at === 0) {
         e.preventDefault();
-        first.focus();
+        focusable[focusable.length - 1].focus();
+      } else if (!e.shiftKey && at === focusable.length - 1) {
+        e.preventDefault();
+        focusable[0].focus();
       }
     };
     document.addEventListener('keydown', onTab);

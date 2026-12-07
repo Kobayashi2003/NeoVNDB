@@ -91,10 +91,13 @@ export function CollectionButton({ id }: { id: string }) {
   /** Creates a list and adds the item to it. */
   async function create(name: string) {
     const made = await createCollection(id[0], name);
-    await addMark(made.id, id);
-    setLists(now => [...(now ?? []), { ...made, count: 1 }]);
-    setHeld(now => [...now, made.id]);
-    void refreshCollections();
+    try {
+      await addMark(made.id, id);
+      setLists(now => [...(now ?? []), { ...made, count: 1 }]);
+      setHeld(now => [...now, made.id]);
+    } finally {
+      void refreshCollections();
+    }
   }
 
   return (

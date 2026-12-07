@@ -3,7 +3,7 @@
 
 import type { UpdateBucket, UpdateItem, UpdateReason } from './api';
 import { enumLabel, VN_RELATION } from './enums';
-import { one, type Params } from './href';
+import { one, parsePositiveInt, type Params } from './href';
 import type { Collection } from './user';
 
 /** Collection types that can drive an update timeline, matching the site's
@@ -28,10 +28,8 @@ export function isTrackableType(value: string | undefined): value is TrackableTy
 export function parseUpdateScope(raw: string | undefined): UpdateScope | null {
   if (!raw) return null;
   if (isTrackableType(raw)) return { kind: 'all', source: raw };
-  if (/^\d+$/.test(raw)) {
-    const id = Number(raw);
-    if (Number.isSafeInteger(id) && id >= 1) return { kind: 'list', id };
-  }
+  const id = parsePositiveInt(raw);
+  if (id !== null) return { kind: 'list', id };
   return null;
 }
 

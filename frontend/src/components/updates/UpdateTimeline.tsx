@@ -346,8 +346,12 @@ export function UpdateTimeline({
         emitBucketForIndex(clamped);
 
         const root = rootRef.current;
-        if (root && chunks.get(targetChunk)?.status === 'ready') {
-          const landing = findLandingElement(root, clamped);
+        const targetState = chunks.get(targetChunk);
+        if (root && targetState?.status === 'ready') {
+          const fallbackOffset = targetState.entries[0]?.index;
+          const landing =
+            findLandingElement(root, clamped) ??
+            (fallbackOffset !== undefined ? findLandingElement(root, fallbackOffset) : null);
           if (landing) {
             const rect = landing.getBoundingClientRect();
             const { scroller, clearance } = scrollMetrics(root, controlsBarRef.current);
@@ -359,12 +363,18 @@ export function UpdateTimeline({
             captureAnchor();
             return;
           }
+          // Chunk is already ready with no renderable entries (all filtered/dropped);
+          // do not strand pendingJumpRef waiting for a layout effect that won't re-run.
+          if (targetState.entries.length === 0) {
+            pendingJumpRef.current = null;
+            return;
+          }
         }
 
         pendingJumpRef.current = { offset: clamped, chunk: targetChunk };
         const nextEnd = Math.min(Math.max(0, totalChunks - 1), targetChunk + 1);
         setWindowRange([targetChunk, nextEnd]);
-        loadChunk(targetChunk);
+        loadChunk(targetChunk, targetState?.status === 'error');
         if (nextEnd > targetChunk && clamped % CHUNK_SIZE >= CHUNK_SIZE - 4) {
           loadChunk(nextEnd);
         }
