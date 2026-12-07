@@ -9,18 +9,20 @@ import (
 )
 
 // GraphOpts bounds one walk; the ceilings come from configuration. Relation
-// graphs need bounds: sequels, fandiscs and shared settings chain into large
-// components (Ever17's has ~1,900 nodes), so the walk stops at a depth, as
-// vndb's view does, and reports whether it cut anything.
+// graphs need bounds: unofficial crossover links chain into large components
+// (~2,000 titles), and even official series can run deep, so the walk stops at
+// a depth (and optional node ceiling) and reports whether it cut anything.
 type GraphOpts struct {
-	Depth    int
-	MaxDepth int
-	MaxNodes int
+	Depth      int
+	MaxDepth   int
+	MaxNodes   int
+	Unofficial bool
 }
 
 type Graph struct {
-	Root  string `json:"root"`
-	Depth int    `json:"depth"`
+	Root       string `json:"root"`
+	Depth      int    `json:"depth"`
+	Unofficial bool   `json:"unofficial"`
 	// MaxDepth is the deepest walk this server allows, so a client can offer
 	// every depth there is; Reach is the deepest step any returned title sits at.
 	MaxDepth int `json:"max_depth"`
@@ -59,7 +61,9 @@ type GraphEdge struct {
 }
 
 // RelationGraph walks outward from one VN and returns what a graph needs to be
-// drawn. Truncated says the component continues past what was returned.
+// drawn. By default only official relations are followed; opt.Unofficial opts
+// into unofficial ones. Truncated says the component continues past what was
+// returned.
 func (r *Resolver) RelationGraph(ctx context.Context, rawID string, opt GraphOpts) (*Graph, error) {
 	root, err := vndb.ParseID(vndb.TypeVN, rawID)
 	if err != nil {
@@ -72,37 +76,40 @@ func (r *Resolver) RelationGraph(ctx context.Context, rawID string, opt GraphOpt
 	if opt.MaxDepth > 0 && depth > opt.MaxDepth {
 		return nil, query.BadRequest("depth may not exceed %d", opt.MaxDepth)
 	}
+	opt.Depth = depth
 
-	// One layer beyond the requested depth is walked, purely so the answer can
-	// distinguish "the component ends here" from "there is more".
-	rows, err := r.q.VNRelationGraph(ctx, gen.VNRelationGraphParams{
-		Root: root, MaxDepth: int32(depth + 1),
-	})
+	edgesOf := func(ids []int32) ([]gen.VnRelation, error) {
+		return r.q.VNGraphEdges(ctx, gen.VNGraphEdgesParams{
+			Ids:        ids,
+			Unofficial: opt.Unofficial,
+		})
+	}
+	neighboursOf := func(ids []int32) ([]int32, error) {
+		return r.q.VNRelationNeighbours(ctx, gen.VNRelationNeighboursParams{
+			Ids:        ids,
+			Unofficial: opt.Unofficial,
+		})
+	}
+	unwithheld := func(ids []int32) ([]int32, error) {
+		return query.Unwithheld(ctx, vndb.TypeVN, ids)
+	}
+
+	w, err := traverse(root, opt, edgesOf, neighboursOf, unwithheld)
 	if err != nil {
 		return nil, err
 	}
-	if rows, err = unmasked(ctx, root, rows); err != nil {
-		return nil, err
-	}
 
-	w := walk(root, rows, depth, opt.MaxNodes)
-	deepest, err := deepestUseful(root, opt, func(ids []int32) ([]int32, error) {
-		near, err := r.q.VNRelationNeighbours(ctx, ids)
-		if err != nil {
-			return nil, err
-		}
-		return query.Unwithheld(ctx, vndb.TypeVN, near)
-	})
-	if err != nil {
-		return nil, err
-	}
 	graph := &Graph{
-		Root: vndb.FormatID(vndb.TypeVN, root), Depth: depth, MaxDepth: opt.MaxDepth,
-		Truncated: w.truncated, Capped: w.capped, Deepest: deepest,
+		Root:       vndb.FormatID(vndb.TypeVN, root),
+		Depth:      depth,
+		Unofficial: opt.Unofficial,
+		MaxDepth:   opt.MaxDepth,
+		Truncated:  w.truncated,
+		Capped:     w.capped,
+		Deepest:    w.deepest,
 		// A title with no relations has none, which is [] and not null.
 		Edges: []GraphEdge{},
 	}
-	included, depthOf := w.included, w.depthOf
 
 	for _, e := range w.kept {
 		graph.Edges = append(graph.Edges, GraphEdge{
@@ -113,8 +120,8 @@ func (r *Resolver) RelationGraph(ctx context.Context, rawID string, opt GraphOpt
 		})
 	}
 
-	ids := make([]int32, 0, len(included))
-	for id := range included {
+	ids := make([]int32, 0, len(w.included))
+	for id := range w.included {
 		ids = append(ids, id)
 	}
 	nodes, err := r.q.VNGraphNodes(ctx, ids)
@@ -127,7 +134,7 @@ func (r *Resolver) RelationGraph(ctx context.Context, rawID string, opt GraphOpt
 			ID:        vndb.FormatID(vndb.TypeVN, n.ID),
 			Released:  vndb.FormatReleased(n.CReleased),
 			Lang:      n.Olang,
-			Depth:     depthOf[n.ID],
+			Depth:     w.depthOf[n.ID],
 			Devstatus: n.Devstatus,
 			Rating:    tenths(n.CRating),
 		}
@@ -152,136 +159,168 @@ func (r *Resolver) RelationGraph(ctx context.Context, rawID string, opt GraphOpt
 	return graph, nil
 }
 
-// unmasked keeps the rows a masked reader may see: none touching a withheld
-// title, and none beyond what only such a title joined to the root. Depths
-// are walked again from the root over what is left, since the shortest way to
-// a title may have run through one taken out. Unmasked, rows pass as they are.
-func unmasked(ctx context.Context, root int32, rows []gen.VNRelationGraphRow) ([]gen.VNRelationGraphRow, error) {
-	if query.MaskOf(ctx) == nil {
-		return rows, nil
-	}
-	ids := []int32{root}
-	for _, e := range rows {
-		ids = append(ids, e.ID, e.Vid)
-	}
-	kept, err := query.Unwithheld(ctx, vndb.TypeVN, ids)
-	if err != nil {
-		return nil, err
-	}
-	shown := make(map[int32]bool, len(kept))
-	for _, id := range kept {
-		shown[id] = true
-	}
-	if !shown[root] {
-		return nil, query.BadRequest("%s is not shown in all-ages mode", vndb.FormatID(vndb.TypeVN, root))
-	}
-
-	from := map[int32][]gen.VNRelationGraphRow{}
-	for _, e := range rows {
-		if shown[e.ID] && shown[e.Vid] {
-			from[e.ID] = append(from[e.ID], e)
-		}
-	}
-	depth := map[int32]int32{root: 0}
-	queue := []int32{root}
-	var out []gen.VNRelationGraphRow
-	for len(queue) > 0 {
-		id := queue[0]
-		queue = queue[1:]
-		for _, e := range from[id] {
-			e.Depth = depth[id]
-			out = append(out, e)
-			if _, seen := depth[e.Vid]; !seen {
-				depth[e.Vid] = depth[id] + 1
-				queue = append(queue, e.Vid)
-			}
-		}
-	}
-	return out, nil
-}
-
-// deepestUseful walks out from root one layer at a time, as titles rather than
-// edges, so even a component of thousands costs one query per layer. It stops
-// where the component ends, at MaxDepth, or once the titles so far fill the
-// node ceiling: a graph that deep is already capped, and deeper adds nothing.
-func deepestUseful(root int32, opt GraphOpts, next func([]int32) ([]int32, error)) (int, error) {
-	seen := map[int32]bool{root: true}
-	layer := []int32{root}
-	depth := 0
-	for {
-		if opt.MaxDepth > 0 && depth >= opt.MaxDepth || opt.MaxNodes > 0 && len(seen) >= opt.MaxNodes {
-			break
-		}
-		near, err := next(layer)
-		if err != nil {
-			return 0, err
-		}
-		layer = nil
-		for _, id := range near {
-			if !seen[id] {
-				seen[id] = true
-				layer = append(layer, id)
-			}
-		}
-		if len(layer) == 0 {
-			break
-		}
-		depth++
-	}
-	// A title with no relations still draws as a graph of one step.
-	return max(depth, 1), nil
-}
-
-// walked is what one depth of a graph keeps of the rows walked for it.
-type walked struct {
-	kept      []gen.VNRelationGraphRow
+// traversal is the pure BFS outcome for one graph request.
+type traversal struct {
+	kept      []gen.VnRelation
 	included  map[int32]bool
 	depthOf   map[int32]int
 	truncated bool
 	capped    bool
+	deepest   int
 }
 
-// walk keeps the edges a graph of this depth shows, from rows that run one
-// layer deeper, stopping at maxNodes titles (0: no ceiling).
-func walk(root int32, rows []gen.VNRelationGraphRow, depth, maxNodes int) walked {
-	// A row's depth is that of its edge's source, and a node can be reached by
-	// several paths, so the shortest one wins.
-	w := walked{included: map[int32]bool{root: true}, depthOf: map[int32]int{root: 0}}
-	for _, e := range rows {
-		d := int(e.Depth)
-		if cur, seen := w.depthOf[e.ID]; !seen || d < cur {
-			w.depthOf[e.ID] = d
-		}
+// traverse walks outward from root one disjoint layer at a time so each title
+// is visited at most once (avoiding the row blowup of a recursive CTE over
+// cyclic edges). Layers 0..opt.Depth collect every edge whose endpoints both
+// sit inside the returned graph -- including sibling edges between titles on
+// the boundary layer -- and record any unwithheld target beyond opt.Depth so
+// the lighter neighbours-only phase can finish computing deepest over the exact
+// same official/all-ages edge set.
+func traverse(
+	root int32,
+	opt GraphOpts,
+	edgesOf func([]int32) ([]gen.VnRelation, error),
+	neighboursOf func([]int32) ([]int32, error),
+	unwithheld func([]int32) ([]int32, error),
+) (traversal, error) {
+	keptRoot, err := unwithheld([]int32{root})
+	if err != nil {
+		return traversal{}, err
+	}
+	if len(keptRoot) == 0 {
+		return traversal{}, query.BadRequest("%s is not shown in all-ages mode", vndb.FormatID(vndb.TypeVN, root))
 	}
 
-	for _, e := range rows {
-		if w.depthOf[e.ID] >= depth {
-			continue // its target would sit past the boundary
-		}
-		// The walk reaches a title again at every depth a path leads back to
-		// it, each time with all its edges; only the shortest way in counts.
-		if int(e.Depth) != w.depthOf[e.ID] {
-			continue
-		}
-		if !w.included[e.Vid] && maxNodes > 0 && len(w.included) >= maxNodes {
-			w.truncated = true
-			w.capped = true
-			continue
-		}
-		w.included[e.Vid] = true
-		if _, seen := w.depthOf[e.Vid]; !seen {
-			w.depthOf[e.Vid] = w.depthOf[e.ID] + 1
-		}
-		w.kept = append(w.kept, e)
+	depth := opt.Depth
+	if depth < 1 {
+		depth = 1
 	}
 
-	// Anything the boundary points at but that did not make the cut is what
-	// "truncated" means, rather than inferring it from the depth alone.
-	for _, e := range rows {
-		if w.included[e.ID] && !w.included[e.Vid] {
-			w.truncated = true
+	t := traversal{
+		included: map[int32]bool{root: true},
+		depthOf:  map[int32]int{root: 0},
+	}
+	frontier := []int32{root}
+	var beyond []int32
+	beyondSeen := map[int32]bool{}
+
+	for d := 0; d <= depth && len(frontier) > 0; d++ {
+		edges, err := edgesOf(frontier)
+		if err != nil {
+			return traversal{}, err
+		}
+		if len(edges) == 0 {
+			frontier = nil
 			break
 		}
+
+		// Check all candidate targets against the all-ages mask once per layer.
+		cand := make([]int32, 0, len(edges))
+		seenCand := make(map[int32]bool, len(edges))
+		for _, e := range edges {
+			if !seenCand[e.Vid] {
+				seenCand[e.Vid] = true
+				cand = append(cand, e.Vid)
+			}
+		}
+		allowedList, err := unwithheld(cand)
+		if err != nil {
+			return traversal{}, err
+		}
+		allowed := make(map[int32]bool, len(allowedList))
+		for _, id := range allowedList {
+			allowed[id] = true
+		}
+
+		var next []int32
+		for _, e := range edges {
+			if !allowed[e.Vid] {
+				continue
+			}
+			// Keep every edge pointing to an already-included title (earlier
+			// layer, same layer, or added earlier in this step), including
+			// sibling edges between titles sitting on the boundary layer.
+			if t.included[e.Vid] {
+				t.kept = append(t.kept, e)
+				continue
+			}
+			if d == depth {
+				t.truncated = true
+				if opt.MaxNodes > 0 && len(t.included) >= opt.MaxNodes {
+					t.capped = true
+				}
+				if !beyondSeen[e.Vid] {
+					beyondSeen[e.Vid] = true
+					beyond = append(beyond, e.Vid)
+				}
+				continue
+			}
+			if opt.MaxNodes > 0 && len(t.included) >= opt.MaxNodes {
+				t.truncated = true
+				t.capped = true
+				continue
+			}
+			t.included[e.Vid] = true
+			t.depthOf[e.Vid] = d + 1
+			next = append(next, e.Vid)
+			t.kept = append(t.kept, e)
+		}
+		if len(next) > 0 {
+			t.deepest = d + 1
+		}
+		frontier = next
 	}
-	return w
+
+	// Continue past `depth` fetching only neighbour ids to find `deepest`:
+	// where the component ends, or sooner where MaxDepth or MaxNodes stops it.
+	if len(beyond) > 0 {
+		seen := make(map[int32]bool, len(t.included)+len(beyond))
+		for id := range t.included {
+			seen[id] = true
+		}
+		layer := beyond
+		d := depth
+		for len(layer) > 0 {
+			if (opt.MaxDepth > 0 && d >= opt.MaxDepth) || (opt.MaxNodes > 0 && len(seen) >= opt.MaxNodes) {
+				break
+			}
+			for _, id := range layer {
+				seen[id] = true
+			}
+			d++
+			t.deepest = d
+			if (opt.MaxDepth > 0 && d >= opt.MaxDepth) || (opt.MaxNodes > 0 && len(seen) >= opt.MaxNodes) {
+				break
+			}
+			near, err := neighboursOf(layer)
+			if err != nil {
+				return traversal{}, err
+			}
+			unseen := make([]int32, 0, len(near))
+			seenUnseen := make(map[int32]bool, len(near))
+			for _, id := range near {
+				if !seen[id] && !seenUnseen[id] {
+					seenUnseen[id] = true
+					unseen = append(unseen, id)
+				}
+			}
+			if len(unseen) == 0 {
+				break
+			}
+			allowedList, err := unwithheld(unseen)
+			if err != nil {
+				return traversal{}, err
+			}
+			layer = layer[:0]
+			for _, id := range allowedList {
+				if !seen[id] {
+					layer = append(layer, id)
+				}
+			}
+		}
+	}
+
+	// A title with no relations still draws as a graph of one step.
+	t.deepest = max(t.deepest, 1)
+	return t, nil
 }

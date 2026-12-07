@@ -320,8 +320,11 @@ export async function linkSites(): Promise<LinkSite[]> {
   return (await get<{ results: LinkSite[] }>('/meta/extlinks', {})).results;
 }
 
-export async function relationGraph<T>(id: string, depth: number): Promise<T> {
-  return get<T>(`/vn/${id}/relations`, { depth: String(depth) });
+export async function relationGraph<T>(id: string, depth: number, unofficial = false): Promise<T> {
+  return get<T>(`/vn/${id}/relations`, {
+    depth: String(depth),
+    ...(unofficial ? { unofficial: 'true' } : {}),
+  });
 }
 
 export interface UpdatesRequest {

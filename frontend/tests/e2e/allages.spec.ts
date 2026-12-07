@@ -37,6 +37,14 @@ test('a held-back entry says so to a guest, and is there for a member', async ({
     'href',
     `/login?next=${encodeURIComponent(WITHHELD)}`,
   );
+  // A withheld relation graph preserves its query parameters across sign-in.
+  const withheldGraph = `${WITHHELD}/rg?depth=4&unofficial=1`;
+  await guest.goto(withheldGraph);
+  await expect(guest.getByRole('heading', { name: 'Not shown in all-ages mode' })).toBeVisible();
+  await expect(guest.getByRole('main').getByRole('link', { name: 'Sign in' })).toHaveAttribute(
+    'href',
+    `/login?next=${encodeURIComponent(withheldGraph)}`,
+  );
   // An address that names nothing is still not found.
   await guest.goto('/v99999999');
   await expect(guest.getByRole('heading', { name: 'Nothing here' })).toBeVisible();

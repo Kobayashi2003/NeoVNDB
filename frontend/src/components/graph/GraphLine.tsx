@@ -53,8 +53,13 @@ export function GraphLine({ id, data, style, markerEnd }: EdgeProps<Line>) {
     setViewport({ x: p.vx + dx, y: p.vy + dy, zoom: getViewport().zoom });
   };
   const up = (e: PointerEvent<SVGPathElement>) => {
-    e.currentTarget.releasePointerCapture(e.pointerId);
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    }
     if (press.current && !press.current.moved) pick(id);
+    press.current = null;
+  };
+  const cancel = () => {
     press.current = null;
   };
 
@@ -71,6 +76,7 @@ export function GraphLine({ id, data, style, markerEnd }: EdgeProps<Line>) {
         onPointerDown={down}
         onPointerMove={move}
         onPointerUp={up}
+        onPointerCancel={cancel}
       />
       {data?.showLabel && (
         <EdgeLabelRenderer>

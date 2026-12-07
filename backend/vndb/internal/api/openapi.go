@@ -45,9 +45,13 @@ func (s *Server) openapi(w http.ResponseWriter, r *http.Request) {
 		paths["/"+name] = map[string]any{"get": listOperation(name, d, s.limits)}
 	}
 	paths["/vn/{id}/relations"] = map[string]any{"get": map[string]any{
-		"summary":    "The relation graph around one visual novel",
-		"parameters": []any{pathParam("id", "A visual novel id, v17")},
-		"responses":  ok("Nodes and edges"),
+		"summary": "The relation graph around one visual novel",
+		"parameters": []any{
+			pathParam("id", "A visual novel id, v17"),
+			intParam("depth", fmt.Sprintf("Steps out from the title (default %d)", s.cfg.GraphDepth), 1, s.cfg.MaxGraphDepth),
+			queryParam("unofficial", "true to include relations vndb marks unofficial (default false)"),
+		},
+		"responses": ok("Nodes and edges"),
 	}}
 	paths["/facets/{type}/{filter}"] = map[string]any{"get": map[string]any{
 		"summary": "How many rows each value of one filter would leave, under the rest of the query",

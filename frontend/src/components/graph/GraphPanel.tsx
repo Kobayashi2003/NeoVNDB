@@ -85,6 +85,7 @@ export function GraphPanel({
       <div>{heading}</div>
       <div className="flex items-center gap-1 border-t border-white/5 p-1.5">
         <button
+          type="button"
           onClick={() => setOpen(!open)}
           aria-expanded={open}
           className="flex flex-1 items-center gap-2 rounded-lg px-2 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-white/10"
@@ -111,6 +112,7 @@ export function GraphPanel({
               <ZoomIn />
             </Tool>
             <button
+              type="button"
               onClick={onPath}
               aria-pressed={choosing}
               title="Pick two titles to see every way they connect"
@@ -130,13 +132,14 @@ export function GraphPanel({
             {SWITCHES.map(s => (
               <button
                 key={s.key}
+                type="button"
                 role="switch"
                 aria-checked={switches[s.key]}
                 title={s.hint}
                 onClick={() => onSwitch(s.key)}
                 className={cn(
                   'flex items-center justify-between gap-2 rounded-md px-1 py-1 text-xs transition-colors hover:text-white',
-                  switches[s.key] ? 'text-foreground' : 'text-muted',
+                  switches[s.key] ? 'text-white' : 'text-muted',
                 )}
               >
                 {s.label}
@@ -162,8 +165,9 @@ export function GraphPanel({
             <div className="flex flex-col">
               <div className="mb-1 flex items-center justify-between">
                 <ControlLabel>Relations</ControlLabel>
-                {hidden.size > 0 && (
+                {kinds.some(([k]) => hidden.has(k)) && (
                   <button
+                    type="button"
                     onClick={onShowAll}
                     className="text-2xs text-muted transition-colors hover:text-white"
                   >
@@ -177,12 +181,13 @@ export function GraphPanel({
                 return (
                   <button
                     key={k}
+                    type="button"
                     aria-pressed={!off}
                     title={off ? 'Show these lines' : 'Hide these lines'}
                     onClick={() => onRelation(k)}
                     className={cn(
                       'flex items-center gap-2 rounded-md px-1 py-1 text-xs transition-colors hover:bg-white/5',
-                      off ? 'text-subtle' : 'text-foreground',
+                      off ? 'text-subtle' : 'text-white',
                     )}
                   >
                     <svg width="20" height="8" aria-hidden className="shrink-0">
@@ -236,6 +241,7 @@ function Tool({
 }) {
   return (
     <button
+      type="button"
       onClick={onClick}
       title={label}
       aria-label={label}

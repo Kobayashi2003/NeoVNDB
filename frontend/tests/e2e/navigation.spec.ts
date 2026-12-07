@@ -102,6 +102,20 @@ test('the relation graph lists only the steps worth taking', async ({ page }) =>
   await expect(page.getByText(/nothing further out/)).toBeVisible();
   await expect(page.getByLabel('Deepest, 5 steps out')).toHaveAttribute('aria-disabled');
 
+  // Official-only by default; toggling Unofficial updates the URL and re-walks
+  // the graph from the API so counts, steps, and drawn cards stay in sync.
+  const unofficial = page.getByRole('switch', { name: 'Unofficial' });
+  await expect(unofficial).toHaveAttribute('aria-checked', 'false');
+  const officialCount = await page.locator('.react-flow__node').count();
+  await expect(page.getByText(new RegExp(`^${officialCount} titles;`))).toBeVisible();
+  await unofficial.click();
+  await expect(page).toHaveURL(/unofficial=1/);
+  await expect(unofficial).toHaveAttribute('aria-checked', 'true');
+  await expect.poll(() => page.locator('.react-flow__node').count()).toBeGreaterThan(officialCount);
+  await unofficial.click();
+  await expect(page).not.toHaveURL(/unofficial=/);
+  await expect(page.locator('.react-flow__node')).toHaveCount(officialCount);
+
   // v84's ends three steps out: at the default two, three are offered, not a
   // stock five, and Deepest goes straight to the third.
   await page.goto('/v84/rg', { waitUntil: 'networkidle' });
@@ -110,6 +124,11 @@ test('the relation graph lists only the steps worth taking', async ({ page }) =>
   await page.getByRole('link', { name: 'Deepest, 3 steps out' }).click();
   await expect(page).toHaveURL(/depth=3/);
   await expect(steps.locator('[aria-current=page]')).toHaveText('3');
+
+  // Non-decimal / overflowing depth strings fall back to the default depth
+  // instead of forwarding a value the read API rejects with 400.
+  await page.goto('/v84/rg?depth=1e25', { waitUntil: 'networkidle' });
+  await expect(steps.locator('[aria-current=page]')).toHaveText('2');
 });
 
 test('the graph keeps every card mounted, and steps out without a warning', async ({ page }) => {

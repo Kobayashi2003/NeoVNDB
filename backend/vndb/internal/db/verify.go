@@ -80,13 +80,19 @@ func (s *Store) Verify(ctx context.Context) ([]string, error) {
 		}
 		record("search       %q matched %d row(s), seeded row among them", term, len(hits))
 
-		graph, err := q.VNRelationGraph(ctx, gen.VNRelationGraphParams{
-			Root: verifyID, MaxDepth: 2,
+		edges, err := q.VNGraphEdges(ctx, gen.VNGraphEdgesParams{
+			Ids: []int32{verifyID}, Unofficial: false,
 		})
 		if err != nil {
-			return fmt.Errorf("VNRelationGraph: %w", err)
+			return fmt.Errorf("VNGraphEdges: %w", err)
 		}
-		record("graph        recursive CTE ran, %d edge(s)", len(graph))
+		near, err := q.VNRelationNeighbours(ctx, gen.VNRelationNeighboursParams{
+			Ids: []int32{verifyID}, Unofficial: false,
+		})
+		if err != nil {
+			return fmt.Errorf("VNRelationNeighbours: %w", err)
+		}
+		record("graph        layer queries ran, %d edge(s), %d neighbour(s)", len(edges), len(near))
 
 		info, err := q.GetImportInfo(ctx)
 		if err != nil {

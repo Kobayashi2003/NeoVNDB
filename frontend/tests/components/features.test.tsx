@@ -74,6 +74,26 @@ describe('GraphPanel', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Show this title' }));
     expect(calls.onLocate).toHaveBeenCalledOnce();
     expect(screen.getByText(/showing 12 of 17/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Show all' })).toBeInTheDocument();
+  });
+
+  it('hides Show all when hidden contains only relations absent from the current graph', async () => {
+    render(
+      <GraphPanel
+        {...props}
+        hidden={new Set(['char'])}
+        onSwitch={vi.fn()}
+        onRelation={vi.fn()}
+        onShowAll={vi.fn()}
+        onPath={vi.fn()}
+        onLocate={vi.fn()}
+        onFit={vi.fn()}
+        onZoomIn={vi.fn()}
+        onZoomOut={vi.fn()}
+      />,
+    );
+    await userEvent.click(screen.getByRole('button', { name: /view/i }));
+    expect(screen.queryByRole('button', { name: 'Show all' })).not.toBeInTheDocument();
   });
 });
 

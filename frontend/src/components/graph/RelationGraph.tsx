@@ -25,11 +25,13 @@ import { display } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { still } from '@/lib/viewTransitions';
 import { floating } from '@/components/ui/Surface';
+import { useNavigate } from '@/hooks/useNavigate';
 import { usePrefs } from '@/hooks/usePrefs';
 import {
   directOnly,
   isSymmetric,
   pathUnion,
+  relationCounts,
   subgraph,
   tidyEdges,
   type RelationGraph as Graph,
@@ -50,23 +52,48 @@ type Focus =
   | { kind: 'path'; edges: Set<string>; ends: [string, string] };
 
 /** `heading` is the page's title block, shown at the top of the floating card. */
-export function RelationGraph({ graph, heading }: { graph: Graph; heading: React.ReactNode }) {
+export function RelationGraph({
+  graph,
+  heading,
+  unofficial = false,
+  unofficialHref,
+}: {
+  graph: Graph;
+  heading: React.ReactNode;
+  unofficial?: boolean;
+  unofficialHref?: string;
+}) {
   return (
     <ReactFlowProvider>
-      <Canvas graph={graph} heading={heading} />
+      <Canvas
+        graph={graph}
+        heading={heading}
+        unofficial={unofficial}
+        unofficialHref={unofficialHref}
+      />
     </ReactFlowProvider>
   );
 }
 
-function Canvas({ graph, heading }: { graph: Graph; heading: React.ReactNode }) {
+function Canvas({
+  graph,
+  heading,
+  unofficial,
+  unofficialHref,
+}: {
+  graph: Graph;
+  heading: React.ReactNode;
+  unofficial: boolean;
+  unofficialHref?: string;
+}) {
   const { original, graphCovers, graphYears, graphOverview, set } = usePrefs();
+  const navigate = useNavigate();
   const flow = useReactFlow();
   const all = useMemo(() => tidyEdges(graph.edges), [graph]);
 
   const [hidden, setHidden] = useState<Set<string>>(() => new Set());
   const [labels, setLabels] = useState(true);
   const [direct, setDirect] = useState(false);
-  const [unofficial, setUnofficial] = useState(false);
   const [focus, setFocus] = useState<Focus | null>(null);
   const [choosing, setChoosing] = useState(false);
   const [start, setStart] = useState<string | null>(null);
@@ -76,19 +103,27 @@ function Canvas({ graph, heading }: { graph: Graph; heading: React.ReactNode }) 
   const [laid, setLaid] = useState<Laid | null>(null);
   const [failed, setFailed] = useState(false);
 
+  // Reachable from root under the current official/unofficial boundary, before
+  // per-relation hides: the legend counts only lines that can actually appear
+  // on the canvas, while still showing what a hidden relation hides.
+  const reachable = useMemo(
+    () => subgraph(graph, all, e => unofficial || e.official),
+    [graph, all, unofficial],
+  );
+  const kinds = useMemo(
+    () => relationCounts((direct ? directOnly(graph.root, reachable) : reachable).edges),
+    [graph.root, reachable, direct],
+  );
   const part = useMemo(() => {
-    const kept = subgraph(graph, all, e => !hidden.has(e.relation) && (unofficial || e.official));
+    const kept = subgraph(graph, reachable.edges, e => !hidden.has(e.relation));
     return direct ? directOnly(graph.root, kept) : kept;
-  }, [graph, all, hidden, unofficial, direct]);
+  }, [graph, reachable.edges, hidden, direct]);
 
-  // Counted over the whole graph, so a hidden relation still says what it hides.
-  const kinds = useMemo(() => {
-    const count = new Map<string, number>();
-    for (const e of all) {
-      if (unofficial || e.official) count.set(e.relation, (count.get(e.relation) ?? 0) + 1);
-    }
-    return [...count].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
-  }, [all, unofficial]);
+  // Drop a picked path start if a depth or filter change removed it from view.
+  const activeStart = useMemo(
+    () => (start && part.nodes.some(n => n.id === start) ? start : null),
+    [start, part.nodes],
+  );
 
   // ELK is loaded with the first layout rather than with the page; the last
   // layout stays up while the next is worked out.
@@ -165,12 +200,12 @@ function Canvas({ graph, heading }: { graph: Graph; heading: React.ReactNode }) 
           covers: laid!.covers,
           size: laid!.card,
           dim: !!lit && !lit.nodes.has(n.node.id),
-          picked: n.node.id === start,
+          picked: n.node.id === activeStart,
           pulse: pulse > 0 && n.node.id === graph.root,
           choosing,
         },
       })),
-    [laid, graph.root, lit, start, pulse, choosing],
+    [laid, graph.root, lit, activeStart, pulse, choosing],
   );
 
   const edges = useMemo<Line[]>(
@@ -258,15 +293,15 @@ function Canvas({ graph, heading }: { graph: Graph; heading: React.ReactNode }) 
 
   const onNodeClick: NodeMouseHandler<CardNode> = (_, n) => {
     if (!choosing) return;
-    if (!start || start === n.id) {
-      setStart(start ? null : n.id);
-      setNote(start ? 'Pick where the path starts.' : 'Now pick where it ends.');
+    if (!activeStart || activeStart === n.id) {
+      setStart(activeStart ? null : n.id);
+      setNote(activeStart ? 'Pick where the path starts.' : 'Now pick where it ends.');
       return;
     }
-    const found = pathUnion(part.edges, start, n.id);
+    const found = pathUnion(part.edges, activeStart, n.id);
     stopChoosing();
     if (found) {
-      setFocus({ kind: 'path', edges: found.edges, ends: [start, n.id] });
+      setFocus({ kind: 'path', edges: found.edges, ends: [activeStart, n.id] });
       setNote(null);
     } else {
       setNote('Those two are not connected by the lines shown.');
@@ -308,7 +343,7 @@ function Canvas({ graph, heading }: { graph: Graph; heading: React.ReactNode }) 
     else if (key === 'overview') set({ graphOverview: !graphOverview });
     else if (key === 'labels') setLabels(!labels);
     else if (key === 'direct') setDirect(!direct);
-    else setUnofficial(!unofficial);
+    else if (unofficialHref) navigate.push(unofficialHref);
   };
 
   const toggleRelation = (relation: string) => {
@@ -321,7 +356,10 @@ function Canvas({ graph, heading }: { graph: Graph; heading: React.ReactNode }) 
     const n = graph.nodes.find(x => x.id === id);
     return n ? display(n.title, n.original, original) || id : id;
   };
-  const status = note ?? (lit && focus ? describe(focus, laid, titleOf) : null);
+  const status =
+    note ??
+    (failed && laid ? 'The graph could not be laid out.' : null) ??
+    (lit && focus ? describe(focus, laid, titleOf) : null);
 
   return (
     // Still across a change of depth: the new graph arrives by its own
@@ -389,11 +427,12 @@ function Canvas({ graph, heading }: { graph: Graph; heading: React.ReactNode }) 
               <div
                 role="status"
                 className={floating(
-                  'flex max-w-[min(32rem,calc(100vw-2rem))] items-center gap-2 rounded-full py-1.5 pl-4 pr-1.5 text-xs text-foreground animate-slide-up-fade',
+                  'flex max-w-[min(32rem,calc(100vw-2rem))] items-center gap-2 rounded-full py-1.5 pl-4 pr-1.5 text-xs text-white animate-slide-up-fade',
                 )}
               >
                 <span className="truncate">{status}</span>
                 <button
+                  type="button"
                   onClick={letGo}
                   aria-label="Clear"
                   className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-muted transition-colors hover:bg-white/10 hover:text-white"

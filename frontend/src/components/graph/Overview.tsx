@@ -134,7 +134,12 @@ export function Overview({
       onPointerMove={e => dragging.current && goTo(e)}
       onPointerUp={e => {
         dragging.current = false;
-        e.currentTarget.releasePointerCapture(e.pointerId);
+        if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+          e.currentTarget.releasePointerCapture(e.pointerId);
+        }
+      }}
+      onPointerCancel={() => {
+        dragging.current = false;
       }}
     >
       {drawing}

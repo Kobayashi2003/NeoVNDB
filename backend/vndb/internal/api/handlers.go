@@ -263,23 +263,38 @@ func (s *Server) relationGraph(w http.ResponseWriter, r *http.Request) {
 	depth := s.cfg.GraphDepth
 	if raw := r.URL.Query().Get("depth"); raw != "" {
 		n, err := strconv.Atoi(raw)
-		if err != nil {
-			fail(w, http.StatusBadRequest, "depth must be a number")
+		if err != nil || n < 1 {
+			fail(w, http.StatusBadRequest, "depth must be a positive number")
 			return
 		}
 		depth = n
+	}
+
+	unofficial := false
+	if raw := r.URL.Query().Get("unofficial"); raw != "" {
+		switch raw {
+		case "true", "1":
+			unofficial = true
+		case "false", "0":
+			unofficial = false
+		default:
+			fail(w, http.StatusBadRequest, "unofficial must be true or false")
+			return
+		}
 	}
 
 	ctx, cancel := s.withTimeout(r.Context())
 	defer cancel()
 
 	opts := vn.GraphOpts{
-		Depth:    depth,
-		MaxDepth: s.cfg.MaxGraphDepth,
-		MaxNodes: s.cfg.MaxGraphNodes,
+		Depth:      depth,
+		MaxDepth:   s.cfg.MaxGraphDepth,
+		MaxNodes:   s.cfg.MaxGraphNodes,
+		Unofficial: unofficial,
 	}
 	key := cache.Key(s.gen.current(ctx), "graph", r.PathValue("id"),
-		strconv.Itoa(opts.Depth), strconv.Itoa(opts.MaxDepth), strconv.Itoa(opts.MaxNodes))
+		strconv.Itoa(opts.Depth), strconv.Itoa(opts.MaxDepth), strconv.Itoa(opts.MaxNodes),
+		strconv.FormatBool(opts.Unofficial))
 	s.cached(ctx, w, key, "relation graph", func() (any, error) {
 		return resolver.RelationGraph(ctx, r.PathValue("id"), opts)
 	})

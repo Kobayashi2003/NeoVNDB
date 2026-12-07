@@ -26,19 +26,23 @@ export default async function RelationGraphPage({ params, searchParams }: PagePr
   const query = await searchParams;
   if (idType(slug) !== 'v') notFound();
 
-  const asked = Number(one(query, 'depth'));
-  const depth = Number.isInteger(asked) && asked >= 1 ? asked : DEFAULT_DEPTH;
+  const rawDepth = one(query, 'depth');
+  const asked = rawDepth && /^\d+$/.test(rawDepth) ? Number(rawDepth) : NaN;
+  const depth =
+    Number.isSafeInteger(asked) && asked >= 1 && asked <= 2_147_483_647 ? asked : DEFAULT_DEPTH;
+  const rawUnofficial = one(query, 'unofficial');
+  const unofficial = rawUnofficial === '1' || rawUnofficial === 'true';
 
   const vn = await byId<{ title: string | null; alttitle: string | null }>(
     'vn',
     slug,
     'title,alttitle',
   );
-  if (!vn) return missing('vn', slug, 'title,alttitle', `/${slug}/rg`);
+  if (!vn) return missing('vn', slug, 'title,alttitle', withParams(`/${slug}/rg`, query, {}));
 
   let graph: Graph;
   try {
-    graph = await relationGraph<Graph>(slug, depth);
+    graph = await relationGraph<Graph>(slug, depth, unofficial);
   } catch (e) {
     // A graph the API refused to draw is not a missing page; say which it is.
     const why = e instanceof ApiError && e.status === 400 ? e.message : 'Something went wrong.';
@@ -62,6 +66,10 @@ export default async function RelationGraphPage({ params, searchParams }: PagePr
     );
   }
 
+  const unofficialHref = withParams(`/${slug}/rg`, query, {
+    unofficial: unofficial ? null : '1',
+  });
+
   // The canvas takes all of the window under the site header and the heading
   // floats on it, in the same card as the controls: a strip above it would be
   // a second header, out of line with the first.
@@ -69,6 +77,8 @@ export default async function RelationGraphPage({ params, searchParams }: PagePr
     <main className="h-[calc(100dvh-var(--header-h))]">
       <RelationGraph
         graph={graph}
+        unofficial={unofficial}
+        unofficialHref={unofficialHref}
         heading={
           <div className="flex flex-col gap-2 p-3">
             <Back id={slug} />

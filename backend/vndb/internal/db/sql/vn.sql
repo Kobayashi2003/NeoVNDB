@@ -54,28 +54,22 @@ SELECT id, vid, score
  WHERE id = ANY(@ids::int[])
  ORDER BY id, score DESC, vid;
 
--- name: VNRelationGraph :many
--- The connected component reachable from one VN, breadth-first and capped.
--- Edges are stored in both directions, so following one is enough to reach the
--- whole component -- which for a long-running series runs to a couple of
--- thousand titles, hence the depth limit.
-WITH RECURSIVE walk(id, depth) AS (
-        SELECT @root::int, 0
-    UNION
-        SELECT r.vid, w.depth + 1
-          FROM vn_relations r
-          JOIN walk w ON r.id = w.id
-         WHERE w.depth < @max_depth::int
-)
-SELECT r.id, r.vid, r.relation, r.official, w.depth
-  FROM walk w
-  JOIN vn_relations r ON r.id = w.id
- ORDER BY w.depth, r.id, r.vid;
+-- name: VNGraphEdges :many
+-- Outgoing relation edges for one BFS layer of a relation graph, ordered
+-- deterministically so hitting the node ceiling always picks the same cut.
+SELECT id, vid, relation, official
+  FROM vn_relations
+ WHERE id = ANY(@ids::int[])
+   AND (@unofficial::bool OR official)
+ ORDER BY id, vid, relation;
 
 -- name: VNRelationNeighbours :many
 -- The titles one relation away from any of these: a walk one layer at a time,
 -- for how far a component reaches without fetching its edges.
-SELECT DISTINCT vid FROM vn_relations WHERE id = ANY(@ids::int[]);
+SELECT DISTINCT vid
+  FROM vn_relations
+ WHERE id = ANY(@ids::int[])
+   AND (@unofficial::bool OR official);
 
 -- name: VNGraphNodes :many
 -- The nodes a graph draws: title in the entity's own language, the fields the
@@ -86,7 +80,8 @@ SELECT v.id, v.olang, v.c_released, v.devstatus, v.c_rating, v.c_image,
   FROM vn v
   LEFT JOIN vn_titles t ON t.id = v.id AND t.lang = v.olang
   LEFT JOIN images i ON i.kind = 'cv' AND i.num = v.c_image
- WHERE v.id = ANY(@ids::int[]);
+ WHERE v.id = ANY(@ids::int[])
+ ORDER BY v.id;
 
 -- name: GetCovers :many
 SELECT num, width, height, c_sexual_avg, c_violence_avg, c_votecount

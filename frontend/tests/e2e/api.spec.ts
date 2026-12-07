@@ -31,3 +31,10 @@ test("a work's characters come main roles first", async ({ request }) => {
   expect(order.length).toBeGreaterThan(1);
   expect(order).toEqual([...order].sort((a, b) => a - b));
 });
+
+test('the relation graph rejects invalid query parameters', async ({ request }) => {
+  const badDepth = await request.get('/vndbserve/vn/v84/relations?depth=0');
+  expect(badDepth.status()).toBe(400);
+  const badUnofficial = await request.get('/vndbserve/vn/v84/relations?unofficial=maybe');
+  expect(badUnofficial.status()).toBe(400);
+});

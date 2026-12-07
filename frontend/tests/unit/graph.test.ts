@@ -4,6 +4,7 @@ import {
   edgeKey,
   midpoint,
   pathUnion,
+  relationCounts,
   roundedPath,
   simplify,
   steps,
@@ -70,6 +71,34 @@ describe('relation graph', () => {
       subgraph(graph, edges, () => true),
     );
     expect(near.nodes.map(n => n.id)).toEqual(['v1', 'v2', 'v3']);
+  });
+
+  it('counts only relations reachable from the root rather than disconnected islands', () => {
+    const graph: RelationGraph = {
+      root: 'v1',
+      depth: 4,
+      max_depth: 8,
+      reach: 4,
+      truncated: false,
+      capped: false,
+      deepest: 4,
+      nodes: ['v1', 'v2', 'v3', 'v4'].map(id => node(id)),
+      edges: [],
+    };
+    const edges = [
+      edge('v1', 'v2', 'seq', true),
+      edge('v2', 'v3', 'char', false), // unofficial bridge
+      edge('v3', 'v4', 'side', true), // official edge on disconnected island
+    ];
+    const officialOnly = subgraph(graph, edges, e => e.official);
+    expect(relationCounts(officialOnly.edges)).toEqual([['seq', 1]]);
+
+    const withUnofficial = subgraph(graph, edges, () => true);
+    expect(relationCounts(withUnofficial.edges)).toEqual([
+      ['char', 1],
+      ['seq', 1],
+      ['side', 1],
+    ]);
   });
 
   it('finds every line on some path between two titles, either way along them', () => {

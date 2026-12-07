@@ -12,8 +12,11 @@ import (
 
 	"github.com/jackc/pgx/v5/pgconn"
 
+	"github.com/kobayashi/neovndb/internal/api/query"
+	"github.com/kobayashi/neovndb/internal/api/vn"
 	"github.com/kobayashi/neovndb/internal/cache"
 	"github.com/kobayashi/neovndb/internal/config"
+	"github.com/kobayashi/neovndb/internal/vndb"
 )
 
 // A reader leaving is not a server failure, and a timeout is not a crash:
@@ -36,6 +39,30 @@ func TestCachedFailureStatus(t *testing.T) {
 		s.cached(context.Background(), w, "k", "vn", func() (any, error) { return nil, tc.err })
 		if w.Code != tc.want {
 			t.Errorf("%v: status %d, want %d", tc.err, w.Code, tc.want)
+		}
+	}
+}
+
+func TestRelationGraphParamValidation(t *testing.T) {
+	s := &Server{
+		log:       slog.New(slog.NewTextHandler(io.Discard, nil)),
+		cfg:       &config.Config{GraphDepth: 3, MaxGraphDepth: 8},
+		cache:     cache.Nop{},
+		resolvers: map[string]query.Resolver{vndb.TypeVN: &vn.Resolver{}},
+	}
+	for _, raw := range []string{
+		"/vn/v17/relations?depth=0",
+		"/vn/v17/relations?depth=-2",
+		"/vn/v17/relations?depth=abc",
+		"/vn/v17/relations?unofficial=maybe",
+		"/vn/v17/relations?unofficial=2",
+	} {
+		req := httptest.NewRequest(http.MethodGet, raw, nil)
+		req.SetPathValue("id", "v17")
+		w := httptest.NewRecorder()
+		s.relationGraph(w, req)
+		if w.Code != http.StatusBadRequest {
+			t.Errorf("%s: status %d, want 400 (%s)", raw, w.Code, w.Body.String())
 		}
 	}
 }

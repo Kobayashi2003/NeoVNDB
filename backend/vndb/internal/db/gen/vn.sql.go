@@ -471,6 +471,46 @@ func (q *Queries) VNEditionList(ctx context.Context, ids []int32) ([]VNEditionLi
 	return items, nil
 }
 
+const vNGraphEdges = `-- name: VNGraphEdges :many
+SELECT id, vid, relation, official
+  FROM vn_relations
+ WHERE id = ANY($1::int[])
+   AND ($2::bool OR official)
+ ORDER BY id, vid, relation
+`
+
+type VNGraphEdgesParams struct {
+	Ids        []int32 `db:"ids" json:"ids"`
+	Unofficial bool    `db:"unofficial" json:"unofficial"`
+}
+
+// Outgoing relation edges for one BFS layer of a relation graph, ordered
+// deterministically so hitting the node ceiling always picks the same cut.
+func (q *Queries) VNGraphEdges(ctx context.Context, arg VNGraphEdgesParams) ([]VnRelation, error) {
+	rows, err := q.db.Query(ctx, vNGraphEdges, arg.Ids, arg.Unofficial)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []VnRelation{}
+	for rows.Next() {
+		var i VnRelation
+		if err := rows.Scan(
+			&i.ID,
+			&i.Vid,
+			&i.Relation,
+			&i.Official,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const vNGraphNodes = `-- name: VNGraphNodes :many
 SELECT v.id, v.olang, v.c_released, v.devstatus, v.c_rating, v.c_image,
        t.title, t.latin,
@@ -479,6 +519,7 @@ SELECT v.id, v.olang, v.c_released, v.devstatus, v.c_rating, v.c_image,
   LEFT JOIN vn_titles t ON t.id = v.id AND t.lang = v.olang
   LEFT JOIN images i ON i.kind = 'cv' AND i.num = v.c_image
  WHERE v.id = ANY($1::int[])
+ ORDER BY v.id
 `
 
 type VNGraphNodesRow struct {
@@ -533,72 +574,22 @@ func (q *Queries) VNGraphNodes(ctx context.Context, ids []int32) ([]VNGraphNodes
 	return items, nil
 }
 
-const vNRelationGraph = `-- name: VNRelationGraph :many
-WITH RECURSIVE walk(id, depth) AS (
-        SELECT $1::int, 0
-    UNION
-        SELECT r.vid, w.depth + 1
-          FROM vn_relations r
-          JOIN walk w ON r.id = w.id
-         WHERE w.depth < $2::int
-)
-SELECT r.id, r.vid, r.relation, r.official, w.depth
-  FROM walk w
-  JOIN vn_relations r ON r.id = w.id
- ORDER BY w.depth, r.id, r.vid
-`
-
-type VNRelationGraphParams struct {
-	Root     int32 `db:"root" json:"root"`
-	MaxDepth int32 `db:"max_depth" json:"max_depth"`
-}
-
-type VNRelationGraphRow struct {
-	ID       int32  `db:"id" json:"id"`
-	Vid      int32  `db:"vid" json:"vid"`
-	Relation string `db:"relation" json:"relation"`
-	Official bool   `db:"official" json:"official"`
-	Depth    int32  `db:"depth" json:"depth"`
-}
-
-// The connected component reachable from one VN, breadth-first and capped.
-// Edges are stored in both directions, so following one is enough to reach the
-// whole component -- which for a long-running series runs to a couple of
-// thousand titles, hence the depth limit.
-func (q *Queries) VNRelationGraph(ctx context.Context, arg VNRelationGraphParams) ([]VNRelationGraphRow, error) {
-	rows, err := q.db.Query(ctx, vNRelationGraph, arg.Root, arg.MaxDepth)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []VNRelationGraphRow{}
-	for rows.Next() {
-		var i VNRelationGraphRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.Vid,
-			&i.Relation,
-			&i.Official,
-			&i.Depth,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const vNRelationNeighbours = `-- name: VNRelationNeighbours :many
-SELECT DISTINCT vid FROM vn_relations WHERE id = ANY($1::int[])
+SELECT DISTINCT vid
+  FROM vn_relations
+ WHERE id = ANY($1::int[])
+   AND ($2::bool OR official)
 `
+
+type VNRelationNeighboursParams struct {
+	Ids        []int32 `db:"ids" json:"ids"`
+	Unofficial bool    `db:"unofficial" json:"unofficial"`
+}
 
 // The titles one relation away from any of these: a walk one layer at a time,
 // for how far a component reaches without fetching its edges.
-func (q *Queries) VNRelationNeighbours(ctx context.Context, ids []int32) ([]int32, error) {
-	rows, err := q.db.Query(ctx, vNRelationNeighbours, ids)
+func (q *Queries) VNRelationNeighbours(ctx context.Context, arg VNRelationNeighboursParams) ([]int32, error) {
+	rows, err := q.db.Query(ctx, vNRelationNeighbours, arg.Ids, arg.Unofficial)
 	if err != nil {
 		return nil, err
 	}

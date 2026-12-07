@@ -29,6 +29,8 @@ export interface GraphEdge {
 export interface RelationGraph {
   root: string;
   depth: number;
+  /** Whether unofficial relations were included in the server walk. */
+  unofficial?: boolean;
   /** The deepest the API will walk; 0 when it has no ceiling. */
   max_depth: number;
   /** The deepest step any returned title sits at. */
@@ -124,6 +126,15 @@ export function subgraph(
     nodes: graph.nodes.filter(n => reached.has(n.id)),
     edges: kept.filter(e => reached.has(e.from) && reached.has(e.to)),
   };
+}
+
+/** Counts each relation kind present in `edges`, most common first. */
+export function relationCounts(edges: GraphEdge[]): [string, number][] {
+  const count = new Map<string, number>();
+  for (const e of edges) {
+    count.set(e.relation, (count.get(e.relation) ?? 0) + 1);
+  }
+  return [...count].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
 }
 
 /** The root, the titles one step from it, and the edges among them. */
