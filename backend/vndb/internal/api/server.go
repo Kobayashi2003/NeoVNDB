@@ -72,7 +72,7 @@ func NewServer(ctx context.Context, store *db.Store, log *slog.Logger, cfg *conf
 		cache:   responses,
 		gen:     &generations{store: store},
 		site:    &siteStats{bodies: map[string][]byte{}},
-		mask:    &masking{store: store, allAges: allAges, ready: map[string]bool{}},
+		mask:    &masking{store: store, allAges: allAges},
 		base:    ctx,
 	}
 	go s.keepSiteStats(ctx)
@@ -124,7 +124,7 @@ func (s *Server) Routes(admin http.Handler) http.Handler {
 	// never hit proxy URL length ceilings.
 	mux.HandleFunc("POST /updates", s.updatesHandler)
 	mux.HandleFunc("GET /{type}", s.query)
-	return recovering(s.log, logging(s.log, s.masked(mux)))
+	return logging(s.log, recovering(s.log, s.masked(mux)))
 }
 
 // Close releases what the server owns; the store is the caller's.

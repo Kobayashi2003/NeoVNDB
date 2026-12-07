@@ -181,17 +181,6 @@ func (q *Queries) TermTranslations(ctx context.Context, arg TermTranslationsPara
 	return items, nil
 }
 
-const transRevision = `-- name: TransRevision :one
-SELECT n FROM trans.revision
-`
-
-func (q *Queries) TransRevision(ctx context.Context) (int64, error) {
-	row := q.db.QueryRow(ctx, transRevision)
-	var n int64
-	err := row.Scan(&n)
-	return n, err
-}
-
 const translatableTags = `-- name: TranslatableTags :many
 SELECT id, name, description, c_items, ''::text AS group_name
   FROM tags

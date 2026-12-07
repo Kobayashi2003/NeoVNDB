@@ -22,28 +22,34 @@ func loadAliases(ctx context.Context, r *Resolver, page []gen.Staff,
 		return err
 	}
 
-	grouped := map[int32][]map[string]any{}
+	wantName, wantOrig, wantAll := sel.Has("name"), sel.Has("original"), sel.Has("aliases")
+	var grouped map[int32][]map[string]any
+	if wantAll {
+		grouped = make(map[int32][]map[string]any, len(page))
+	}
 	for _, a := range rows {
 		obj, ok := byID[a.StaffID]
 		if !ok {
 			continue
 		}
 		if a.Aid == main[a.StaffID] {
-			if sel.Has("name") {
+			if wantName {
 				obj["name"] = query.PreferLatin(a.Name, a.Latin)
 			}
-			if sel.Has("original") {
+			if wantOrig {
 				obj["original"] = query.OriginalOf(a.Name, a.Latin)
 			}
 		}
-		grouped[a.StaffID] = append(grouped[a.StaffID], map[string]any{
-			"aid":      a.Aid,
-			"name":     query.PreferLatin(a.Name, a.Latin),
-			"original": query.OriginalOf(a.Name, a.Latin),
-			"ismain":   a.IsMain,
-		})
+		if wantAll {
+			grouped[a.StaffID] = append(grouped[a.StaffID], map[string]any{
+				"aid":      a.Aid,
+				"name":     query.PreferLatin(a.Name, a.Latin),
+				"original": query.OriginalOf(a.Name, a.Latin),
+				"ismain":   a.IsMain,
+			})
+		}
 	}
-	if !sel.Has("aliases") {
+	if !wantAll {
 		return nil
 	}
 	for id, obj := range byID {

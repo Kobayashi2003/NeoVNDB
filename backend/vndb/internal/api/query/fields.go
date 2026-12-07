@@ -158,8 +158,8 @@ func add(cat *Catalog, sel *Selection, reg Registry, parts []string, full string
 }
 
 // Cost estimates the field values a response will carry, as vndb does: each
-// level's field count times its declared fan-out, summed. It prices a request
-// before running any of it.
+// level's field count times its declared fan-out, summed. Saturating arithmetic
+// ensures deep cyclic selections cannot overflow signed int past MaxCost.
 func Cost(cat *Catalog, reg Registry, sel Selection, rows int) int {
 	if rows <= 0 {
 		rows = 1
@@ -168,28 +168,36 @@ func Cost(cat *Catalog, reg Registry, sel Selection, rows int) int {
 	if sel.All {
 		for _, def := range reg {
 			if def.Kind == Column {
-				n++
+				n = satAdd(n, 1)
 			}
 		}
 	} else {
-		n += len(sel.Columns)
+		n = satAdd(n, len(sel.Columns))
 	}
 	for name, sub := range sel.Fragments {
 		def := reg[name]
-		n += Cost(cat, def.children(cat), sub, def.Num)
+		n = satAdd(n, Cost(cat, def.children(cat), sub, def.Num))
 	}
-	return n * rows
+	return satMul(n, rows)
 }
 
-// Names lists one level of field names; below that the surface is another
-// type's.
-func (r Registry) Names() []string {
-	names := make([]string, 0, len(r))
-	for name := range r {
-		names = append(names, name)
+const maxInt = int(^uint(0) >> 1)
+
+func satAdd(a, b int) int {
+	if a > maxInt-b {
+		return maxInt
 	}
-	sort.Strings(names)
-	return names
+	return a + b
+}
+
+func satMul(a, b int) int {
+	if a == 0 || b == 0 {
+		return 0
+	}
+	if a > maxInt/b {
+		return maxInt
+	}
+	return a * b
 }
 
 func contains(list []string, want string) bool {

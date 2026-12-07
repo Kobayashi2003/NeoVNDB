@@ -42,6 +42,9 @@ func TestParseRef(t *testing.T) {
 		"cv/12/0.jpg",       // there is no image zero
 		"cv/12/-5.jpg",      //
 		"cv/12/79412.jpg/x", // extra segment
+		"cv/3/3.jpg",        // single-digit shard bypasses edge cache
+		"cv/03/003.jpg",     // leading zeros bypass edge cache
+		"cv/03/+3.jpg",      // signed number bypasses edge cache
 	}
 	for _, path := range bad {
 		if got, err := ParseRef(path); err == nil {

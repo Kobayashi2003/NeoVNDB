@@ -2,6 +2,7 @@ package admin
 
 import (
 	"context"
+	"log/slog"
 	"net/http"
 
 	"github.com/kobayashi/neovndb/internal/settings"
@@ -13,18 +14,19 @@ import (
 type Images struct {
 	crawl *Job
 	live  *settings.Live[settings.Images]
+	log   *slog.Logger
 	base  context.Context
 }
 
-func NewImages(base context.Context, live *settings.Live[settings.Images], crawl *Job) *Images {
-	return &Images{crawl: crawl, live: live, base: base}
+func NewImages(base context.Context, live *settings.Live[settings.Images], log *slog.Logger, crawl *Job) *Images {
+	return &Images{crawl: crawl, live: live, log: log, base: base}
 }
 
 func (i *Images) Routes() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /admin/status", i.status)
 	mux.HandleFunc("POST /admin/crawl", i.startCrawl)
-	handleSettings(mux, i.live)
+	handleSettings(mux, i.live, i.log)
 	return mux
 }
 

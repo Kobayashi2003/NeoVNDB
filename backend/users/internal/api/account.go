@@ -160,6 +160,7 @@ func (s *Server) logout(w http.ResponseWriter, r *http.Request) {
 			s.oops(w, "ending session", err)
 			return
 		}
+		s.members.forgetToken(token)
 	}
 	auth.ClearCookie(w, s.cfg.SecureCookie)
 	w.WriteHeader(http.StatusNoContent)
@@ -170,6 +171,7 @@ func (s *Server) logoutEverywhere(w http.ResponseWriter, r *http.Request, userID
 		s.oops(w, "ending sessions", err)
 		return
 	}
+	s.members.forgetUser(userID)
 	auth.ClearCookie(w, s.cfg.SecureCookie)
 	w.WriteHeader(http.StatusNoContent)
 }
@@ -182,7 +184,7 @@ func (s *Server) whoIs(w http.ResponseWriter, r *http.Request) {
 		send(w, http.StatusOK, map[string]any{"user": nil})
 		return
 	}
-	userID, _, err := s.store.Session(r.Context(), token)
+	user, err := s.store.SessionUser(r.Context(), token)
 	if errors.Is(err, store.ErrNotFound) {
 		auth.ClearCookie(w, s.cfg.SecureCookie)
 		send(w, http.StatusOK, map[string]any{"user": nil})
@@ -192,16 +194,16 @@ func (s *Server) whoIs(w http.ResponseWriter, r *http.Request) {
 		s.oops(w, "reading session", err)
 		return
 	}
-	user, err := s.store.UserByID(r.Context(), userID)
-	if err != nil {
-		s.oops(w, "reading user", err)
-		return
-	}
 	send(w, http.StatusOK, map[string]any{"user": user})
 }
 
 func (s *Server) me(w http.ResponseWriter, r *http.Request, userID int32) {
 	user, err := s.store.UserByID(r.Context(), userID)
+	if errors.Is(err, store.ErrNotFound) {
+		auth.ClearCookie(w, s.cfg.SecureCookie)
+		fail(w, http.StatusUnauthorized, "Sign in first.")
+		return
+	}
 	if err != nil {
 		s.oops(w, "reading user", err)
 		return
@@ -235,6 +237,7 @@ func (s *Server) changePassword(w http.ResponseWriter, r *http.Request, userID i
 		s.oops(w, "saving password", err)
 		return
 	}
+	s.members.forgetUser(userID)
 	if err := s.start(w, r, userID); err != nil {
 		s.oops(w, "starting session", err)
 		return
@@ -257,6 +260,7 @@ func (s *Server) deleteAccount(w http.ResponseWriter, r *http.Request, userID in
 		s.oops(w, "deleting account", err)
 		return
 	}
+	s.members.forgetUser(userID)
 	auth.ClearCookie(w, s.cfg.SecureCookie)
 	w.WriteHeader(http.StatusNoContent)
 }
@@ -271,6 +275,11 @@ func (s *Server) confirm(w http.ResponseWriter, r *http.Request, userID int32, p
 		return false
 	}
 	hash, err := s.store.PasswordHash(r.Context(), userID)
+	if errors.Is(err, store.ErrNotFound) {
+		auth.ClearCookie(w, s.cfg.SecureCookie)
+		fail(w, http.StatusUnauthorized, "Sign in first.")
+		return false
+	}
 	if err != nil {
 		s.oops(w, "reading user", err)
 		return false

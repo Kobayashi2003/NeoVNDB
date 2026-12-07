@@ -142,22 +142,25 @@ const maskedViews = `
 // what all-ages mode shows. It reads whole tables, seconds of work, so callers
 // keep the answer for the generation rather than ask again.
 func (s *Store) SiteStats(ctx context.Context, masked bool) (*SiteStats, error) {
+	opts := pgx.TxOptions{IsoLevel: pgx.RepeatableRead}
 	if !masked {
-		return siteStats(ctx, s.pool)
+		opts.AccessMode = pgx.ReadOnly
 	}
-	tx, err := s.pool.Begin(ctx)
+	tx, err := s.pool.BeginTx(ctx, opts)
 	if err != nil {
 		return nil, err
 	}
 	defer tx.Rollback(ctx)
-	vn, err := maskedVN(ctx, tx)
-	if err != nil {
-		return nil, fmt.Errorf("stats: masking: %w", err)
+	if masked {
+		vn, err := maskedVN(ctx, tx)
+		if err != nil {
+			return nil, fmt.Errorf("stats: masking: %w", err)
+		}
+		if _, err := tx.Exec(ctx, vn+";"+maskedViews); err != nil {
+			return nil, fmt.Errorf("stats: masking: %w", err)
+		}
 	}
-	if _, err := tx.Exec(ctx, vn+";"+maskedViews); err != nil {
-		return nil, fmt.Errorf("stats: masking: %w", err)
-	}
-	return siteStats(ctx, tx)
+	return siteStats(ctx, tx, masked)
 }
 
 // vnShown are vn's columns that vn_allages gives again for all-ages mode.
@@ -189,7 +192,7 @@ func maskedVN(ctx context.Context, tx pgx.Tx) (string, error) {
 		 WHERE NOT EXISTS (SELECT 1 FROM withheld w WHERE w.entity_type = 'v' AND w.id = t.id)`, nil
 }
 
-func siteStats(ctx context.Context, q querier) (*SiteStats, error) {
+func siteStats(ctx context.Context, q querier, masked bool) (*SiteStats, error) {
 	out := &SiteStats{Added: map[string][]Count{}, StaffTop: map[string][]Ranked{},
 		Tags: map[string][]Ranked{}, Traits: map[string][]Ranked{}}
 
@@ -328,7 +331,11 @@ func siteStats(ctx context.Context, q querier) (*SiteStats, error) {
 		if err := rankedBy(ctx, q, got, r.kind, r.sql); err != nil {
 			return nil, err
 		}
-		*r.into = got[""]
+		if list := got[""]; list != nil {
+			*r.into = list
+		} else {
+			*r.into = []Ranked{}
+		}
 	}
 
 	// Per role, the people credited on the most titles.
@@ -343,18 +350,49 @@ func siteStats(ctx context.Context, q querier) (*SiteStats, error) {
 		return nil, err
 	}
 	// Tags per category and traits per group, by the titles or characters
-	// carrying them (vndb's own count, children included).
-	if err := rankedBy(ctx, q, out.Tags, vndb.TypeTag, `
+	// carrying them (children included). Masked, count through the masked
+	// vn/chars views rather than raw c_items, which includes withheld titles.
+	tagsSQL := `
 		WITH ranked AS (SELECT *, row_number() OVER (PARTITION BY cat ORDER BY c_items DESC, id) AS rk
 		                  FROM tags WHERE applicable)
-		SELECT cat, id, name, NULL::text, c_items FROM ranked WHERE rk <= $1 ORDER BY cat, rk`); err != nil {
+		SELECT cat, id, name, NULL::text, c_items FROM ranked WHERE rk <= $1 ORDER BY cat, rk`
+	traitsSQL := `
+		WITH ranked AS (SELECT t.*, row_number() OVER (PARTITION BY t.gid ORDER BY t.c_items DESC, t.id) AS rk
+		                  FROM traits t WHERE t.applicable AND t.gid IS NOT NULL)
+		SELECT 'i' || gid, id, name, NULL::text, c_items FROM ranked WHERE rk <= $1 ORDER BY gid, rk`
+	if masked {
+		tagsSQL = `
+			WITH counted AS (
+				SELECT ti.tag AS id, COUNT(DISTINCT ti.vid) AS n
+				  FROM vndb.tags_vn_inherit ti
+				  JOIN vn ON vn.id = ti.vid
+				 WHERE NOT ti.lie AND ti.rating > 0
+				 GROUP BY ti.tag),
+			ranked AS (
+				SELECT t.cat, t.id, t.name, c.n,
+				       row_number() OVER (PARTITION BY t.cat ORDER BY c.n DESC, t.id) AS rk
+				  FROM tags t JOIN counted c ON c.id = t.id
+				 WHERE t.applicable)
+			SELECT cat, id, name, NULL::text, n FROM ranked WHERE rk <= $1 ORDER BY cat, rk`
+		traitsSQL = `
+			WITH counted AS (
+				SELECT cti.tid AS id, COUNT(DISTINCT cti.id) AS n
+				  FROM vndb.chars_traits_inherit cti
+				  JOIN chars ON chars.id = cti.id
+				 WHERE NOT cti.lie
+				 GROUP BY cti.tid),
+			ranked AS (
+				SELECT t.gid, t.id, t.name, c.n,
+				       row_number() OVER (PARTITION BY t.gid ORDER BY c.n DESC, t.id) AS rk
+				  FROM traits t JOIN counted c ON c.id = t.id
+				 WHERE t.applicable AND t.gid IS NOT NULL)
+			SELECT 'i' || gid, id, name, NULL::text, n FROM ranked WHERE rk <= $1 ORDER BY gid, rk`
+	}
+	if err := rankedBy(ctx, q, out.Tags, vndb.TypeTag, tagsSQL); err != nil {
 		return nil, err
 	}
 	// Keyed by the group's id, as TraitGroups names it.
-	if err := rankedBy(ctx, q, out.Traits, vndb.TypeTrait, `
-		WITH ranked AS (SELECT t.*, row_number() OVER (PARTITION BY t.gid ORDER BY t.c_items DESC, t.id) AS rk
-		                  FROM traits t WHERE t.applicable AND t.gid IS NOT NULL)
-		SELECT 'i' || gid, id, name, NULL::text, c_items FROM ranked WHERE rk <= $1 ORDER BY gid, rk`); err != nil {
+	if err := rankedBy(ctx, q, out.Traits, vndb.TypeTrait, traitsSQL); err != nil {
 		return nil, err
 	}
 	return out, nil

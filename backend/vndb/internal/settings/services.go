@@ -127,7 +127,8 @@ func count(name string, n int) error {
 }
 
 func fraction(name string, f float64) error {
-	if f < 0 || f > 1 {
+	// Written as within rather than outside so NaN and ±Inf are rejected too.
+	if !(f >= 0 && f <= 1) {
 		return fmt.Errorf("%s is a fraction from 0 to 1", name)
 	}
 	return nil

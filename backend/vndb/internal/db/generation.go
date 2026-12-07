@@ -6,6 +6,7 @@ import (
 	"embed"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io/fs"
 	"sort"
@@ -13,7 +14,11 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 )
+
+// ErrNoPrevious reports a rollback attempt when no previous generation exists.
+var ErrNoPrevious = errors.New("no previous generation to roll back to")
 
 // Schema and derivation SQL are embedded so a deployed binary can build the
 // schema it expects.
@@ -158,7 +163,7 @@ func (s *Store) Rollback(ctx context.Context) error {
 		return err
 	}
 	if prev == nil {
-		return fmt.Errorf("no %s schema to roll back to", SchemaPrev)
+		return fmt.Errorf("%w (%s)", ErrNoPrevious, SchemaPrev)
 	}
 
 	live, err := s.schemaExists(ctx, SchemaLive)
@@ -174,11 +179,11 @@ func (s *Store) Rollback(ctx context.Context) error {
 	return s.atomically(ctx, stmts)
 }
 
-// Drop removes one generation schema. Guarded against the live one so a typo
-// cannot take the site down.
+// Drop removes one staging or backup generation schema. Restricted to
+// vndb_next and vndb_prev so a typo can never drop the live schema or trans.
 func (s *Store) Drop(ctx context.Context, schema string) error {
-	if schema == SchemaLive {
-		return fmt.Errorf("refusing to drop the live schema")
+	if schema != SchemaNext && schema != SchemaPrev {
+		return fmt.Errorf("refusing to drop schema %q; only %s and %s may be dropped", schema, SchemaNext, SchemaPrev)
 	}
 	_, err := s.pool.Exec(ctx, dropSchema(schema))
 	return err
@@ -246,15 +251,16 @@ func (s *Store) schemaExists(ctx context.Context, schema string) (bool, error) {
 	return exists, err
 }
 
-// Index builds the access paths, after COPY and before the derived step, which
-// is itself index-dependent.
+// Index builds the mirror-table access paths after COPY and before Derive,
+// which is itself index-dependent. Derived-table indexes are built at the end
+// of Derive once those tables have been populated.
 func (s *Store) Index(ctx context.Context, schema string) error {
 	files, err := sqlFiles("ddl")
 	if err != nil {
 		return err
 	}
 	for _, f := range files {
-		if !isIndexFile(f.name) {
+		if !isIndexFile(f.name) || isDerivedIndexFile(f.name) {
 			continue
 		}
 		if err := s.execIn(ctx, schema, string(f.body)); err != nil {
@@ -289,11 +295,13 @@ func (s *Store) analyze(ctx context.Context, schema string) error {
 	return nil
 }
 
-func isIndexFile(name string) bool { return strings.Contains(name, "_indexes") }
+func isIndexFile(name string) bool        { return strings.Contains(name, "_indexes") }
+func isDerivedIndexFile(name string) bool { return strings.Contains(name, "_derived_indexes") }
 
 // Derive computes what vndb keeps but the dump omits: tag scores, trait
-// inheritance, closures, cached VN columns and the search index. step is
-// called after each file with its duration.
+// inheritance, closures, cached VN columns and the search index, then builds
+// the indexes on those derived tables. step is called after each file with its
+// duration.
 func (s *Store) Derive(ctx context.Context, schema string, step func(name string, took time.Duration)) error {
 	files, err := sqlFiles("derive")
 	if err != nil {
@@ -303,6 +311,22 @@ func (s *Store) Derive(ctx context.Context, schema string, step func(name string
 		started := time.Now()
 		if err := s.execIn(ctx, schema, string(f.body)); err != nil {
 			return fmt.Errorf("derive %s: %w", f.name, err)
+		}
+		if step != nil {
+			step(f.name, time.Since(started))
+		}
+	}
+	ddl, err := sqlFiles("ddl")
+	if err != nil {
+		return err
+	}
+	for _, f := range ddl {
+		if !isDerivedIndexFile(f.name) {
+			continue
+		}
+		started := time.Now()
+		if err := s.execIn(ctx, schema, string(f.body)); err != nil {
+			return fmt.Errorf("apply %s: %w", f.name, err)
 		}
 		if step != nil {
 			step(f.name, time.Since(started))
@@ -362,6 +386,39 @@ func sqlFiles(dir string) ([]sqlFile, error) {
 var Derived = []string{
 	"tags_vn_direct", "tags_vn_inherit", "chars_traits_inherit",
 	"search_cache", "search_text", "tags_closure", "traits_closure", "vn_similar", "withheld",
+}
+
+// LiveState is the per-request snapshot of the live generation and all-ages
+// catalog state, fetched in one round trip so cache-key lookup and masking do
+// not hit Postgres repeatedly.
+type LiveState struct {
+	Code          string
+	TransRevision int64
+	WithheldOID   uint32
+	WithheldReady bool
+}
+
+// LiveState reads the live generation code, translation revision, and withheld
+// catalog status in a single query. Before a first import creates vndb, a
+// missing relation (42P01) is reported as a zero LiveState without error.
+func (s *Store) LiveState(ctx context.Context) (LiveState, error) {
+	var st LiveState
+	err := s.pool.QueryRow(ctx, `
+		SELECT COALESCE((SELECT code FROM vndb.import_info LIMIT 1), ''),
+		       COALESCE((SELECT n FROM trans.revision LIMIT 1), 0),
+		       COALESCE(to_regclass($1)::oid, 0),
+		       to_regclass($1) IS NOT NULL AND to_regclass($2) IS NOT NULL`,
+		pgx.Identifier{SchemaLive, "withheld"}.Sanitize(),
+		pgx.Identifier{SchemaLive, "vn_allages"}.Sanitize(),
+	).Scan(&st.Code, &st.TransRevision, &st.WithheldOID, &st.WithheldReady)
+	if err != nil {
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == "42P01" {
+			return LiveState{}, nil
+		}
+		return LiveState{}, err
+	}
+	return st, nil
 }
 
 // HasWithheld says whether the live generation has the tables all-ages mode

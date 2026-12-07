@@ -86,7 +86,32 @@ func (s *Server) openapi(w http.ResponseWriter, r *http.Request) {
 		"responses": ok("Titles, each with its score and the titles it came from"),
 	}}
 	paths["/updates"] = map[string]any{"post": map[string]any{
-		"summary":   "Collection-based update timeline (upcoming, recent, or newly added VNs, releases, or characters) with optional offset positioning and year-bucket index",
+		"summary": "Collection-based update timeline (upcoming, recent, or newly added VNs, releases, or characters) with optional offset positioning and year-bucket index",
+		"requestBody": map[string]any{
+			"required": true,
+			"content": map[string]any{"application/json": map[string]any{"schema": map[string]any{
+				"type":     "object",
+				"required": []string{"source", "ids", "target", "view"},
+				"properties": map[string]any{
+					"source":          map[string]any{"type": "string", "enum": []string{"p", "s", "g", "v", "i"}},
+					"ids":             map[string]any{"type": "array", "items": map[string]any{"type": "string"}},
+					"target":          map[string]any{"type": "string", "enum": []string{"v", "r", "c"}},
+					"view":            map[string]any{"type": "string", "enum": []string{"upcoming", "recent", "added", "recent_vn"}},
+					"dates":           map[string]any{"type": "string", "enum": []string{"known", "month", "all"}},
+					"role":            map[string]any{"type": "string"},
+					"spoiler":         map[string]any{"type": "integer", "minimum": 0, "maximum": 2},
+					"direct":          map[string]any{"type": "boolean"},
+					"official":        map[string]any{"type": "boolean"},
+					"no_mtl":          map[string]any{"type": "boolean"},
+					"lang":            map[string]any{"type": "array", "items": map[string]any{"type": "string"}},
+					"exclude":         map[string]any{"type": "array", "items": map[string]any{"type": "string"}},
+					"page":            map[string]any{"type": "integer", "minimum": 1},
+					"offset":          map[string]any{"type": "integer", "minimum": 0},
+					"limit":           map[string]any{"type": "integer", "minimum": 1},
+					"include_buckets": map[string]any{"type": "boolean"},
+				},
+			}}},
+		},
 		"responses": ok("Update slice with dates, created dates, matching source reasons, and optional year buckets"),
 	}}
 	paths["/meta/fields/{type}"] = map[string]any{"get": map[string]any{
@@ -96,6 +121,8 @@ func (s *Server) openapi(w http.ResponseWriter, r *http.Request) {
 	}}
 	paths["/meta/generation"] = map[string]any{"get": map[string]any{
 		"summary": "Which dump is live, and when it was published and imported", "responses": ok("The live generation")}}
+	paths["/meta/viewer"] = map[string]any{"get": map[string]any{
+		"summary": "Whether all-ages masking applies to this viewer, and why", "responses": ok("Viewer mask state")}}
 	paths["/meta/extlinks"] = map[string]any{"get": map[string]any{
 		"summary": "External link sites, for the extlink filter", "responses": ok("Sites")}}
 	paths["/meta/openapi"] = map[string]any{"get": map[string]any{
@@ -120,6 +147,10 @@ func (s *Server) openapi(w http.ResponseWriter, r *http.Request) {
 }
 
 func listOperation(name string, d described, lim query.Limits) map[string]any {
+	idDesc := "Look up by id, comma-separated; skips paging unless page or limit is set"
+	if lim.MaxIDs > 0 {
+		idDesc = fmt.Sprintf("Look up by id, comma-separated (at most %d); skips paging unless page or limit is set", lim.MaxIDs)
+	}
 	params := []any{
 		queryParam("fields", "Comma-separated fields; a fragment's own with a dot (tags.name). Unasked, a sensible default set"),
 		queryParam("f", "One filter expression; see the description at the top"),
@@ -127,7 +158,7 @@ func listOperation(name string, d described, lim query.Limits) map[string]any {
 		queryParam("reverse", "true for the other direction"),
 		intParam("page", "From 1", 1, 0),
 		intParam("limit", fmt.Sprintf("Results per page (default %d)", lim.PageSize), 1, lim.MaxPageSize),
-		queryParam("id", fmt.Sprintf("Look up by id, comma-separated (at most %d); skips paging", lim.MaxIDs)),
+		queryParam("id", idDesc),
 	}
 	filters := make([]string, 0, len(d.Filters()))
 	for f := range d.Filters() {
@@ -149,9 +180,10 @@ func listOperation(name string, d described, lim query.Limits) map[string]any {
 				"content": map[string]any{"application/json": map[string]any{"schema": map[string]any{
 					"type": "object",
 					"properties": map[string]any{
-						"results": map[string]any{"type": "array", "items": map[string]any{"$ref": "#/components/schemas/" + name}},
-						"count":   map[string]any{"type": "integer", "description": "Matches in all"},
-						"more":    map[string]any{"type": "boolean", "description": "Whether a later page exists"},
+						"results":  map[string]any{"type": "array", "items": map[string]any{"$ref": "#/components/schemas/" + name}},
+						"count":    map[string]any{"type": "integer", "description": "Matches in all"},
+						"more":     map[string]any{"type": "boolean", "description": "Whether a later page exists"},
+						"withheld": map[string]any{"type": "integer", "description": "Requested ids omitted by all-ages mode (present only on id= lookups)"},
 					},
 				}}},
 			},

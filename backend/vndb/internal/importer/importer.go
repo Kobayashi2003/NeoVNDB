@@ -234,11 +234,19 @@ func readDeniedVoters(path string, headers map[string][]string) (map[string]bool
 		for i, name := range table.Columns {
 			index[name] = i
 		}
-		id, perm := index["id"], index["perm_tag"]
+		id, hasID := index["id"]
+		perm, hasPerm := index["perm_tag"]
+		if !hasID || !hasPerm {
+			return nil, fmt.Errorf("users table missing required columns (id, perm_tag)")
+		}
+		need := max(id, perm) + 1
 
 		denied := map[string]bool{}
 		for table.Rows.Scan() {
 			fields := strings.Split(table.Rows.Text(), "\t")
+			if len(fields) < need {
+				return nil, fmt.Errorf("users row has %d column(s), need at least %d", len(fields), need)
+			}
 			if fields[perm] != "t" {
 				denied[fields[id]] = true
 			}

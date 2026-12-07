@@ -3,6 +3,7 @@ package admin
 import (
 	"errors"
 	"io"
+	"log/slog"
 	"net/http"
 	"strings"
 
@@ -19,7 +20,7 @@ type settingsView[T any] struct {
 
 // handleSettings serves a service's settings at /admin/settings: GET reads
 // them, PATCH changes the fields its body names.
-func handleSettings[T any](mux *http.ServeMux, live *settings.Live[T]) {
+func handleSettings[T any](mux *http.ServeMux, live *settings.Live[T], log *slog.Logger) {
 	view := func() settingsView[T] {
 		return settingsView[T]{Values: live.Get(), Env: live.Base(), Changed: live.Changed()}
 	}
@@ -29,6 +30,11 @@ func handleSettings[T any](mux *http.ServeMux, live *settings.Live[T]) {
 	mux.HandleFunc("PATCH /admin/settings", func(w http.ResponseWriter, r *http.Request) {
 		body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 1<<16))
 		if err != nil {
+			var tooBig *http.MaxBytesError
+			if errors.As(err, &tooBig) {
+				fail(w, http.StatusRequestEntityTooLarge, "That request body is too large.")
+				return
+			}
 			fail(w, http.StatusBadRequest, "That request body could not be read.")
 			return
 		}
@@ -38,8 +44,10 @@ func handleSettings[T any](mux *http.ServeMux, live *settings.Live[T]) {
 			fail(w, http.StatusBadRequest, strings.TrimPrefix(err.Error(), settings.ErrInvalid.Error()+": "))
 			return
 		case err != nil:
-			// Nothing changed; the file says why.
-			fail(w, http.StatusInternalServerError, err.Error())
+			if log != nil {
+				log.Error("admin: saving settings", "err", err)
+			}
+			fail(w, http.StatusInternalServerError, "Those settings could not be saved.")
 			return
 		}
 		send(w, http.StatusOK, view())

@@ -9,68 +9,6 @@ import (
 	"context"
 )
 
-const browseVNByRelease = `-- name: BrowseVNByRelease :many
-SELECT id, image, c_image, olang, c_votecount, c_rating, c_average, c_length, c_lengthnum, length, devstatus, alias, description, c_released, c_languages, c_platforms, c_developers FROM vn
- WHERE c_released BETWEEN $3::int AND $4::int
-   AND ($5::text = '' OR olang = $5::text)
- ORDER BY c_released DESC, id DESC
- LIMIT $1 OFFSET $2
-`
-
-type BrowseVNByReleaseParams struct {
-	Limit    int32  `db:"limit" json:"limit"`
-	Offset   int32  `db:"offset" json:"offset"`
-	FromDate int32  `db:"from_date" json:"from_date"`
-	ToDate   int32  `db:"to_date" json:"to_date"`
-	Olang    string `db:"olang" json:"olang"`
-}
-
-// c_released is YYYYMMDD, so a whole year is 20080000..20089999 and a partial
-// date sorts inside its own year.
-func (q *Queries) BrowseVNByRelease(ctx context.Context, arg BrowseVNByReleaseParams) ([]Vn, error) {
-	rows, err := q.db.Query(ctx, browseVNByRelease,
-		arg.Limit,
-		arg.Offset,
-		arg.FromDate,
-		arg.ToDate,
-		arg.Olang,
-	)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []Vn{}
-	for rows.Next() {
-		var i Vn
-		if err := rows.Scan(
-			&i.ID,
-			&i.Image,
-			&i.CImage,
-			&i.Olang,
-			&i.CVotecount,
-			&i.CRating,
-			&i.CAverage,
-			&i.CLength,
-			&i.CLengthnum,
-			&i.Length,
-			&i.Devstatus,
-			&i.Alias,
-			&i.Description,
-			&i.CReleased,
-			&i.CLanguages,
-			&i.CPlatforms,
-			&i.CDevelopers,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const getCharImages = `-- name: GetCharImages :many
 SELECT num, width, height, c_sexual_avg, c_violence_avg, c_votecount
   FROM images
@@ -155,44 +93,15 @@ func (q *Queries) GetCovers(ctx context.Context, nums []int32) ([]GetCoversRow, 
 	return items, nil
 }
 
-const getVN = `-- name: GetVN :one
+const getVNs = `-- name: GetVNs :many
 
-SELECT id, image, c_image, olang, c_votecount, c_rating, c_average, c_length, c_lengthnum, length, devstatus, alias, description, c_released, c_languages, c_platforms, c_developers FROM vn WHERE id = $1
+SELECT id, image, c_image, olang, c_votecount, c_rating, c_average, c_length, c_lengthnum, length, devstatus, alias, description, c_released, c_languages, c_platforms, c_developers FROM vn WHERE id = ANY($1::int[])
 `
 
 // Base rows and relation fragments. Every fragment takes an id array so a
 // request costs one round trip per fragment rather than one per row.
 //
 // Titles are not here: they come from vn_titles, resolved against olang.
-func (q *Queries) GetVN(ctx context.Context, id int32) (Vn, error) {
-	row := q.db.QueryRow(ctx, getVN, id)
-	var i Vn
-	err := row.Scan(
-		&i.ID,
-		&i.Image,
-		&i.CImage,
-		&i.Olang,
-		&i.CVotecount,
-		&i.CRating,
-		&i.CAverage,
-		&i.CLength,
-		&i.CLengthnum,
-		&i.Length,
-		&i.Devstatus,
-		&i.Alias,
-		&i.Description,
-		&i.CReleased,
-		&i.CLanguages,
-		&i.CPlatforms,
-		&i.CDevelopers,
-	)
-	return i, err
-}
-
-const getVNs = `-- name: GetVNs :many
-SELECT id, image, c_image, olang, c_votecount, c_rating, c_average, c_length, c_lengthnum, length, devstatus, alias, description, c_released, c_languages, c_platforms, c_developers FROM vn WHERE id = ANY($1::int[])
-`
-
 func (q *Queries) GetVNs(ctx context.Context, ids []int32) ([]Vn, error) {
 	rows, err := q.db.Query(ctx, getVNs, ids)
 	if err != nil {
@@ -221,6 +130,38 @@ func (q *Queries) GetVNs(ctx context.Context, ids []int32) ([]Vn, error) {
 			&i.CPlatforms,
 			&i.CDevelopers,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const vNAllAgesReleased = `-- name: VNAllAgesReleased :many
+SELECT id, c_released
+  FROM vn_allages
+ WHERE id = ANY($1::int[])
+`
+
+type VNAllAgesReleasedRow struct {
+	ID        int32 `db:"id" json:"id"`
+	CReleased int32 `db:"c_released" json:"c_released"`
+}
+
+// Masked release dates for works kept only for their all-ages editions.
+func (q *Queries) VNAllAgesReleased(ctx context.Context, ids []int32) ([]VNAllAgesReleasedRow, error) {
+	rows, err := q.db.Query(ctx, vNAllAgesReleased, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []VNAllAgesReleasedRow{}
+	for rows.Next() {
+		var i VNAllAgesReleasedRow
+		if err := rows.Scan(&i.ID, &i.CReleased); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -890,53 +831,6 @@ func (q *Queries) VNTitles(ctx context.Context, ids []int32) ([]VnTitle, error) 
 			&i.Title,
 			&i.Latin,
 		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const vNsByTag = `-- name: VNsByTag :many
-SELECT vid, rating
-  FROM tags_vn_inherit
- WHERE tag = $3::int AND rating >= $4::real
- ORDER BY rating DESC
- LIMIT $1 OFFSET $2
-`
-
-type VNsByTagParams struct {
-	Limit     int32   `db:"limit" json:"limit"`
-	Offset    int32   `db:"offset" json:"offset"`
-	Tag       int32   `db:"tag" json:"tag"`
-	MinRating float32 `db:"min_rating" json:"min_rating"`
-}
-
-type VNsByTagRow struct {
-	Vid    int32   `db:"vid" json:"vid"`
-	Rating float32 `db:"rating" json:"rating"`
-}
-
-// tags_vn_inherit already carries a row for every ancestor tag, so matching on
-// it is the parent expansion; no closure join is needed.
-func (q *Queries) VNsByTag(ctx context.Context, arg VNsByTagParams) ([]VNsByTagRow, error) {
-	rows, err := q.db.Query(ctx, vNsByTag,
-		arg.Limit,
-		arg.Offset,
-		arg.Tag,
-		arg.MinRating,
-	)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []VNsByTagRow{}
-	for rows.Next() {
-		var i VNsByTagRow
-		if err := rows.Scan(&i.Vid, &i.Rating); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

@@ -4,7 +4,6 @@ import (
 	"context"
 	"net/http"
 	"strings"
-	"sync"
 
 	"github.com/kobayashi/neovndb/internal/api/query"
 	"github.com/kobayashi/neovndb/internal/db"
@@ -22,12 +21,6 @@ const viewerHeader = "X-Viewer"
 type masking struct {
 	store   *db.Store
 	allAges func() bool
-
-	mu sync.Mutex
-	// The generations, by code, known to hold the withheld table. One
-	// imported before all-ages mode existed does not until the table is
-	// built into it from the admin page, so only a yes is remembered.
-	ready map[string]bool
 }
 
 // Withheld implements query.Withholder.
@@ -49,28 +42,6 @@ func (m *masking) Withheld(ctx context.Context, letter string, ids []int32) (map
 	return out, rows.Err()
 }
 
-// readyFor says whether the live generation, by its key, can be masked. An
-// error is not a no: a guest answered unmasked because the catalog was slow
-// would see what the mask is for.
-func (m *masking) readyFor(ctx context.Context, key string) (bool, error) {
-	m.mu.Lock()
-	known := m.ready[key]
-	m.mu.Unlock()
-	if known {
-		return true, nil
-	}
-	// A catalog lookup, asked again until the answer is yes.
-	ready, err := m.store.HasWithheld(ctx)
-	if err != nil || !ready {
-		return false, err
-	}
-	m.mu.Lock()
-	// One entry per generation seen; a long-running server sees few.
-	m.ready[key] = true
-	m.mu.Unlock()
-	return true, nil
-}
-
 // viewer is how a request is answered: masked or not, and why.
 type viewer struct {
 	Masked bool `json:"masked"`
@@ -81,7 +52,7 @@ type viewer struct {
 	Ready bool `json:"ready"`
 }
 
-func (s *Server) viewerOf(r *http.Request) (viewer, error) {
+func (s *Server) viewerFromState(r *http.Request, st db.LiveState, err error) (viewer, error) {
 	var reason string
 	switch {
 	case s.mask.allAges():
@@ -91,20 +62,29 @@ func (s *Server) viewerOf(r *http.Request) (viewer, error) {
 	default:
 		return viewer{Ready: true}, nil
 	}
-	ready, err := s.mask.readyFor(r.Context(), s.gen.current(r.Context()))
-	if err != nil || !ready {
+	if err != nil {
 		return viewer{}, err
+	}
+	if !st.WithheldReady {
+		return viewer{}, nil
 	}
 	return viewer{Masked: true, Reason: &reason, Ready: true}, nil
 }
 
-// masked puts the mask in every request's context that it applies to. The
-// admin routes are the administrator's own business and are left as they are.
+// masked resolves the live generation state once per non-admin request, shares
+// it with downstream cache-key lookups via context, and attaches the all-ages
+// mask whenever it applies. Admin routes are the administrator's own business.
 func (s *Server) masked(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !strings.HasPrefix(r.URL.Path, "/admin/") {
-			v, ok := s.viewerOrFail(w, r)
-			if !ok {
+			st, err := s.gen.fetch(r.Context())
+			if err == nil {
+				r = r.WithContext(withLiveState(r.Context(), st))
+			}
+			v, verr := s.viewerFromState(r, st, err)
+			if verr != nil {
+				s.log.Error("checking for the withheld table", "err", verr)
+				fail(w, http.StatusServiceUnavailable, "cannot tell what to withhold")
 				return
 			}
 			if v.Masked {
@@ -115,21 +95,19 @@ func (s *Server) masked(next http.Handler) http.Handler {
 	})
 }
 
-// viewerOrFail answers 503 when it cannot tell whether the mask applies.
-func (s *Server) viewerOrFail(w http.ResponseWriter, r *http.Request) (viewer, bool) {
-	v, err := s.viewerOf(r)
-	if err != nil {
-		s.log.Error("checking for the withheld table", "err", err)
-		fail(w, http.StatusServiceUnavailable, "cannot tell what to withhold")
-		return viewer{}, false
-	}
-	return v, true
-}
-
 // viewerHandler tells the site how it is being answered, so it can say why
 // something is not there rather than act as if it never was.
 func (s *Server) viewerHandler(w http.ResponseWriter, r *http.Request) {
-	if v, ok := s.viewerOrFail(w, r); ok {
-		respond(w, http.StatusOK, v)
+	st, ok := liveStateOf(r.Context())
+	var err error
+	if !ok {
+		st, err = s.gen.fetch(r.Context())
 	}
+	v, verr := s.viewerFromState(r, st, err)
+	if verr != nil {
+		s.log.Error("checking for the withheld table", "err", verr)
+		fail(w, http.StatusServiceUnavailable, "cannot tell what to withhold")
+		return
+	}
+	respond(w, http.StatusOK, v)
 }

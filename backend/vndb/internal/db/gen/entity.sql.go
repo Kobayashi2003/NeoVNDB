@@ -9,26 +9,6 @@ import (
 	"context"
 )
 
-const getImportInfo = `-- name: GetImportInfo :one
-SELECT code, dump_url, dump_sha256, published_at, started_at, finished_at, ddl_checksum, row_counts FROM import_info LIMIT 1
-`
-
-func (q *Queries) GetImportInfo(ctx context.Context) (ImportInfo, error) {
-	row := q.db.QueryRow(ctx, getImportInfo)
-	var i ImportInfo
-	err := row.Scan(
-		&i.Code,
-		&i.DumpUrl,
-		&i.DumpSha256,
-		&i.PublishedAt,
-		&i.StartedAt,
-		&i.FinishedAt,
-		&i.DdlChecksum,
-		&i.RowCounts,
-	)
-	return i, err
-}
-
 const getProducers = `-- name: GetProducers :many
 SELECT id, type, lang, name, latin, alias, description FROM producers WHERE id = ANY($1::int[])
 `
@@ -121,60 +101,6 @@ func (q *Queries) GetTraits(ctx context.Context, ids []int32) ([]Trait, error) {
 			&i.Description,
 			&i.CItems,
 		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const search = `-- name: Search :many
-SELECT entity_type, id, MAX(prio)::smallint AS prio
-  FROM search_labels
- WHERE (SELECT search_norm_term($3::text)) <> ''
-   AND label LIKE '%' || (SELECT search_norm_term($3::text)) || '%' ESCAPE ''
-   AND ($4::text = '' OR entity_type = $4::text)
- GROUP BY entity_type, id
- ORDER BY prio DESC, id
- LIMIT $1 OFFSET $2
-`
-
-type SearchParams struct {
-	Limit      int32  `db:"limit" json:"limit"`
-	Offset     int32  `db:"offset" json:"offset"`
-	Term       string `db:"term" json:"term"`
-	EntityType string `db:"entity_type" json:"entity_type"`
-}
-
-type SearchRow struct {
-	EntityType string `db:"entity_type" json:"entity_type"`
-	ID         int32  `db:"id" json:"id"`
-	Prio       int16  `db:"prio" json:"prio"`
-}
-
-// prio ranks main titles above aliases above indirect hits. The term goes
-// through the same normalizer that built the labels; as in query.SearchFilter,
-// a backslash is no escape and a term of punctuation alone matches nothing.
-// search_labels: the names, and a tag's or trait's translated name. The
-// term is normalised in a subquery, once, as query.normalised explains.
-func (q *Queries) Search(ctx context.Context, arg SearchParams) ([]SearchRow, error) {
-	rows, err := q.db.Query(ctx, search,
-		arg.Limit,
-		arg.Offset,
-		arg.Term,
-		arg.EntityType,
-	)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []SearchRow{}
-	for rows.Next() {
-		var i SearchRow
-		if err := rows.Scan(&i.EntityType, &i.ID, &i.Prio); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

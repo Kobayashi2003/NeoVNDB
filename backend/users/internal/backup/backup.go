@@ -7,7 +7,9 @@ package backup
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -18,6 +20,9 @@ import (
 
 	"github.com/kobayashi/neovndb-users/internal/config"
 )
+
+// ErrBusy is returned when another backup is already in flight.
+var ErrBusy = errors.New("a backup is already running")
 
 const (
 	prefix = "users-"
@@ -46,7 +51,9 @@ var running sync.Mutex
 // a backup made: with an error beside it, only the older copies could not be
 // pruned, and the backup stands.
 func Run(ctx context.Context, o Options, now time.Time) (string, error) {
-	running.Lock()
+	if !running.TryLock() {
+		return "", ErrBusy
+	}
 	defer running.Unlock()
 	if err := os.MkdirAll(o.Dir, 0o755); err != nil {
 		return "", err
@@ -54,19 +61,39 @@ func Run(ctx context.Context, o Options, now time.Time) (string, error) {
 	path := filepath.Join(o.Dir, prefix+now.UTC().Format(stamp)+suffix)
 	partial := path + ".partial"
 
+	dbname, password := splitPassword(o.DatabaseURL)
 	cmd := exec.CommandContext(ctx, o.PgDump, "--format=custom", "--no-owner",
-		"--file="+partial, "--dbname="+o.DatabaseURL)
+		"--file="+partial, "--dbname="+dbname)
+	if password != "" {
+		cmd.Env = append(os.Environ(), "PGPASSWORD="+password)
+	}
 	if out, err := cmd.CombinedOutput(); err != nil {
-		os.Remove(partial)
+		_ = os.Remove(partial)
 		return "", fmt.Errorf("pg_dump: %w: %s", err, strings.TrimSpace(string(out)))
 	}
 	if err := os.Rename(partial, path); err != nil {
+		_ = os.Remove(partial)
 		return "", err
 	}
 	if err := prune(o.Dir, o.Keep); err != nil {
 		return path, fmt.Errorf("pruning older backups: %w", err)
 	}
 	return path, nil
+}
+
+// splitPassword removes any password from a Postgres URL so it can be passed
+// via PGPASSWORD instead of exposing credentials in process command lines.
+func splitPassword(raw string) (cleaned, password string) {
+	u, err := url.Parse(raw)
+	if err != nil || u.User == nil {
+		return raw, ""
+	}
+	pw, ok := u.User.Password()
+	if !ok {
+		return raw, ""
+	}
+	u.User = url.User(u.User.Username())
+	return u.String(), pw
 }
 
 // Due reports whether the newest backup is older than every, or missing.

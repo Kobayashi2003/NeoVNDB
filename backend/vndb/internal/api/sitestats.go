@@ -37,7 +37,7 @@ func (s *Server) keepSiteStats(ctx context.Context) {
 	for {
 		ways := []context.Context{ctx}
 		// An error only skips the masked count; a guest asking waits for one.
-		if ready, _ := s.mask.readyFor(ctx, s.gen.current(ctx)); ready {
+		if st, err := s.gen.fetch(ctx); err == nil && st.WithheldReady {
 			ways = append(ways, query.WithMask(ctx, s.mask))
 		}
 		for _, way := range ways {
@@ -56,11 +56,13 @@ func (s *Server) keepSiteStats(ctx context.Context) {
 // siteStatsBody is the reply for the live generation, counted now if it has
 // not been. One count at a time: a request arriving mid-count waits for it.
 func (s *Server) siteStatsBody(ctx context.Context) ([]byte, error) {
-	key := s.gen.current(ctx)
 	masked := query.MaskOf(ctx) != nil
 	st := s.site
 	st.mu.Lock()
 	defer st.mu.Unlock()
+	// Read the live key under the lock so a generation swap while waiting
+	// never stores fresh stats under an old generation's key.
+	key := s.gen.fresh(ctx)
 	if body, ok := st.bodies[key]; ok {
 		return body, nil
 	}

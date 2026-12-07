@@ -44,13 +44,16 @@ func ParseRef(path string) (Ref, error) {
 	if !ok {
 		return Ref{}, fmt.Errorf("expected a .jpg")
 	}
+	if len(name) == 0 || name[0] < '1' || name[0] > '9' {
+		return Ref{}, fmt.Errorf("%q is not a canonical image number", name)
+	}
 	num, err := strconv.ParseInt(name, 10, 32)
 	if err != nil || num <= 0 {
 		return Ref{}, fmt.Errorf("%q is not an image number", name)
 	}
 	ref := Ref{Kind: kind, Num: int32(num)}
 
-	if got, err := strconv.Atoi(shard); err != nil || int32(got) != ref.Shard() {
+	if len(shard) != 2 || shard != fmt.Sprintf("%02d", ref.Shard()) {
 		return Ref{}, fmt.Errorf("%s belongs under %02d, not %q", file, ref.Shard(), shard)
 	}
 	return ref, nil

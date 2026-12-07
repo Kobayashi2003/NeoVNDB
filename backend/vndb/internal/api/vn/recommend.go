@@ -31,6 +31,7 @@ const maxWeight = 5
 // none is given.
 func ParseLiked(raw string, maxIDs int) ([]Liked, error) {
 	var out []Liked
+	seen := map[int32]bool{}
 	for _, part := range strings.Split(raw, ",") {
 		part = strings.TrimSpace(part)
 		if part == "" {
@@ -41,6 +42,10 @@ func ParseLiked(raw string, maxIDs int) ([]Liked, error) {
 		if err != nil {
 			return nil, query.BadRequest("%v", err)
 		}
+		if seen[n] {
+			return nil, query.BadRequest("duplicate title %s", vndb.FormatID(vndb.TypeVN, n))
+		}
+		seen[n] = true
 		w := 1.0
 		if hasWeight {
 			// Written as within rather than outside, since NaN is neither: it

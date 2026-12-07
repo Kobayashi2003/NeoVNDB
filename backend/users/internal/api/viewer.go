@@ -10,39 +10,63 @@ import (
 
 // The edge asks viewer before every read API request that carries a session
 // cookie, so a page of results is a dozen lookups; a session found good is
-// believed for this long. A sign-out clears the cookie, so its next request
-// is a guest's at once; only another device's session outlives a password
-// change by up to this.
+// believed for this long. Session revocation and account deletion explicitly
+// evict entries via forgetToken / forgetUser so revoked tokens stop immediately.
 const viewerFor = 10 * time.Second
 
-// members remembers which session tokens were good, and until when.
+type memberEntry struct {
+	userID int32
+	until  time.Time
+}
+
+// members remembers which session tokens were good, who they belonged to, and
+// until when.
 type members struct {
-	mu    sync.Mutex
-	until map[string]time.Time
+	mu      sync.Mutex
+	entries map[string]memberEntry
 }
 
 func (m *members) good(token string, now time.Time) bool {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	t, ok := m.until[token]
-	if ok && now.After(t) {
-		delete(m.until, token)
+	e, ok := m.entries[token]
+	if ok && now.After(e.until) {
+		delete(m.entries, token)
 		ok = false
 	}
 	return ok
 }
 
-func (m *members) remember(token string, now time.Time) {
+func (m *members) remember(token string, userID int32, now time.Time) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	// Expired entries go as the map is written, so it holds no more than
 	// the sessions seen in the last few seconds.
-	for k, t := range m.until {
-		if now.After(t) {
-			delete(m.until, k)
+	for k, e := range m.entries {
+		if now.After(e.until) {
+			delete(m.entries, k)
 		}
 	}
-	m.until[token] = now.Add(viewerFor)
+	m.entries[token] = memberEntry{userID: userID, until: now.Add(viewerFor)}
+}
+
+func (m *members) forgetToken(token string) {
+	if token == "" {
+		return
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	delete(m.entries, token)
+}
+
+func (m *members) forgetUser(userID int32) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for k, e := range m.entries {
+		if e.userID == userID {
+			delete(m.entries, k)
+		}
+	}
 }
 
 // viewer tells the edge who is asking, for the read API's all-ages mask: a
@@ -57,8 +81,8 @@ func (s *Server) viewer(w http.ResponseWriter, r *http.Request) {
 	case s.members.good(token, now):
 		kind = "member"
 	default:
-		if _, _, err := s.store.Session(r.Context(), token); err == nil {
-			s.members.remember(token, now)
+		if userID, _, err := s.store.Session(r.Context(), token); err == nil {
+			s.members.remember(token, userID, now)
 			kind = "member"
 		}
 	}

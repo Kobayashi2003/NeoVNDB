@@ -80,6 +80,16 @@ func (b *Builder) AnyOf(value string, one func(*Builder, string) error) error {
 	if len(parts) == 1 {
 		return one(b, parts[0])
 	}
+	if b.Limits.MaxFilterNodes > 0 && len(parts) > b.Limits.MaxFilterNodes {
+		return BadRequest("filter: too many conditions")
+	}
+	if b.Budget != nil {
+		extra := len(parts) - 1
+		if *b.Budget < extra {
+			return BadRequest("filter: too many conditions")
+		}
+		*b.Budget -= extra
+	}
 
 	var alternatives []string
 	for _, p := range parts {

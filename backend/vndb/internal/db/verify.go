@@ -31,10 +31,14 @@ func (s *Store) Verify(ctx context.Context) ([]string, error) {
 			return err
 		}
 
-		vn, err := q.GetVN(ctx, verifyID)
+		vns, err := q.GetVNs(ctx, []int32{verifyID})
 		if err != nil {
-			return fmt.Errorf("GetVN: %w", err)
+			return fmt.Errorf("GetVNs: %w", err)
 		}
+		if len(vns) != 1 {
+			return fmt.Errorf("GetVNs: got %d row(s), want 1", len(vns))
+		}
+		vn := vns[0]
 		record("vn           id=%d olang=%s c_released=%d", vn.ID, vn.Olang, vn.CReleased)
 
 		titles, err := q.VNTitles(ctx, []int32{verifyID})
@@ -43,42 +47,11 @@ func (s *Store) Verify(ctx context.Context) ([]string, error) {
 		}
 		record("vn_titles    %d row(s), first=%q latin=%v", len(titles), titles[0].Title, deref(titles[0].Latin))
 
-		browsed, err := q.BrowseVNByRelease(ctx, gen.BrowseVNByReleaseParams{
-			FromDate: 20020000,
-			ToDate:   20029999,
-			Olang:    "ja",
-			Limit:    10,
-		})
-		if err != nil {
-			return fmt.Errorf("BrowseVNByRelease: %w", err)
-		}
-		record("browse       2002 + olang=ja returned %d row(s)", len(browsed))
-
 		tags, err := q.VNTags(ctx, []int32{verifyID})
 		if err != nil {
 			return fmt.Errorf("VNTags: %w", err)
 		}
 		record("tags         %d row(s), rating=%.2f", len(tags), tags[0].Rating)
-
-		byTag, err := q.VNsByTag(ctx, gen.VNsByTagParams{
-			Tag: verifyParent, MinRating: 0, Limit: 10,
-		})
-		if err != nil {
-			return fmt.Errorf("VNsByTag: %w", err)
-		}
-		record("closure      parent tag matched %d vn(s) through the closure", len(byTag))
-
-		const term = "ever 17 THE out"
-		hits, err := q.Search(ctx, gen.SearchParams{Term: term, EntityType: "v", Limit: 10})
-		if err != nil {
-			return fmt.Errorf("Search: %w", err)
-		}
-		// On a loaded generation the real Ever17 matches too, so the check is
-		// that the seeded row is present, not that it is alone.
-		if !containsID(hits, verifyID) {
-			return fmt.Errorf("Search: the seeded row was not among %d hit(s)", len(hits))
-		}
-		record("search       %q matched %d row(s), seeded row among them", term, len(hits))
 
 		edges, err := q.VNGraphEdges(ctx, gen.VNGraphEdgesParams{
 			Ids: []int32{verifyID}, Unofficial: false,
@@ -92,13 +65,19 @@ func (s *Store) Verify(ctx context.Context) ([]string, error) {
 		if err != nil {
 			return fmt.Errorf("VNRelationNeighbours: %w", err)
 		}
-		record("graph        layer queries ran, %d edge(s), %d neighbour(s)", len(edges), len(near))
-
-		info, err := q.GetImportInfo(ctx)
+		nodes, err := q.VNGraphNodes(ctx, []int32{verifyID})
 		if err != nil {
-			return fmt.Errorf("GetImportInfo: %w", err)
+			return fmt.Errorf("VNGraphNodes: %w", err)
 		}
-		record("import_info  code=%s ddl=%s", info.Code, info.DdlChecksum[:12])
+		record("graph        layer queries ran, %d node(s), %d edge(s), %d neighbour(s)", len(nodes), len(edges), len(near))
+
+		info, err := s.Describe(ctx, SchemaLive)
+		if err != nil {
+			return fmt.Errorf("Describe: %w", err)
+		}
+		if info != nil {
+			record("import_info  code=%s ddl=%s", info.Code, info.DDLChecksum[:min(12, len(info.DDLChecksum))])
+		}
 
 		return nil
 	})
@@ -147,15 +126,6 @@ func seed(ctx context.Context, tx pgx.Tx) error {
 		}
 	}
 	return nil
-}
-
-func containsID(hits []gen.SearchRow, id int32) bool {
-	for _, h := range hits {
-		if h.ID == id {
-			return true
-		}
-	}
-	return false
 }
 
 func deref[T any](p *T) any {

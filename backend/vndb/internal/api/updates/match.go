@@ -15,13 +15,6 @@ func visCond(masked bool, entity, idExpr string) string {
 	return fmt.Sprintf(" AND NOT EXISTS (SELECT 1 FROM withheld w WHERE w.entity_type = '%s' AND w.id = %s)", letter, idExpr)
 }
 
-func vnReleasedExpr(masked bool, alias string) string {
-	if !masked {
-		return alias + ".c_released"
-	}
-	return fmt.Sprintf("COALESCE((SELECT a.c_released FROM vn_allages a WHERE a.id = %s.id), %s.c_released)", alias, alias)
-}
-
 // recentDateOrder sorts YYYYMMDD released integers descending while keeping
 // less-precise partial dates at the end of their own bucket: year-only
 // (YYYY9999) after YYYY-01, and month-only (YYYYMM99) after exact days in YYYY-MM.

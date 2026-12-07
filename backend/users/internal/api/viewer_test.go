@@ -31,16 +31,27 @@ func TestViewer(t *testing.T) {
 }
 
 func TestMembersForget(t *testing.T) {
-	m := &members{until: map[string]time.Time{}}
+	m := &members{entries: map[string]memberEntry{}}
 	now := time.Now()
-	m.remember("a", now)
+	m.remember("a", 1, now)
+	m.remember("b", 1, now)
+	m.remember("c", 2, now)
 	if !m.good("a", now.Add(viewerFor/2)) {
 		t.Error("forgot a session it was told of")
 	}
 	if m.good("a", now.Add(viewerFor+time.Second)) {
 		t.Error("believed a session past its time")
 	}
-	if m.good("b", now) {
+	if m.good("missing", now) {
 		t.Error("believed a session never seen")
+	}
+	m.remember("a", 1, now)
+	m.forgetToken("a")
+	if m.good("a", now) || !m.good("b", now) {
+		t.Error("forgetToken should evict only the named token")
+	}
+	m.forgetUser(1)
+	if m.good("b", now) || !m.good("c", now) {
+		t.Error("forgetUser should evict all sessions for that user only")
 	}
 }

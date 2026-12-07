@@ -23,25 +23,31 @@ func loadNames(ctx context.Context, r *Resolver, page []gen.Char,
 		return err
 	}
 
-	grouped := map[int32][]map[string]any{}
+	wantName, wantOrig, wantAll := sel.Has("name"), sel.Has("original"), sel.Has("names")
+	var grouped map[int32][]map[string]any
+	if wantAll {
+		grouped = make(map[int32][]map[string]any, len(page))
+	}
 	for _, n := range rows {
 		obj, ok := byID[n.ID]
 		if !ok {
 			continue
 		}
 		if n.Lang == lang[n.ID] {
-			if sel.Has("name") {
+			if wantName {
 				obj["name"] = query.PreferLatin(n.Name, n.Latin)
 			}
-			if sel.Has("original") {
+			if wantOrig {
 				obj["original"] = query.OriginalOf(n.Name, n.Latin)
 			}
 		}
-		grouped[n.ID] = append(grouped[n.ID], map[string]any{
-			"lang": n.Lang, "name": n.Name, "latin": n.Latin,
-		})
+		if wantAll {
+			grouped[n.ID] = append(grouped[n.ID], map[string]any{
+				"lang": n.Lang, "name": n.Name, "latin": n.Latin,
+			})
+		}
 	}
-	if !sel.Has("names") {
+	if !wantAll {
 		return nil
 	}
 	for id, obj := range byID {

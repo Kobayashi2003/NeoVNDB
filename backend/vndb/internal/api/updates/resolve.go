@@ -195,8 +195,10 @@ func buildTimelineQuery(spec *Spec, sourceIDs []int32, masked bool) timelineQuer
 	case TargetVN:
 		fromExpr = "matched m JOIN vn t ON t.id = m.id"
 		idExpr = "t.id"
-		dateExpr = vnReleasedExpr(masked, "t")
+		dateExpr = "t.c_released"
 		if masked {
+			fromExpr += " LEFT JOIN vn_allages va ON va.id = t.id"
+			dateExpr = "COALESCE(va.c_released, t.c_released)"
 			conds = append(conds, query.VisibleSQL(vndb.TypeVN, "t"))
 		}
 	case TargetRelease:
@@ -262,7 +264,12 @@ func buildTimelineQuery(spec *Spec, sourceIDs []int32, masked bool) timelineQuer
 		if spec.Spoiler < 2 {
 			spoilCond = " AND cv.spoil <= " + a.add(spec.Spoiler)
 		}
-		vnRel := vnReleasedExpr(masked, "v")
+		vnJoin := ""
+		vnRel := "v.c_released"
+		if masked {
+			vnJoin = "\n\t\t\t\t  LEFT JOIN vn_allages va ON va.id = v.id"
+			vnRel = "COALESCE(va.c_released, v.c_released)"
+		}
 		visVN := visCond(masked, vndb.TypeVN, "v.id")
 		visRel := ""
 		if masked {
@@ -278,13 +285,13 @@ func buildTimelineQuery(spec *Spec, sourceIDs []int32, masked bool) timelineQuer
 			JOIN LATERAL (
 				SELECT %s AS rel
 				  FROM chars_vns cv
-				  JOIN vn v ON v.id = cv.vid
+				  JOIN vn v ON v.id = cv.vid%s
 				 WHERE cv.id = t.id%s%s%s%s
 				   AND %s > 0 AND %s <= %s
 				 ORDER BY %s
 				 LIMIT 1
 			) cv_rel ON TRUE`,
-			vnRel, spoilCond, visVN, visRel, seiyuuCond, vnRel, vnRel, todayArg, recentDateOrder(vnRel))
+			vnRel, vnJoin, spoilCond, visVN, visRel, seiyuuCond, vnRel, vnRel, todayArg, recentDateOrder(vnRel))
 		dateExpr = "cv_rel.rel"
 		orderBy = recentDateOrder("cv_rel.rel") + ", t.id DESC"
 		bucketExpr = "CASE WHEN cv_rel.rel <= 0 OR cv_rel.rel >= 99990000 THEN 'unknown' ELSE (cv_rel.rel / 10000)::text END"

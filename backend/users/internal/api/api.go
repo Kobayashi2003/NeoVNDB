@@ -7,8 +7,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"net/http"
+	"runtime/debug"
 	"slices"
 	"strconv"
 	"strings"
@@ -45,7 +47,7 @@ func NewServer(s *store.Store, cfg *config.Config, log *slog.Logger) *Server {
 		signInFor:  newTries(cfg.SignInTries, cfg.SignInWindow),
 		signUpFrom: newTries(cfg.SignUpTries, cfg.SignUpWindow),
 		decoy:      decoy,
-		members:    &members{until: map[string]time.Time{}},
+		members:    &members{entries: map[string]memberEntry{}},
 	}
 }
 
@@ -107,7 +109,48 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("GET /admin/backups", s.adminOnly(s.backups))
 	mux.HandleFunc("POST /admin/backups", s.adminOnly(s.backUp))
 
-	return mux
+	return s.logging(s.recovering(mux))
+}
+
+func (s *Server) recovering(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		defer func() {
+			if v := recover(); v != nil {
+				s.log.Error("panic", "path", r.URL.Path, "value", v, "stack", string(debug.Stack()))
+				fail(w, http.StatusInternalServerError, "Something went wrong.")
+			}
+		}()
+		next.ServeHTTP(w, r)
+	})
+}
+
+func (s *Server) logging(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		started := time.Now()
+		rec := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
+		next.ServeHTTP(rec, r)
+		// /auth/viewer fires on every read-API subrequest; log non-2xx or other routes.
+		if r.URL.Path == "/auth/viewer" && rec.status < 400 {
+			return
+		}
+		s.log.Info("request",
+			"method", r.Method, "path", r.URL.Path,
+			"status", rec.status, "took", time.Since(started).Round(time.Millisecond))
+	})
+}
+
+type statusRecorder struct {
+	http.ResponseWriter
+	status int
+}
+
+func (r *statusRecorder) WriteHeader(status int) {
+	r.status = status
+	r.ResponseWriter.WriteHeader(status)
+}
+
+func (r *statusRecorder) Unwrap() http.ResponseWriter {
+	return r.ResponseWriter
 }
 
 // signedIn wraps each private route rather than the whole mux, so a new route
@@ -182,6 +225,15 @@ func read[T any](w http.ResponseWriter, r *http.Request) (T, bool) {
 	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<16))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&body); err != nil {
+		var tooBig *http.MaxBytesError
+		if errors.As(err, &tooBig) {
+			fail(w, http.StatusRequestEntityTooLarge, "That request body is too large.")
+			return body, false
+		}
+		fail(w, http.StatusBadRequest, "That request body could not be read.")
+		return body, false
+	}
+	if err := dec.Decode(&struct{}{}); err != io.EOF {
 		fail(w, http.StatusBadRequest, "That request body could not be read.")
 		return body, false
 	}

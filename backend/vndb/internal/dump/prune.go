@@ -21,12 +21,12 @@ type Stored struct {
 func Archives(dir string) ([]Stored, error) {
 	entries, err := os.ReadDir(dir)
 	if os.IsNotExist(err) {
-		return nil, nil
+		return []Stored{}, nil
 	}
 	if err != nil {
 		return nil, err
 	}
-	var out []Stored
+	out := []Stored{}
 	for _, e := range entries {
 		if !e.Type().IsRegular() || !archiveName.MatchString(e.Name()) {
 			continue
@@ -51,6 +51,7 @@ func Prune(dir string, keep int, spare string) ([]string, error) {
 	}
 
 	var removed []string
+	keep = max(keep, 0)
 	for _, a := range archives[min(keep, len(archives)):] {
 		path := filepath.Join(dir, a.Name)
 		if spare != "" && sameFile(path, spare) {

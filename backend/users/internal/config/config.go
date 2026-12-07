@@ -144,6 +144,12 @@ func Load() (*Config, error) {
 	if c.DatabaseURL == "" {
 		e.errs = append(e.errs, fmt.Errorf("NEOVNDB_USERS_DB_URL is not set"))
 	}
+	if c.PageSize < 1 {
+		e.errs = append(e.errs, fmt.Errorf("NEOVNDB_USERS_PAGE_SIZE must be at least 1"))
+	}
+	if c.BcryptCost < 4 || c.BcryptCost > 31 {
+		e.errs = append(e.errs, fmt.Errorf("NEOVNDB_USERS_BCRYPT_COST must be between 4 and 31"))
+	}
 	if err := errors.Join(e.errs...); err != nil {
 		return nil, err
 	}

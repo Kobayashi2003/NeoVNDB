@@ -71,10 +71,13 @@ func (t *tries) forget(key string) {
 // edge appends the real peer to X-Forwarded-For, so the last entry is trusted,
 // and only because nothing but the edge can reach this port.
 func caller(r *http.Request) string {
-	if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
-		parts := strings.Split(xff, ",")
-		if addr := strings.TrimSpace(parts[len(parts)-1]); addr != "" {
-			return addr
+	vals := r.Header.Values("X-Forwarded-For")
+	for i := len(vals) - 1; i >= 0; i-- {
+		parts := strings.Split(vals[i], ",")
+		for j := len(parts) - 1; j >= 0; j-- {
+			if addr := strings.TrimSpace(parts[j]); addr != "" {
+				return addr
+			}
 		}
 	}
 	if host, _, err := net.SplitHostPort(r.RemoteAddr); err == nil {

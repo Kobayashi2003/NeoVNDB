@@ -24,8 +24,11 @@ func loadTitles(ctx context.Context, r *Resolver, page []gen.Vn,
 		return err
 	}
 
-	wantTitle, wantAlt := sel.Has("title"), sel.Has("alttitle")
-	grouped := map[int32][]map[string]any{}
+	wantTitle, wantAlt, wantAll := sel.Has("title"), sel.Has("alttitle"), sel.Has("titles")
+	var grouped map[int32][]map[string]any
+	if wantAll {
+		grouped = make(map[int32][]map[string]any, len(page))
+	}
 	for _, t := range rows {
 		obj, ok := byID[t.ID]
 		if !ok {
@@ -39,11 +42,13 @@ func loadTitles(ctx context.Context, r *Resolver, page []gen.Vn,
 				obj["alttitle"] = query.OriginalOf(t.Title, t.Latin)
 			}
 		}
-		grouped[t.ID] = append(grouped[t.ID], map[string]any{
-			"lang": t.Lang, "title": t.Title, "latin": t.Latin, "official": t.Official,
-		})
+		if wantAll {
+			grouped[t.ID] = append(grouped[t.ID], map[string]any{
+				"lang": t.Lang, "title": t.Title, "latin": t.Latin, "official": t.Official,
+			})
+		}
 	}
-	if !sel.Has("titles") {
+	if !wantAll {
 		return nil
 	}
 	for id, obj := range byID {

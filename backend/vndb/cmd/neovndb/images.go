@@ -76,7 +76,7 @@ func runImages(ctx context.Context, args []string) error {
 	routes := http.NewServeMux()
 	routes.Handle("/", mirror.Routes())
 	// Only the edge's administrator check lets anyone reach this.
-	routes.Handle("/admin/", admin.NewImages(ctx, live, crawl).Routes())
+	routes.Handle("/admin/", admin.NewImages(ctx, live, log, crawl).Routes())
 
 	return listen.Serve(ctx, &http.Server{
 		Addr:              cfg.ImageAddr(),
@@ -105,6 +105,11 @@ func crawlOnce(ctx context.Context, cfg *config.Config, c *img.Crawler, log *slo
 	report, err := c.Run(ctx)
 	if err != nil && ctx.Err() == nil {
 		log.Warn("crawl", "err", err)
+	}
+	// Do not overwrite the last real report with an all-zero one when the crawl
+	// failed before discovering what vndb holds.
+	if err != nil && report.Known == 0 {
+		return nil, err
 	}
 	log.Info("crawled", "fetched", report.Fetched, "still missing", report.Left)
 	return &report, err

@@ -3,9 +3,6 @@
 --
 -- Titles are not here: they come from vn_titles, resolved against olang.
 
--- name: GetVN :one
-SELECT * FROM vn WHERE id = $1;
-
 -- name: GetVNs :many
 SELECT * FROM vn WHERE id = ANY(@ids::int[]);
 
@@ -15,15 +12,6 @@ SELECT id, lang, official, title, latin
  WHERE id = ANY(@ids::int[])
  ORDER BY id, lang;
 
--- name: BrowseVNByRelease :many
--- c_released is YYYYMMDD, so a whole year is 20080000..20089999 and a partial
--- date sorts inside its own year.
-SELECT * FROM vn
- WHERE c_released BETWEEN @from_date::int AND @to_date::int
-   AND (@olang::text = '' OR olang = @olang::text)
- ORDER BY c_released DESC, id DESC
- LIMIT $1 OFFSET $2;
-
 -- name: VNTags :many
 -- tag breaks ties: without it equally rated tags come back in whatever order
 -- the scan produced, so two identical requests can disagree.
@@ -31,15 +19,6 @@ SELECT vid, tag, rating, spoiler, lie, count
   FROM tags_vn_direct
  WHERE vid = ANY(@ids::int[])
  ORDER BY vid, rating DESC, tag;
-
--- name: VNsByTag :many
--- tags_vn_inherit already carries a row for every ancestor tag, so matching on
--- it is the parent expansion; no closure join is needed.
-SELECT vid, rating
-  FROM tags_vn_inherit
- WHERE tag = @tag::int AND rating >= @min_rating::real
- ORDER BY rating DESC
- LIMIT $1 OFFSET $2;
 
 -- name: VNRelations :many
 SELECT id, vid, relation, official
@@ -82,6 +61,12 @@ SELECT v.id, v.olang, v.c_released, v.devstatus, v.c_rating, v.c_image,
   LEFT JOIN images i ON i.kind = 'cv' AND i.num = v.c_image
  WHERE v.id = ANY(@ids::int[])
  ORDER BY v.id;
+
+-- name: VNAllAgesReleased :many
+-- Masked release dates for works kept only for their all-ages editions.
+SELECT id, c_released
+  FROM vn_allages
+ WHERE id = ANY(@ids::int[]);
 
 -- name: GetCovers :many
 SELECT num, width, height, c_sexual_avg, c_violence_avg, c_votecount

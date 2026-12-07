@@ -58,6 +58,20 @@ func TestDueAndPrune(t *testing.T) {
 	}
 }
 
+func TestSplitPassword(t *testing.T) {
+	cleaned, pw := splitPassword("postgres://user:secret@localhost:5432/neovndb_users?sslmode=disable")
+	if pw != "secret" {
+		t.Fatalf("password = %q, want secret", pw)
+	}
+	if strings.Contains(cleaned, "secret") || !strings.Contains(cleaned, "user@localhost") {
+		t.Fatalf("cleaned URL = %q, want password stripped", cleaned)
+	}
+	plain, empty := splitPassword("postgres://user@localhost:5432/neovndb_users")
+	if empty != "" || plain != "postgres://user@localhost:5432/neovndb_users" {
+		t.Fatalf("no-password URL mutated: %q %q", plain, empty)
+	}
+}
+
 // A real dump, against the test database the store tests use.
 func TestRunWritesARestorableDump(t *testing.T) {
 	url := os.Getenv("NEOVNDB_USERS_TEST_DB_URL")

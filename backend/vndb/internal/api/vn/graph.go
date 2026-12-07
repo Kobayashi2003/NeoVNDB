@@ -128,11 +128,26 @@ func (r *Resolver) RelationGraph(ctx context.Context, rawID string, opt GraphOpt
 	if err != nil {
 		return nil, err
 	}
+	var maskedReleased map[int32]int32
+	if query.MaskOf(ctx) != nil && len(ids) > 0 {
+		rows, err := r.q.VNAllAgesReleased(ctx, ids)
+		if err != nil {
+			return nil, err
+		}
+		maskedReleased = make(map[int32]int32, len(rows))
+		for _, row := range rows {
+			maskedReleased[row.ID] = row.CReleased
+		}
+	}
 	graph.Nodes = make([]GraphNode, 0, len(nodes))
 	for _, n := range nodes {
+		released := n.CReleased
+		if r2, ok := maskedReleased[n.ID]; ok {
+			released = r2
+		}
 		node := GraphNode{
 			ID:        vndb.FormatID(vndb.TypeVN, n.ID),
-			Released:  vndb.FormatReleased(n.CReleased),
+			Released:  vndb.FormatReleased(released),
 			Lang:      n.Olang,
 			Depth:     w.depthOf[n.ID],
 			Devstatus: n.Devstatus,

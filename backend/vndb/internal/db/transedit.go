@@ -2,11 +2,16 @@ package db
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/kobayashi/neovndb/internal/db/gen"
 	"github.com/kobayashi/neovndb/internal/trans"
 )
+
+// ErrInvalidInput marks caller-fixable translation inputs (unknown category,
+// blank source, or broken markup), distinct from database failures.
+var ErrInvalidInput = errors.New("invalid translation input")
 
 // Translatable is one tag or trait as a translator sees it: the English and
 // what it is called now, "" where nobody has translated it.
@@ -45,7 +50,7 @@ func (s *Store) Translatable(ctx context.Context, category string) ([]Translatab
 			out = append(out, Translatable{ID: r.ID, Name: r.Name, Description: r.Description, Group: r.GroupName, Items: r.CItems})
 		}
 	default:
-		return nil, fmt.Errorf("no translations for %q", category)
+		return nil, fmt.Errorf("%w: no translations for %q", ErrInvalidInput, category)
 	}
 
 	names := make([]string, len(out))
@@ -64,16 +69,39 @@ func (s *Store) Translatable(ctx context.Context, category string) ([]Translatab
 	return out, nil
 }
 
+// TranslatableOne reads the English source text for a single tag or trait id.
+// Returns (nil, nil) when no row exists with that id.
+func (s *Store) TranslatableOne(ctx context.Context, category string, id int32) (*Translatable, error) {
+	var t Translatable
+	var sql string
+	switch category {
+	case "tag":
+		sql = `SELECT id, name, description FROM tags WHERE id = $1`
+	case "trait":
+		sql = `SELECT id, name, description FROM traits WHERE id = $1`
+	default:
+		return nil, fmt.Errorf("%w: no translations for %q", ErrInvalidInput, category)
+	}
+	err := s.pool.QueryRow(ctx, sql, id).Scan(&t.ID, &t.Name, &t.Description)
+	if IsNotFound(err) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &t, nil
+}
+
 // SetTranslation stores what source is called -- a name, or with long a
 // description -- and bumps the revision so cached pages show it at once. An
 // empty target removes the translation. A description must keep its markup.
 func (s *Store) SetTranslation(ctx context.Context, category, source, target string, long bool) error {
 	if trans.Key(source) == "" {
-		return fmt.Errorf("nothing to translate")
+		return fmt.Errorf("%w: nothing to translate", ErrInvalidInput)
 	}
 	if long && target != "" {
 		if err := trans.CheckMarkup(source, target); err != nil {
-			return err
+			return fmt.Errorf("%w: %v", ErrInvalidInput, err)
 		}
 	}
 

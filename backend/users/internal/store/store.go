@@ -43,11 +43,31 @@ func Open(ctx context.Context, cfg *config.Config) (*Store, error) {
 		pool.Close()
 		return nil, fmt.Errorf("connecting: %w", err)
 	}
-	if _, err := pool.Exec(ctx, schema); err != nil {
+	if err := applySchema(ctx, pool); err != nil {
 		pool.Close()
 		return nil, fmt.Errorf("applying schema: %w", err)
 	}
 	return &Store{pool: pool}, nil
+}
+
+// applySchema runs CREATE TABLE IF NOT EXISTS under a transaction-scoped
+// advisory lock so concurrent starts on a fresh database do not collide on
+// Postgres catalog unique constraints.
+const schemaInitLock int64 = 0x6e656f7573720001
+
+func applySchema(ctx context.Context, pool *pgxpool.Pool) error {
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock($1)`, schemaInitLock); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(ctx, schema); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
 }
 
 func (s *Store) Close() { s.pool.Close() }
@@ -186,7 +206,7 @@ func (s *Store) Accounts(ctx context.Context) ([]Account, error) {
 		return nil, err
 	}
 	defer rows.Close()
-	var out []Account
+	out := []Account{}
 	for rows.Next() {
 		var a Account
 		if err := rows.Scan(&a.ID, &a.Username, &a.Email, &a.IsAdmin, &a.CreatedAt,
@@ -221,8 +241,8 @@ func (s *Store) DeleteUser(ctx context.Context, id int32) error {
 
 func (s *Store) CreateSession(ctx context.Context, token string, userID int32, life time.Duration) error {
 	_, err := s.pool.Exec(ctx,
-		`INSERT INTO sessions (token, user_id, expires_at) VALUES ($1, $2, now() + $3::interval)`,
-		token, userID, life.String())
+		`INSERT INTO sessions (token, user_id, expires_at) VALUES ($1, $2, $3)`,
+		token, userID, time.Now().UTC().Add(life))
 	return err
 }
 
@@ -239,6 +259,20 @@ func (s *Store) Session(ctx context.Context, token string) (int32, bool, error) 
 		return 0, false, ErrNotFound
 	}
 	return userID, isAdmin, err
+}
+
+// SessionUser resolves a token and loads the user profile in one round trip.
+func (s *Store) SessionUser(ctx context.Context, token string) (*User, error) {
+	var u User
+	err := s.pool.QueryRow(ctx, `
+		SELECT u.id, u.username, u.email, u.is_admin, u.created_at
+		  FROM sessions s JOIN users u ON u.id = s.user_id
+		 WHERE s.token = $1 AND s.expires_at > now()`, token,
+	).Scan(&u.ID, &u.Username, &u.Email, &u.IsAdmin, &u.CreatedAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	return &u, err
 }
 
 func (s *Store) DeleteSession(ctx context.Context, token string) error {

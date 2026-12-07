@@ -28,6 +28,19 @@ func newCache(ctx context.Context, cfg *config.Config) (cache.Cache, error) {
 	}
 }
 
+type liveStateCtxKey struct{}
+
+// withLiveState attaches one request's single-round-trip LiveState snapshot to
+// ctx so masking and cache-key computation share it without extra DB calls.
+func withLiveState(ctx context.Context, st db.LiveState) context.Context {
+	return context.WithValue(ctx, liveStateCtxKey{}, st)
+}
+
+func liveStateOf(ctx context.Context) (db.LiveState, bool) {
+	st, ok := ctx.Value(liveStateCtxKey{}).(db.LiveState)
+	return st, ok
+}
+
 // generations reports which generation is live and which revision of the
 // translations it is read with, which every cache key starts with; a masked
 // request's keys say so too, and which build of the list masked it, so the two
@@ -41,47 +54,67 @@ type generations struct {
 	lastList uint32
 }
 
-// current reads the code rather than remembering it. One row of a one-row
-// table costs a fraction of a millisecond; reusing it for even a few seconds
-// leaves a window where some types answer out of the new generation and others
-// out of entries keyed to the old one -- incoherent rather than merely stale.
-func (g *generations) current(ctx context.Context) string {
-	key := g.live(ctx)
-	if query.MaskOf(ctx) != nil {
-		key += maskedSuffix + strconv.FormatUint(uint64(g.list(ctx)), 10)
-	}
-	return key
-}
-
 // maskedSuffix starts the part of a masked request's key that the unmasked
 // one lacks.
 const maskedSuffix = "+m"
 
-func (g *generations) list(ctx context.Context) uint32 {
-	oid, err := g.store.WithheldVersion(ctx)
-	g.mu.Lock()
-	defer g.mu.Unlock()
+// fetch reads the live generation and catalog state in a single query and
+// remembers the last known values for fallback on transient DB errors.
+func (g *generations) fetch(ctx context.Context) (db.LiveState, error) {
+	st, err := g.store.LiveState(ctx)
 	if err != nil {
-		return g.lastList
+		return db.LiveState{}, err
 	}
-	g.lastList = oid
-	return oid
+	g.mu.Lock()
+	if st.Code != "" {
+		g.last = st.Code + "+t" + strconv.FormatInt(st.TransRevision, 10)
+	}
+	g.lastList = st.WithheldOID
+	g.mu.Unlock()
+	return st, nil
 }
 
-func (g *generations) live(ctx context.Context) string {
-	gen, err := g.store.Describe(ctx, db.SchemaLive)
-	var revision int64
-	if err == nil {
-		revision, err = g.store.TransRevision(ctx)
+// current returns the cache key prefix for ctx, reusing the LiveState resolved
+// by the request middleware when present so cache hits cost one DB query total.
+func (g *generations) current(ctx context.Context) string {
+	if st, ok := liveStateOf(ctx); ok {
+		return g.format(st, query.MaskOf(ctx) != nil)
 	}
+	return g.fresh(ctx)
+}
 
-	g.mu.Lock()
-	defer g.mu.Unlock()
-	if err != nil || gen == nil {
-		// Unreachable: the last code known keeps hits working, where an empty
-		// one would collapse every generation's keys onto each other.
-		return g.last
+// fresh bypasses any request-scoped LiveState snapshot to read the live state
+// right now (used under siteStats's lock after waiting on another build).
+func (g *generations) fresh(ctx context.Context) string {
+	st, err := g.fetch(ctx)
+	if err != nil {
+		return g.fallback(query.MaskOf(ctx) != nil)
 	}
-	g.last = gen.Code + "+t" + strconv.FormatInt(revision, 10)
-	return g.last
+	return g.format(st, query.MaskOf(ctx) != nil)
+}
+
+func (g *generations) format(st db.LiveState, masked bool) string {
+	var key string
+	if st.Code != "" {
+		key = st.Code + "+t" + strconv.FormatInt(st.TransRevision, 10)
+	} else {
+		g.mu.Lock()
+		key = g.last
+		g.mu.Unlock()
+	}
+	if masked {
+		key += maskedSuffix + strconv.FormatUint(uint64(st.WithheldOID), 10)
+	}
+	return key
+}
+
+func (g *generations) fallback(masked bool) string {
+	g.mu.Lock()
+	key := g.last
+	oid := g.lastList
+	g.mu.Unlock()
+	if masked {
+		key += maskedSuffix + strconv.FormatUint(uint64(oid), 10)
+	}
+	return key
 }

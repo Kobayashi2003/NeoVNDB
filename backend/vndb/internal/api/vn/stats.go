@@ -63,9 +63,17 @@ func (r *Resolver) Stats(ctx context.Context, req *query.Request, top int) (*Sta
 	limit := fmt.Sprintf("$%d", len(args)+1)
 	withTop := append(append([]any(nil), args...), top)
 
-	out := &Stats{Staff: map[string][]Tally{}, Tags: map[string][]TagTally{}}
+	out := &Stats{
+		Developers: []Tally{},
+		Publishers: []Tally{},
+		Staff:      map[string][]Tally{},
+		Tags:       map[string][]TagTally{},
+	}
 	if err := pool.QueryRow(ctx, picked+" SELECT COUNT(*)::int FROM picked", args...).Scan(&out.Count); err != nil {
 		return nil, err
+	}
+	if out.Count == 0 {
+		return out, nil
 	}
 
 	tally := func(sql string, kind string) ([]Tally, error) {
@@ -122,13 +130,13 @@ func (r *Resolver) Stats(ctx context.Context, req *query.Request, top int) (*Sta
 	if err != nil {
 		return nil, err
 	}
+	defer rows.Close()
 	for rows.Next() {
 		var role, name string
 		var latin *string
 		var id int32
 		var n int
 		if err := rows.Scan(&role, &id, &name, &latin, &n); err != nil {
-			rows.Close()
 			return nil, err
 		}
 		out.Staff[role] = append(out.Staff[role], Tally{ID: vndb.FormatID(vndb.TypeStaff, id),
@@ -137,6 +145,7 @@ func (r *Resolver) Stats(ctx context.Context, req *query.Request, top int) (*Sta
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
+	rows.Close()
 
 	rows, err = pool.Query(ctx, picked+`,
 		counted AS (
@@ -153,13 +162,13 @@ func (r *Resolver) Stats(ctx context.Context, req *query.Request, top int) (*Sta
 	if err != nil {
 		return nil, err
 	}
+	defer rows.Close()
 	for rows.Next() {
 		var cat, name string
 		var id int32
 		var n int
 		var rating float64
 		if err := rows.Scan(&cat, &id, &name, &n, &rating); err != nil {
-			rows.Close()
 			return nil, err
 		}
 		out.Tags[cat] = append(out.Tags[cat], TagTally{ID: vndb.FormatID(vndb.TypeTag, id),

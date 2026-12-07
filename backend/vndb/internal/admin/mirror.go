@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"log/slog"
 	"net/http"
 	"strconv"
@@ -45,7 +46,7 @@ func (m *Mirror) Routes() http.Handler {
 	mux.HandleFunc("GET /admin/trans", m.translatable)
 	mux.HandleFunc("PUT /admin/trans", m.translate)
 	mux.HandleFunc("GET /admin/trans/export", m.export)
-	handleSettings(mux, m.live)
+	handleSettings(mux, m.live, m.log)
 	return mux
 }
 
@@ -145,9 +146,11 @@ func (m *Mirror) rollback(w http.ResponseWriter, r *http.Request) {
 	case errors.Is(err, db.ErrBusy):
 		fail(w, http.StatusConflict, "An import is running; roll back once it is done.")
 		return
-	case err != nil:
-		// No previous generation is the likely reason, and it says so.
+	case errors.Is(err, db.ErrNoPrevious):
 		fail(w, http.StatusConflict, err.Error())
+		return
+	case err != nil:
+		m.oops(w, "rolling back", err)
 		return
 	}
 	live, err := m.store.Describe(r.Context(), db.SchemaLive)
@@ -165,8 +168,12 @@ func (m *Mirror) rollback(w http.ResponseWriter, r *http.Request) {
 func (m *Mirror) translatable(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	all, err := m.store.Translatable(r.Context(), q.Get("category"))
+	if errors.Is(err, db.ErrInvalidInput) {
+		fail(w, http.StatusBadRequest, strings.TrimPrefix(err.Error(), db.ErrInvalidInput.Error()+": "))
+		return
+	}
 	if err != nil {
-		fail(w, http.StatusBadRequest, err.Error())
+		m.oops(w, "reading translations", err)
 		return
 	}
 
@@ -193,9 +200,10 @@ func (m *Mirror) translatable(w http.ResponseWriter, r *http.Request) {
 		shown = append(shown, t)
 	}
 
-	page, _ := strconv.Atoi(q.Get("page"))
-	page = max(page, 1)
-	from := min((page-1)*transPage, len(shown))
+	p64, _ := strconv.ParseInt(q.Get("page"), 10, 32)
+	page := max(int(p64), 1)
+	maxPage := (len(shown)+transPage-1)/transPage + 1
+	from := min((min(page, maxPage)-1)*transPage, len(shown))
 	to := min(from+transPage, len(shown))
 	send(w, http.StatusOK, map[string]any{
 		"results":              shown[from:to],
@@ -223,6 +231,15 @@ func (m *Mirror) translate(w http.ResponseWriter, r *http.Request) {
 	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&body); err != nil {
+		var tooBig *http.MaxBytesError
+		if errors.As(err, &tooBig) {
+			fail(w, http.StatusRequestEntityTooLarge, "That request body is too large.")
+			return
+		}
+		fail(w, http.StatusBadRequest, "That request body could not be read.")
+		return
+	}
+	if err := dec.Decode(&struct{}{}); err != io.EOF {
 		fail(w, http.StatusBadRequest, "That request body could not be read.")
 		return
 	}
@@ -231,16 +248,14 @@ func (m *Mirror) translate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	all, err := m.store.Translatable(r.Context(), body.Category)
-	if err != nil {
-		fail(w, http.StatusBadRequest, err.Error())
+	source, err := m.store.TranslatableOne(r.Context(), body.Category, body.ID)
+	if errors.Is(err, db.ErrInvalidInput) {
+		fail(w, http.StatusBadRequest, strings.TrimPrefix(err.Error(), db.ErrInvalidInput.Error()+": "))
 		return
 	}
-	var source *db.Translatable
-	for i := range all {
-		if all[i].ID == body.ID {
-			source = &all[i]
-		}
+	if err != nil {
+		m.oops(w, "reading translation source", err)
+		return
 	}
 	if source == nil {
 		fail(w, http.StatusNotFound, "No such "+body.Category+".")
@@ -253,11 +268,14 @@ func (m *Mirror) translate(w http.ResponseWriter, r *http.Request) {
 		english = source.Description
 	}
 	if err := m.store.SetTranslation(r.Context(), body.Category, english, strings.TrimSpace(body.Target), long); err != nil {
-		// Lost markup is the reason a translator can act on.
-		fail(w, http.StatusBadRequest, err.Error())
+		if errors.Is(err, db.ErrInvalidInput) {
+			fail(w, http.StatusBadRequest, strings.TrimPrefix(err.Error(), db.ErrInvalidInput.Error()+": "))
+			return
+		}
+		m.oops(w, "saving translation", err)
 		return
 	}
-	send(w, http.StatusNoContent, nil)
+	w.WriteHeader(http.StatusNoContent)
 }
 
 // export hands over the corpus as a file, to be committed as

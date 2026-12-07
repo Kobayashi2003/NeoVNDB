@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"time"
@@ -65,12 +66,20 @@ func (s *Server) signOutUser(w http.ResponseWriter, r *http.Request, self int32)
 		s.onAccount(w, "signing a user out", err)
 		return
 	}
-	s.onAccount(w, "signing a user out", s.store.DeleteSessionsOf(r.Context(), id))
+	err := s.store.DeleteSessionsOf(r.Context(), id)
+	if err == nil {
+		s.members.forgetUser(id)
+	}
+	s.onAccount(w, "signing a user out", err)
 }
 
 func (s *Server) removeUser(w http.ResponseWriter, r *http.Request, self int32) {
 	if id, ok := s.target(w, r, self); ok {
-		s.onAccount(w, "deleting a user", s.store.DeleteUser(r.Context(), id))
+		err := s.store.DeleteUser(r.Context(), id)
+		if err == nil {
+			s.members.forgetUser(id)
+		}
+		s.onAccount(w, "deleting a user", err)
 	}
 }
 
@@ -99,9 +108,16 @@ func (s *Server) backups(w http.ResponseWriter, r *http.Request, _ int32) {
 	})
 }
 
-// backUp dumps now. The user database is small, so the answer waits for it.
+// backUp dumps now. Uses a bounded server-side context so a browser disconnect
+// does not kill pg_dump mid-run.
 func (s *Server) backUp(w http.ResponseWriter, r *http.Request, _ int32) {
-	path, err := backup.Run(r.Context(), backup.OptionsFrom(s.cfg), time.Now())
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+	path, err := backup.Run(ctx, backup.OptionsFrom(s.cfg), time.Now())
+	if errors.Is(err, backup.ErrBusy) {
+		fail(w, http.StatusConflict, "A backup is already running.")
+		return
+	}
 	if path == "" {
 		s.oops(w, "backing up", err)
 		return

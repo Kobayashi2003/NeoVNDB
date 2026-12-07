@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -109,11 +110,17 @@ func (s *Server) facet(w http.ResponseWriter, r *http.Request) {
 	}
 	values := query.SplitValues(req.Filters["values"])
 	delete(req.Filters, "values")
+	// Facet counts ignore the faceted filter's own value; drop it before
+	// building the cache key, and sort/dedup values so reordering hits cache.
+	delete(req.Filters, name)
+	normValues := slices.Clone(values)
+	slices.Sort(normValues)
+	normValues = slices.Compact(normValues)
 
 	ctx, cancel := s.withTimeout(r.Context())
 	defer cancel()
 
-	key := cache.Key(s.gen.current(ctx), "facet", name, strings.Join(values, ","), req.Canonical(entity))
+	key := cache.Key(s.gen.current(ctx), "facet", name, strings.Join(normValues, ","), req.Canonical(entity))
 	s.cached(ctx, w, key, "facet", func() (any, error) {
 		counts, err := resolver.Facet(ctx, req, name, values)
 		if err != nil {
