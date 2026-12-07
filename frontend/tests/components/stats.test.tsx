@@ -1,8 +1,10 @@
 /** @vitest-environment jsdom */
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import type { Counted, CountedSite, SiteStats as Stats } from '@/lib/api';
+import { DEFAULTS } from '@/lib/prefs';
+import { adoptPrefs } from '@/hooks/usePrefs';
 import { SiteStats } from '@/components/stats/SiteStats';
 
 const year = new Date().getFullYear();
@@ -178,9 +180,13 @@ describe('SiteStats', () => {
     expect(section('Development').getByText('8%')).toBeInTheDocument();
   });
 
-  it('switches a ranking to another category, translated where it can be', async () => {
-    show();
+  it('switches a ranking to another category, translated when original script is on', async () => {
+    adoptPrefs({ ...DEFAULTS, original: false });
+    const view = show();
     const tags = section('Most used tags');
+    expect(tags.getByRole('link', { name: /Romance\s*600/ })).toHaveAttribute('href', '/g1');
+
+    act(() => adoptPrefs({ ...DEFAULTS, original: true }));
     expect(tags.getByRole('link', { name: /恋愛/ })).toHaveAttribute('href', '/g1');
     await userEvent.click(tags.getByRole('button', { name: 'Category: Content' }));
     await userEvent.click(screen.getByRole('button', { name: /^Sexual Content/ }));
@@ -189,5 +195,7 @@ describe('SiteStats', () => {
     expect(
       section('Most used traits').queryByRole('button', { name: /^Group:/ }),
     ).not.toBeInTheDocument();
+    view.unmount();
+    act(() => adoptPrefs(DEFAULTS));
   });
 });

@@ -42,3 +42,18 @@ export function one(params: Params, key: string): string | undefined {
   const value = params[key];
   return Array.isArray(value) ? value[0] : value;
 }
+
+const MAX_INT32 = 2_147_483_647;
+
+/** Parses a strict base-10 positive int32 string, returning null for floats,
+ *  scientific notation, signs, or overflowing numbers. */
+export function parsePositiveInt(raw: string | undefined): number | null {
+  if (!raw || !/^\d+$/.test(raw)) return null;
+  const n = Number(raw);
+  return Number.isSafeInteger(n) && n >= 1 && n <= MAX_INT32 ? n : null;
+}
+
+/** Reads `?page=` as a strict positive int32, falling back to 1. */
+export function parsePage(params: Params): number {
+  return parsePositiveInt(one(params, 'page')) ?? 1;
+}

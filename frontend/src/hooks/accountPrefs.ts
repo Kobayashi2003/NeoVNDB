@@ -26,10 +26,14 @@ export function linkPrefs(signedIn: boolean): void {
       if (mine !== generation) return;
       if (saved === null) void saveAccountPrefs(currentPrefs()).catch(() => {});
       else adoptPrefs(prefsFrom(saved));
-      // In order, one at a time: two quick changes must not land swapped.
+      // In order, one at a time: two quick changes must not land swapped, and
+      // any queued save from a superseded session is dropped before sending.
       let queue = Promise.resolve();
       keepPrefsWith(prefs => {
-        queue = queue.then(() => saveAccountPrefs(prefs).catch(() => {}));
+        queue = queue.then(() => {
+          if (mine !== generation) return;
+          return saveAccountPrefs(prefs).catch(() => {});
+        });
       });
     },
     // Unreachable: this device stays as it is and sends nothing, rather than

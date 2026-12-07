@@ -2,7 +2,7 @@
  *  count and the rows separately. */
 
 import { ApiError, list } from '@/lib/api';
-import { one, type Params } from '@/lib/href';
+import { one, parsePage, type Params } from '@/lib/href';
 import { LIST, PAGE_SIZE, readsDown } from '@/lib/list';
 
 export interface Results {
@@ -23,7 +23,7 @@ export async function fetchResults(
   fallbackSort?: string,
 ): Promise<Results> {
   const spec = LIST[type];
-  const page = Math.max(1, Number(one(params, 'page') ?? 1) || 1);
+  const page = parsePage(params);
   const search = filters.search ?? '';
 
   const sort = one(params, 'sort') ?? (search ? 'searchrank' : (fallbackSort ?? spec.defaultSort));

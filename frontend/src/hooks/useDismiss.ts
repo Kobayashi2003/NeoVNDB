@@ -17,7 +17,7 @@ export function useDismiss<T extends HTMLElement>(open: boolean, close: () => vo
 
   useEffect(() => {
     if (!open) return;
-    const away = (e: MouseEvent) => {
+    const away = (e: PointerEvent) => {
       if (!inside.current?.contains(e.target as Node)) latest.current();
     };
     // In the capture phase and marked handled: one Escape closes the nearest
@@ -27,10 +27,10 @@ export function useDismiss<T extends HTMLElement>(open: boolean, close: () => vo
       e.preventDefault();
       latest.current();
     };
-    document.addEventListener('mousedown', away);
+    document.addEventListener('pointerdown', away);
     document.addEventListener('keydown', escape, true);
     return () => {
-      document.removeEventListener('mousedown', away);
+      document.removeEventListener('pointerdown', away);
       document.removeEventListener('keydown', escape, true);
     };
   }, [open]);

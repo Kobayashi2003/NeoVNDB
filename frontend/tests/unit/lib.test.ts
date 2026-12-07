@@ -10,7 +10,7 @@ import {
   unpackTraits,
 } from '@/lib/characters';
 import { shouldBlur } from '@/lib/content';
-import { filtersOf, one, withParams } from '@/lib/href';
+import { filtersOf, one, parsePage, parsePositiveInt, withParams } from '@/lib/href';
 import { iconOf } from '@/lib/icons';
 import { enumLabel } from '@/lib/enums';
 import { imageURL, thumbnailURL } from '@/lib/images';
@@ -96,6 +96,19 @@ describe('href', () => {
       lang: 'en',
       f: 'olang=ja',
     });
+  });
+
+  it('parses only strict base-10 positive int32 values', () => {
+    expect(parsePositiveInt('42')).toBe(42);
+    expect(parsePositiveInt('0')).toBeNull();
+    expect(parsePositiveInt('-3')).toBeNull();
+    expect(parsePositiveInt('1.5')).toBeNull();
+    expect(parsePositiveInt('1e5')).toBeNull();
+    expect(parsePositiveInt('0x10')).toBeNull();
+    expect(parsePositiveInt('99999999999999999')).toBeNull();
+    expect(parsePage({ page: '3' })).toBe(3);
+    expect(parsePage({ page: '1e20' })).toBe(1);
+    expect(parsePage({})).toBe(1);
   });
 });
 

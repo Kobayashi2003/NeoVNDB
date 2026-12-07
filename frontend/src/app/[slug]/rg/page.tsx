@@ -9,7 +9,7 @@ import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import { ArrowLeft, ChevronsRight, Minus, Plus, TriangleAlert } from 'lucide-react';
 import { ApiError, byId, idType, relationGraph } from '@/lib/api';
-import { one, withParams } from '@/lib/href';
+import { one, parsePositiveInt, withParams } from '@/lib/href';
 import { cn } from '@/lib/utils';
 import { Name } from '@/components/ui/Name';
 import { Notice, noticeAction } from '@/components/ui/Notice';
@@ -26,10 +26,7 @@ export default async function RelationGraphPage({ params, searchParams }: PagePr
   const query = await searchParams;
   if (idType(slug) !== 'v') notFound();
 
-  const rawDepth = one(query, 'depth');
-  const asked = rawDepth && /^\d+$/.test(rawDepth) ? Number(rawDepth) : NaN;
-  const depth =
-    Number.isSafeInteger(asked) && asked >= 1 && asked <= 2_147_483_647 ? asked : DEFAULT_DEPTH;
+  const depth = parsePositiveInt(one(query, 'depth')) ?? DEFAULT_DEPTH;
   const rawUnofficial = one(query, 'unofficial');
   const unofficial = rawUnofficial === '1' || rawUnofficial === 'true';
 

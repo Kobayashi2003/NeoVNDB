@@ -47,7 +47,13 @@ export async function ProducerPage({
   return (
     <CatalogPage
       title={<Name name={p.name} original={p.original} fallback={p.id} />}
-      subtitle={p.original && <p className="mt-1 text-sm text-muted">{p.original}</p>}
+      subtitle={
+        p.original && (
+          <p className="mt-1 text-sm text-muted">
+            <Name name={p.original} original={p.name} />
+          </p>
+        )
+      }
       path={path}
       params={params}
       empty="No works are credited to this producer."

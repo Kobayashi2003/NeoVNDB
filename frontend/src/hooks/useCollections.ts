@@ -15,6 +15,9 @@ export interface Lists {
 const NONE: Lists = { lists: null, error: null };
 let current: Lists = NONE;
 let asking: Promise<void> | null = null;
+/** Set when a refresh is requested while an older fetch is still in flight,
+ *  so post-mutation refreshes are never silently coalesced onto stale reads. */
+let dirty = false;
 /** Bumped by forgetting: an answer asked for before it is someone else's. */
 let era = 0;
 const listeners = new Set<() => void>();
@@ -24,9 +27,29 @@ function set(next: Lists) {
   for (const notify of listeners) notify();
 }
 
-/** Ask again; a call while one is out waits for that one. */
+function subscribe(notify: () => void): () => void {
+  listeners.add(notify);
+  return () => {
+    listeners.delete(notify);
+  };
+}
+
+function snapshot(): Lists {
+  return current;
+}
+
+function serverSnapshot(): Lists {
+  return NONE;
+}
+
+/** Ask again; a call while one is in flight schedules one follow-up fetch so
+ *  mutations that landed mid-request are always observed. */
 export function refreshCollections(): Promise<void> {
-  if (asking) return asking;
+  if (asking) {
+    dirty = true;
+    return asking.then(() => (dirty ? refreshCollections() : undefined));
+  }
+  dirty = false;
   const asked = era;
   const mine: Promise<void> = collections()
     .then(
@@ -39,6 +62,7 @@ export function refreshCollections(): Promise<void> {
     )
     .finally(() => {
       if (asking === mine) asking = null;
+      if (dirty && era === asked) void refreshCollections();
     });
   asking = mine;
   return mine;
@@ -49,18 +73,12 @@ export function refreshCollections(): Promise<void> {
 export function forgetCollections() {
   era++;
   asking = null;
+  dirty = false;
   set(NONE);
 }
 
 export function useCollections(enabled: boolean): Lists {
-  const held = useSyncExternalStore(
-    notify => {
-      listeners.add(notify);
-      return () => void listeners.delete(notify);
-    },
-    () => current,
-    () => NONE,
-  );
+  const held = useSyncExternalStore(subscribe, snapshot, serverSnapshot);
   useEffect(() => {
     if (enabled) void refreshCollections();
   }, [enabled]);

@@ -181,6 +181,7 @@ export function VNCharacterCard({
                     <Link
                       key={t.id}
                       href={`/${t.id}`}
+                      prefetch={false}
                       title={t.lie ? 'Flagged as untrue' : undefined}
                       className={cn(
                         'inline-flex items-center rounded-full px-2 py-0.5 text-xs transition-colors',

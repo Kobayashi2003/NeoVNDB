@@ -62,16 +62,21 @@ const KIND_OF_RELEASE: Record<string, string> = {
 const PAIR =
   'grid gap-x-6 gap-y-8 lg:grid-cols-2 [&>section]:flex [&>section]:flex-col [&>section>:last-child]:flex-1 [&>section>:first-child]:min-h-7';
 
-export function SiteStats({ counted: { stats: s } }: { counted: CountedSite }) {
+export function SiteStats({ counted: { stats: s, counted_at } }: { counted: CountedSite }) {
   const { original } = usePrefs();
   const [sex, setSex] = useState<Sex>('all');
-  const thisYear = new Date().getFullYear();
+  // Derived from the server's counted_at timestamp rather than client clock so
+  // SSR and client hydration always agree across timezone year boundaries.
+  const parsedYear = counted_at ? new Date(counted_at).getUTCFullYear() : NaN;
+  const thisYear = Number.isFinite(parsedYear) ? parsedYear : new Date().getFullYear();
   const count = (key: string) => s.totals.find(t => t.key === key)?.count ?? 0;
   const leaders = (rows: Leader[] | undefined, translated = false): Ranked[] | undefined =>
     rows?.map(r => ({
       id: r.id,
       href: `/${r.id}`,
-      label: translated && r.translation ? r.translation : display(r.name, r.original, original),
+      label: translated
+        ? display(r.name, r.translation ?? null, original)
+        : display(r.name, r.original, original),
       count: r.count,
     }));
   const chars = (counts: BySex) => ofSex(counts, sex);
@@ -411,7 +416,10 @@ export function SiteStats({ counted: { stats: s } }: { counted: CountedSite }) {
               title="Most used traits"
               head="Trait"
               label="Group"
-              choices={s.trait_groups.map(g => ({ value: g.id, label: g.translation ?? g.name }))}
+              choices={s.trait_groups.map(g => ({
+                value: g.id,
+                label: display(g.name, g.translation ?? null, original),
+              }))}
               rows={key => leaders(s.traits[key], true)}
               note="By the characters who have them, their children's included."
             />

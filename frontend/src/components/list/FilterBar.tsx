@@ -8,6 +8,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { ChevronRight, ListFilter, SlidersHorizontal, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -21,8 +22,13 @@ import { surface } from '@/components/ui/Surface';
 import { filtersOf, one, withParams, type Params } from '@/lib/href';
 import { useMenu } from '@/hooks/useMenu';
 import type { Choice, Filter } from '@/lib/filters';
-import { ConditionBuilder } from './conditions/ConditionBuilder';
 import { SortMenu, type SortState } from '@/components/results/SortMenu';
+
+// Loaded only when the reader opens the condition builder (~2k LOC kept out of
+// every listing page's initial JS bundle when ?f= is absent).
+const ConditionBuilder = dynamic(() =>
+  import('./conditions/ConditionBuilder').then(m => m.ConditionBuilder),
+);
 
 /** The values of one filter currently in the address. */
 function selected(params: Params, key: string): string[] {

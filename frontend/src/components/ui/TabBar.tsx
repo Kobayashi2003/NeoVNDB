@@ -1,6 +1,7 @@
 /** A row of mutually exclusive filters, each carrying how many it would show. */
 'use client';
 
+import { commas } from '@/lib/format';
 import { rowKeys } from '@/lib/rowKeys';
 import { pill } from './Pill';
 
@@ -24,13 +25,16 @@ export function TabBar({
       {tabs.map(tab => (
         <button
           key={tab.value}
+          type="button"
           role="tab"
           aria-selected={active === tab.value}
           onClick={() => onChange(tab.value)}
           className={pill({ tone: active === tab.value ? 'on' : 'quiet', className: 'gap-1.5' })}
         >
           {tab.label}
-          {tab.count !== undefined && <span className="text-muted">{tab.count}</span>}
+          {tab.count !== undefined && (
+            <span className="tabular-nums text-muted">{commas(tab.count)}</span>
+          )}
         </button>
       ))}
     </div>

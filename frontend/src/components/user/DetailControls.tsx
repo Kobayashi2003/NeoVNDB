@@ -18,8 +18,10 @@ export function DetailControls({
   return (
     <div className="flex min-h-7 flex-wrap items-center justify-end gap-2">
       {children}
-      <RatingStars id={id} />
-      <CollectionButton id={id} />
+      {/* Keyed by id so navigating across /[slug] routes starts fresh instead of
+          showing the previous entity's rating or saved badge while fetching. */}
+      <RatingStars key={`rate:${id}`} id={id} />
+      <CollectionButton key={`col:${id}`} id={id} />
     </div>
   );
 }

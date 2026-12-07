@@ -53,6 +53,7 @@ export function CharacterPage({
             <DetailControls id={character.id}>
               {spoiler.any && (
                 <button
+                  type="button"
                   onClick={spoiler.cycle}
                   className={cn(
                     'shrink-0 text-xs transition-colors coarse:py-1',

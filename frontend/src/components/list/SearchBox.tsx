@@ -15,8 +15,14 @@ export function SearchBox({ type, path, params }: { type: string; path: string; 
   const key = textKey(type);
   const names = one(params, 'search') ?? '';
   const text = one(params, key) ?? '';
-  // Open on descriptions when that is what the address searches.
-  const [inText, setInText] = useState(!names && !!text);
+  const urlInText = !names && !!text;
+  // Open on descriptions when that is what the address searches, and follow
+  // URL changes (saved searches, browser back/forward) while still allowing
+  // manual toggling via the button.
+  const urlSig = `${names}\0${text}`;
+  const [state, setState] = useState({ sig: urlSig, inText: urlInText });
+  const inText = state.sig === urlSig ? state.inText : urlInText;
+  const setInText = (next: boolean) => setState({ sig: urlSig, inText: next });
   const what = type === 'r' ? 'notes' : 'descriptions';
 
   return (

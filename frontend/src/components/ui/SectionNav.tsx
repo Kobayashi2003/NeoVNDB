@@ -98,9 +98,32 @@ export function SectionNav({
       read();
     };
 
+    // Ignore unrelated DOM churn inside sections (image loads, tooltips, etc.)
+    // and only re-collect when an actual section node is added or removed.
+    const hasSection = (nodes: NodeList) => {
+      for (const n of nodes) {
+        if (n instanceof Element && (n.matches(of) || n.querySelector(of))) return true;
+      }
+      return false;
+    };
+    const onMutate = (records: MutationRecord[]) => {
+      if (
+        records.some(
+          r => r.type === 'attributes' || hasSection(r.addedNodes) || hasSection(r.removedNodes),
+        )
+      ) {
+        collect();
+      }
+    };
+
     collect();
-    const changes = new MutationObserver(collect);
-    changes.observe(box, { childList: true, subtree: true });
+    const changes = new MutationObserver(onMutate);
+    changes.observe(box, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['data-section', 'data-count'],
+    });
     box.addEventListener('scroll', read, { passive: true });
     window.addEventListener('scroll', read, { passive: true });
     return () => {
@@ -159,7 +182,10 @@ export function SectionNav({
                 aria-current={m.id === current ? 'location' : undefined}
                 onClick={e => {
                   e.preventDefault();
-                  document.getElementById(m.id)?.scrollIntoView({ behavior: 'smooth' });
+                  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+                  document
+                    .getElementById(m.id)
+                    ?.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth' });
                   setCurrent(m.id);
                 }}
                 className={pill({

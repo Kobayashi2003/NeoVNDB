@@ -109,7 +109,13 @@ export async function StaffPage({ staff: s, params }: { staff: StaffDetail; para
   return (
     <CatalogPage
       title={<Name name={s.name} original={s.original} fallback={s.id} />}
-      subtitle={s.original && <p className="mt-1 text-sm text-muted">{s.original}</p>}
+      subtitle={
+        s.original && (
+          <p className="mt-1 text-sm text-muted">
+            <Name name={s.original} original={s.name} />
+          </p>
+        )
+      }
       path={path}
       params={params}
       empty={

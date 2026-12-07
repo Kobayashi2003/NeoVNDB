@@ -4,7 +4,15 @@
  *  a page with several (search) never stacks two bars. */
 'use client';
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { Bookmark, Loader2 } from 'lucide-react';
 import { MenuLabel, MenuPanel, menuItem } from '@/components/ui/Menu';
 import { ActionBar, SelectButton } from '@/components/ui/Selection';
@@ -85,6 +93,7 @@ export function Collecting({ type, children }: { type: string; children: React.R
       {children}
       {value.selecting && (
         <SaveBar
+          key={type}
           type={type}
           chosen={chosen}
           allOnPage={allOnPage}
@@ -141,20 +150,25 @@ function SaveBar({
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const { box, panel: menu } = useMenu(picking, setPicking);
+  const revealSeq = useRef(0);
 
   // Re-read on every open: another tab may have changed the lists.
   async function reveal() {
+    const seq = ++revealSeq.current;
     setPicking(true);
     setError(null);
     try {
-      setLists(await collections(type));
+      const got = await collections(type);
+      if (revealSeq.current === seq) setLists(got);
     } catch (err) {
-      setError(errorText(err));
-      setLists([]);
+      if (revealSeq.current === seq) {
+        setError(errorText(err));
+        setLists([]);
+      }
     }
   }
 
-  async function saveTo(list: Collection) {
+  async function saveTo(list: Collection, alwaysRefresh = false) {
     setPicking(false);
     setBusy(true);
     setError(null);
@@ -167,9 +181,10 @@ function SaveBar({
       setLists(
         now => now?.map(l => (l.id === list.id ? { ...l, count: l.count + changed } : l)) ?? null,
       );
-      if (changed > 0) refreshCollections();
+      if (changed > 0 || alwaysRefresh) void refreshCollections();
       onSaved();
     } catch (err) {
+      if (alwaysRefresh) void refreshCollections();
       setError(errorText(err));
     }
     setBusy(false);
@@ -177,8 +192,7 @@ function SaveBar({
 
   async function create(name: string) {
     const made = await createCollection(type, name);
-    refreshCollections();
-    await saveTo({ ...made, count: 0 });
+    await saveTo({ ...made, count: 0 }, true);
   }
 
   return (

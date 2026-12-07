@@ -292,5 +292,3 @@ function EntityList({ type, ids, not }: { type: string; ids: string[]; not: bool
 function EntityName({ type, id }: { type: string; id: string }) {
   return <span className="max-w-40 truncate">{useEntityName(type, id)}</span>;
 }
-
-/** The popover body for one condition. */

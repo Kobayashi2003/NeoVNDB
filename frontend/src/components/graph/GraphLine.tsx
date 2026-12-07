@@ -3,7 +3,7 @@
  *  starts on it still pans, which a wide hit area would otherwise prevent. */
 'use client';
 
-import { createContext, useContext, useMemo, useRef, type PointerEvent } from 'react';
+import { createContext, memo, useContext, useMemo, useRef, type PointerEvent } from 'react';
 import {
   BaseEdge,
   EdgeLabelRenderer,
@@ -31,23 +31,36 @@ export const PickLine = createContext<(key: string) => void>(() => {});
 /** Pointer travel that makes a press a pan rather than a click. */
 const DRAG = 4;
 
-export function GraphLine({ id, data, style, markerEnd }: EdgeProps<Line>) {
+export const GraphLine = memo(function GraphLine({ id, data, style, markerEnd }: EdgeProps<Line>) {
   const pick = useContext(PickLine);
   const { getViewport, setViewport } = useReactFlow();
   const path = useMemo(() => roundedPath(data?.points ?? []), [data?.points]);
-  const press = useRef<{ x: number; y: number; vx: number; vy: number; moved: boolean } | null>(
-    null,
-  );
+  const press = useRef<{
+    pointerId: number;
+    x: number;
+    y: number;
+    vx: number;
+    vy: number;
+    moved: boolean;
+  } | null>(null);
 
   const down = (e: PointerEvent<SVGPathElement>) => {
+    if (e.button !== 0 || press.current) return;
     e.stopPropagation();
     e.currentTarget.setPointerCapture(e.pointerId);
     const v = getViewport();
-    press.current = { x: e.clientX, y: e.clientY, vx: v.x, vy: v.y, moved: false };
+    press.current = {
+      pointerId: e.pointerId,
+      x: e.clientX,
+      y: e.clientY,
+      vx: v.x,
+      vy: v.y,
+      moved: false,
+    };
   };
   const move = (e: PointerEvent<SVGPathElement>) => {
     const p = press.current;
-    if (!p) return;
+    if (!p || p.pointerId !== e.pointerId) return;
     const dx = e.clientX - p.x;
     const dy = e.clientY - p.y;
     if (!p.moved && Math.hypot(dx, dy) < DRAG) return;
@@ -55,14 +68,16 @@ export function GraphLine({ id, data, style, markerEnd }: EdgeProps<Line>) {
     setViewport({ x: p.vx + dx, y: p.vy + dy, zoom: getViewport().zoom });
   };
   const up = (e: PointerEvent<SVGPathElement>) => {
+    const p = press.current;
+    if (!p || p.pointerId !== e.pointerId) return;
     if (e.currentTarget.hasPointerCapture(e.pointerId)) {
       e.currentTarget.releasePointerCapture(e.pointerId);
     }
-    if (press.current && !press.current.moved) pick(id);
+    if (!p.moved) pick(id);
     press.current = null;
   };
-  const cancel = () => {
-    press.current = null;
+  const cancel = (e: PointerEvent<SVGPathElement>) => {
+    if (press.current?.pointerId === e.pointerId) press.current = null;
   };
 
   return (
@@ -99,4 +114,4 @@ export function GraphLine({ id, data, style, markerEnd }: EdgeProps<Line>) {
       )}
     </>
   );
-}
+});

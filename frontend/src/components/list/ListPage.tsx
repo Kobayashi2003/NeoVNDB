@@ -1,6 +1,7 @@
 /** A listing of one type. All state is in the address; every parameter the
  *  API does not reserve (f= included) is passed through as a filter. */
 
+import Link from 'next/link';
 import { FILTERS } from '@/lib/filters';
 import { commas } from '@/lib/format';
 import { filtersOf, withParams, type Params } from '@/lib/href';
@@ -60,7 +61,7 @@ export async function ListPage({ type, params }: { type: string; params: Params 
           <>
             Nothing matched.{' '}
             {searching && (
-              <a
+              <Link
                 href={withParams(path, params, {
                   search: null,
                   [textKey(type)]: null,
@@ -69,7 +70,7 @@ export async function ListPage({ type, params }: { type: string; params: Params 
                 className="text-accent hover:underline"
               >
                 Clear the search
-              </a>
+              </Link>
             )}
           </>
         }

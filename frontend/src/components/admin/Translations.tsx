@@ -61,7 +61,9 @@ export function Translations() {
   const [query, setQuery] = useState('');
   const [asked, setAsked] = useState('');
   const [page, setPage] = useState(1);
-  const [held, setHeld] = useState<TranslatablePage | null>(null);
+  // Tagged with the category it came from so rows from the previous tab are
+  // never rendered or saved under the newly chosen category while switching.
+  const [held, setHeld] = useState<{ category: Category; data: TranslatablePage } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -69,7 +71,7 @@ export function Translations() {
     translatable(category, page, missing, asked).then(
       got => {
         if (!live) return;
-        setHeld(got);
+        setHeld({ category, data: got });
         setError(null);
       },
       err => {
@@ -81,7 +83,8 @@ export function Translations() {
     };
   }, [category, page, missing, asked]);
 
-  const pages = held ? Math.max(1, Math.ceil(held.count / held.page_size)) : 1;
+  const current = held?.category === category ? held.data : null;
+  const pages = current ? Math.max(1, Math.ceil(current.count / current.page_size)) : 1;
 
   return (
     <div className="flex flex-col gap-4">
@@ -134,19 +137,21 @@ export function Translations() {
         </a>
       </div>
 
-      {held && (
+      {current && (
         <p className="text-xs text-muted tabular-nums">
-          {commas(held.total)} {category}s: {commas(held.missing_names)} names and{' '}
-          {commas(held.missing_descriptions)} descriptions untranslated. Edits show at once; export
-          the corpus to keep them in the repository as internal/trans/init.json.
+          {commas(current.total)} {category}s: {commas(current.missing_names)} names and{' '}
+          {commas(current.missing_descriptions)} descriptions untranslated. Edits show at once;
+          export the corpus to keep them in the repository as internal/trans/init.json.
         </p>
       )}
       <Failure text={error} />
-      {!held && !error && <EntriesWaiting />}
+      {!current && !error && <EntriesWaiting />}
 
-      {held && held.results.length === 0 && <p className="text-sm text-muted">Nothing here.</p>}
+      {current && current.results.length === 0 && (
+        <p className="text-sm text-muted">Nothing here.</p>
+      )}
       <div className="flex flex-col gap-3">
-        {held?.results.map(t => (
+        {current?.results.map(t => (
           // Keyed by the stored text too, so a saved row starts from what was
           // saved, and by category: tag 12 and trait 12 are different rows, and
           // a draft kept across the switch was saved to the other one.
@@ -243,9 +248,10 @@ function Field({
       {field === 'name' ? (
         <input
           value={draft}
+          disabled={busy}
           onChange={e => setDraft(e.target.value)}
           onKeyDown={e => {
-            if (e.key === 'Enter' && changed) void save();
+            if (e.key === 'Enter' && changed && !busy) void save();
           }}
           aria-label={label}
           placeholder="Untranslated"
@@ -254,6 +260,7 @@ function Field({
       ) : (
         <textarea
           value={draft}
+          disabled={busy}
           onChange={e => setDraft(e.target.value)}
           aria-label={label}
           placeholder="Untranslated. Keep the markup ([url=…], [spoiler]) exactly as in the English."

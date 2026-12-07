@@ -133,3 +133,10 @@ describe('switchAt', () => {
     expect(s(input, i)).toBe(want);
   });
 });
+
+describe('nesting depth limit', () => {
+  it('enforces MAX_DEPTH across nested relation brackets', () => {
+    const deep = 'a=('.repeat(70) + 'x=1' + ')'.repeat(70);
+    expect(() => parse(deep)).toThrow(/Nested too deeply/);
+  });
+});

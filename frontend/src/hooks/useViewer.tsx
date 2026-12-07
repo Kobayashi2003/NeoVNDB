@@ -4,25 +4,22 @@
  *  this only lets the page say why, and stop offering what cannot be shown. */
 'use client';
 
-import { createContext, useContext, useEffect, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { viewer, type Viewer } from '@/lib/api';
 import { useSession } from './useSession';
+import { ViewerContext, useViewer } from './viewerContext';
 
-const Rendered = createContext<Viewer>({ masked: false, reason: null });
+export { useViewer };
 
 export function ViewerRendered({ value, children }: { value: Viewer; children: React.ReactNode }) {
   return (
-    <Rendered value={value}>
+    <ViewerContext value={value}>
       <FollowSession />
       <FollowSite rendered={value} />
       {children}
-    </Rendered>
+    </ViewerContext>
   );
-}
-
-export function useViewer(): Viewer {
-  return useContext(Rendered);
 }
 
 /** Signing in or out changes what the read API shows, but the layout that

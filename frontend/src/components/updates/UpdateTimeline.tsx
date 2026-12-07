@@ -168,7 +168,13 @@ export function UpdateTimeline({
     if (pendingJumpRef.current) return;
 
     const tops = chunkTopsRef.current;
-    const { visibleTop, visibleBottom, clearance } = scrollMetrics(root, controlsBarRef.current);
+    // Measure layout once per frame and reuse scroller + clearance across window
+    // updates, anchor capture, and active-bucket detection.
+    const { scroller, visibleTop, visibleBottom, clearance } = scrollMetrics(
+      root,
+      controlsBarRef.current,
+    );
+    const scrollTop = currentScrollTop(scroller);
 
     setWindowRange(cur => {
       const [nextStart, nextEnd] = computeWindowRange(
@@ -180,22 +186,36 @@ export function UpdateTimeline({
       );
       return cur[0] === nextStart && cur[1] === nextEnd ? cur : [nextStart, nextEnd];
     });
-    captureAnchor();
 
-    const scrollerEl = root.closest<HTMLElement>('[data-scroll-top]');
-    const colScroller = isColumnScroller(scrollerEl) ? scrollerEl : null;
+    const probeY = clearance + 24;
+    const nodes = root.querySelectorAll<HTMLElement>('[data-entry-index]');
+    let capturedAnchor = false;
+    let foundIndex: number | null = null;
+    for (const el of nodes) {
+      const r = el.getBoundingClientRect();
+      if (r.height <= 0) continue;
+      if (!capturedAnchor && r.bottom >= clearance) {
+        const idx = Number(el.dataset.entryIndex);
+        if (!Number.isNaN(idx)) anchorRef.current = { index: idx, top: r.top, scrollTop };
+        capturedAnchor = true;
+      }
+      if (foundIndex === null && r.bottom >= probeY) {
+        const idx = Number(el.dataset.entryIndex);
+        if (!Number.isNaN(idx)) foundIndex = idx;
+      }
+      if (capturedAnchor && foundIndex !== null) break;
+    }
 
     if (pinnedBucketRef.current !== null) {
-      const actual = currentScrollTop(colScroller);
       const expected = expectedScrollTopRef.current;
-      if (expected === null || Math.abs(actual - expected) <= 4) return;
+      if (expected === null || Math.abs(scrollTop - expected) <= 4) return;
       pinnedBucketRef.current = null;
       expectedScrollTopRef.current = null;
     }
 
-    const atBottom = colScroller
-      ? colScroller.scrollTop > 0 &&
-        colScroller.scrollTop + colScroller.clientHeight >= colScroller.scrollHeight - 24
+    const atBottom = scroller
+      ? scroller.scrollTop > 0 &&
+        scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 24
       : window.scrollY > 0 &&
         window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 24;
     if (atBottom && count > 0) {
@@ -203,17 +223,7 @@ export function UpdateTimeline({
       return;
     }
 
-    const probeY = clearance + 24;
-    const nodes = root.querySelectorAll<HTMLElement>('[data-entry-index]');
-    let foundIndex: number | null = null;
-    for (const el of nodes) {
-      const r = el.getBoundingClientRect();
-      if (r.height > 0 && r.bottom >= probeY) {
-        foundIndex = Number(el.dataset.entryIndex);
-        break;
-      }
-    }
-    if (foundIndex === null || Number.isNaN(foundIndex)) {
+    if (foundIndex === null) {
       const probeListY = visibleTop + 60;
       let c = 0;
       let hiC = nChunks - 1;
@@ -227,7 +237,7 @@ export function UpdateTimeline({
       foundIndex = c * CHUNK_SIZE + Math.floor(frac * itemsInChunk(c));
     }
     emitBucketForIndex(foundIndex);
-  }, [captureAnchor, controlsBarRef, count, emitBucketForIndex, itemsInChunk]);
+  }, [controlsBarRef, count, emitBucketForIndex, itemsInChunk]);
 
   useLayoutEffect(() => {
     chunkTopsRef.current = chunkTops;
@@ -438,16 +448,24 @@ export function UpdateTimeline({
     prevAboveRef.current = { startChunk, topSpacerPx, statuses };
 
     const jump = pendingJumpRef.current;
-    if (jump && chunks.get(jump.chunk)?.status === 'ready') {
-      const landing = findLandingElement(root, jump.offset);
-      if (landing) {
-        const rect = landing.getBoundingClientRect();
-        if (rect.height > 0) {
-          const moved = scrollByDelta(scroller, rect.top - clearance);
-          expectedScrollTopRef.current = moved ?? currentScrollTop(scroller);
+    const jumpChunk = jump ? chunks.get(jump.chunk) : undefined;
+    if (jump && (jumpChunk?.status === 'ready' || jumpChunk?.status === 'error')) {
+      if (jumpChunk.status === 'ready') {
+        // Fall back to the chunk's first surviving entry if the exact offset
+        // was withheld or removed during hydration so scrolling never stalls.
+        const fallbackOffset = jumpChunk.entries[0]?.index;
+        const landing =
+          findLandingElement(root, jump.offset) ??
+          (fallbackOffset !== undefined ? findLandingElement(root, fallbackOffset) : null);
+        if (landing) {
+          const rect = landing.getBoundingClientRect();
+          if (rect.height > 0) {
+            const moved = scrollByDelta(scroller, rect.top - clearance);
+            expectedScrollTopRef.current = moved ?? currentScrollTop(scroller);
+          }
         }
-        pendingJumpRef.current = null;
       }
+      pendingJumpRef.current = null;
     } else if (!jump && anchor && aboveChanged) {
       // Only compensate when spacers or chunks at/above the anchor actually
       // changed, subtracting any user scroll that happened since capture so we

@@ -64,7 +64,9 @@ export function Selectable({
         active && on && 'ring-2 ring-accent ring-offset-2 ring-offset-background',
       )}
     >
-      <div className={active ? 'pointer-events-none' : 'contents'}>{children}</div>
+      <div className={active ? 'pointer-events-none' : 'contents'} inert={active || undefined}>
+        {children}
+      </div>
       {active && <SelectBox on={on} grid={grid} onToggle={onToggle} />}
     </div>
   );

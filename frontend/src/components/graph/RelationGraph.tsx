@@ -190,32 +190,31 @@ function Canvas({
   //   1: focused edges, default edge labels
   //   2: default / focused cards
   //   3: focused edge labels (always above focused lines and adjacent cards)
-  const nodes = useMemo<CardNode[]>(
-    () =>
-      (laid?.nodes ?? []).map(n => {
-        const dim = !!lit && !lit.nodes.has(n.node.id);
-        return {
-          id: n.node.id,
-          type: 'card',
-          position: { x: n.x, y: n.y },
-          width: laid!.card.w,
-          height: laid!.card.h,
-          zIndex: dim ? 0 : 2,
-          draggable: false,
-          data: {
-            node: n.node,
-            root: n.node.id === graph.root,
-            covers: laid!.covers,
-            size: laid!.card,
-            dim,
-            picked: n.node.id === activeStart,
-            pulse: pulse > 0 && n.node.id === graph.root,
-            choosing,
-          },
-        };
-      }),
-    [laid, graph.root, lit, activeStart, pulse, choosing],
-  );
+  const nodes = useMemo<CardNode[]>(() => {
+    if (!laid) return [];
+    return laid.nodes.map(n => {
+      const dim = !!lit && !lit.nodes.has(n.node.id);
+      return {
+        id: n.node.id,
+        type: 'card',
+        position: { x: n.x, y: n.y },
+        width: laid.card.w,
+        height: laid.card.h,
+        zIndex: dim ? 0 : 2,
+        draggable: false,
+        data: {
+          node: n.node,
+          root: n.node.id === graph.root,
+          covers: laid.covers,
+          size: laid.card,
+          dim,
+          picked: n.node.id === activeStart,
+          pulse: pulse > 0 && n.node.id === graph.root,
+          choosing,
+        },
+      };
+    });
+  }, [laid, graph.root, lit, activeStart, pulse, choosing]);
 
   const edges = useMemo<Line[]>(
     () =>
@@ -293,11 +292,15 @@ function Canvas({
   const letGo = useCallback(() => {
     setFocus(null);
     setNote(null);
+    setFailed(false);
     stopChoosing();
   }, [stopChoosing]);
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && letGo();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.key !== 'Escape') return;
+      letGo();
+    };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [letGo]);

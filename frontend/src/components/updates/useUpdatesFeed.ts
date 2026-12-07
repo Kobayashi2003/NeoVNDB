@@ -153,18 +153,29 @@ export function useUpdatesFeed({
       ].join('|')
     : '';
 
+  const listsRef = useRef(lists);
+  const sourceListsRef = useRef(sourceLists);
+  const ownedTargetListsRef = useRef(ownedTargetLists);
+  const stateRef = useRef(state);
   useEffect(() => {
-    if (!lists || !state) return;
-    let live = true;
-    baseRef.current = null;
-    inFlightRef.current = new Set();
-    readyRef.current = new Set();
-    failedRef.current = new Set();
+    listsRef.current = lists;
+    sourceListsRef.current = sourceLists;
+    ownedTargetListsRef.current = ownedTargetLists;
+    stateRef.current = state;
+  });
 
-    let bucket = listCache.current.get(lists);
+  useEffect(() => {
+    const curLists = listsRef.current;
+    const curState = stateRef.current;
+    const curSourceLists = sourceListsRef.current;
+    const curOwnedLists = ownedTargetListsRef.current;
+    if (!want || !curLists || !curState) return;
+    let live = true;
+
+    let bucket = listCache.current.get(curLists);
     if (!bucket) {
       bucket = new Map<number, Promise<CachedList>>();
-      listCache.current.set(lists, bucket);
+      listCache.current.set(curLists, bucket);
     }
 
     const readList = (col: Collection): Promise<CachedList> => {
@@ -183,7 +194,7 @@ export function useUpdatesFeed({
     };
 
     (async () => {
-      const sourceReads = await Promise.all(sourceLists.map(readList));
+      const sourceReads = await Promise.all(curSourceLists.map(readList));
       const allSourceIds = [...new Set(sourceReads.flatMap(r => r.ids))];
       const sourceTruncated =
         allSourceIds.length > MAX_IDS || sourceReads.some(r => r.total > r.ids.length);
@@ -193,10 +204,10 @@ export function useUpdatesFeed({
         return {
           result: {
             key: want,
-            source: state.source,
-            target: state.target,
-            view: state.view,
-            dates: state.dates,
+            source: curState.source,
+            target: curState.target,
+            view: curState.view,
+            dates: curState.dates,
             count: 0,
             buckets: [],
             chunks: new Map(),
@@ -210,8 +221,8 @@ export function useUpdatesFeed({
 
       let excludeIds: string[] | undefined;
       let excludeTruncated = false;
-      if (state.hideOwned && ownedTargetLists.length > 0) {
-        const ownedReads = await Promise.all(ownedTargetLists.map(readList));
+      if (curState.hideOwned && curOwnedLists.length > 0) {
+        const ownedReads = await Promise.all(curOwnedLists.map(readList));
         const allOwned = [...new Set(ownedReads.flatMap(r => r.ids))];
         excludeTruncated =
           allOwned.length > MAX_IDS || ownedReads.some(r => r.total > r.ids.length);
@@ -219,19 +230,19 @@ export function useUpdatesFeed({
       }
 
       const reqBase: ActiveBase['req'] = {
-        source: state.source,
-        target: state.target,
+        source: curState.source,
+        target: curState.target,
         ids: sourceIds,
         exclude: excludeIds,
-        view: state.view,
-        dates: state.view === 'upcoming' ? state.dates : undefined,
+        view: curState.view,
+        dates: curState.view === 'upcoming' ? curState.dates : undefined,
         today,
-        role: state.role,
-        direct: state.direct || undefined,
+        role: curState.role,
+        direct: curState.direct || undefined,
         spoiler,
-        official: state.official || undefined,
-        no_mtl: state.noMtl || undefined,
-        lang: state.lang || undefined,
+        official: curState.official || undefined,
+        no_mtl: curState.noMtl || undefined,
+        lang: curState.lang || undefined,
       };
 
       const feed: UpdatesPage = await updates({
@@ -241,7 +252,7 @@ export function useUpdatesFeed({
         include_buckets: true,
       });
 
-      const entries = await hydrateItems(state.target, feed.results, 0);
+      const entries = await hydrateItems(curState.target, feed.results, 0);
       const chunks = new Map<number, ChunkState>();
       if (feed.count > 0) {
         chunks.set(0, { status: 'ready', entries });
@@ -250,10 +261,10 @@ export function useUpdatesFeed({
       return {
         result: {
           key: want,
-          source: state.source,
-          target: state.target,
-          view: state.view,
-          dates: state.dates,
+          source: curState.source,
+          target: curState.target,
+          view: curState.view,
+          dates: curState.dates,
           count: feed.count,
           buckets: feed.buckets ?? [],
           chunks,
@@ -264,7 +275,7 @@ export function useUpdatesFeed({
         base: {
           key: want,
           req: reqBase,
-          target: state.target,
+          target: curState.target,
           count: feed.count,
         } satisfies ActiveBase,
       };
@@ -272,7 +283,9 @@ export function useUpdatesFeed({
       got => {
         if (!live) return;
         baseRef.current = got.base;
-        if (got.result.chunks.has(0)) readyRef.current.add(0);
+        inFlightRef.current = new Set();
+        readyRef.current = new Set(got.result.chunks.has(0) ? [0] : []);
+        failedRef.current = new Set();
         setHeld(got.result);
         setError(null);
       },
@@ -284,9 +297,11 @@ export function useUpdatesFeed({
     return () => {
       live = false;
     };
-    // `want` + `lists` capture every request input; sourceLists/ownedTargetLists mirror them.
+    // `want` encodes sourceSig (id:count of relevant source lists), ownedSig
+    // (when hideOwned is active), and every filter/view field; unrelated list
+    // refreshes leave `want` stable and keep the scrolled timeline intact.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [want, lists]);
+  }, [want]);
 
   const loadChunk = useCallback((chunkIndex: number, retry = false) => {
     const base = baseRef.current;

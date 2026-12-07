@@ -25,7 +25,7 @@ export function useShelfChoice(sourceKey: string, here: string[], changed: () =>
   const [selecting, setSelecting] = useState<string | null>(null);
   const [choice, setChoice] = useState<{ where: string; ids: string[] }>({ where: '', ids: [] });
   const [busy, setBusy] = useState(false);
-  const [trouble, setTrouble] = useState<string | null>(null);
+  const [trouble, setTrouble] = useState<{ where: string; text: string } | null>(null);
 
   const chosen = choice.where === sourceKey ? choice.ids : [];
   const allOnPage = here.length > 0 && here.every(x => chosen.includes(x));
@@ -39,7 +39,7 @@ export function useShelfChoice(sourceKey: string, here: string[], changed: () =>
       choose([]);
       changed();
     } catch (err) {
-      setTrouble(errorText(err));
+      setTrouble({ where: sourceKey, text: errorText(err) });
       // A long choice goes in batches, and those before the one that failed
       // went through: the page should show them.
       changed();
@@ -52,7 +52,7 @@ export function useShelfChoice(sourceKey: string, here: string[], changed: () =>
     here,
     allOnPage,
     busy,
-    error: trouble,
+    error: trouble?.where === sourceKey ? trouble.text : null,
     // This page in or out; what was chosen on other pages stays.
     onAll: () =>
       choose(

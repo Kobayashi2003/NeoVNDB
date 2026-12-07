@@ -75,7 +75,7 @@ function SignedIn() {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [trouble, setTrouble] = useState<string | null>(null);
-  const { box } = useMenu(open, o => {
+  const { box, panel } = useMenu(open, o => {
     setOpen(o);
     setTrouble(null);
   });
@@ -119,7 +119,7 @@ function SignedIn() {
       </button>
 
       {open && (
-        <MenuPanel align="end">
+        <MenuPanel ref={panel} align="end">
           <MenuLabel>
             {/* The name as it was chosen: the label's capitals would change it. */}
             Signed in as{' '}

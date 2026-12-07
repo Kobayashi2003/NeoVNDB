@@ -50,6 +50,14 @@ export function CollectionPanel({
     [id],
   );
 
+  if (signedIn && error && !lists) {
+    return (
+      <Notice icon={TriangleAlert} title="Your collections could not be loaded" tone="trouble">
+        {error}
+      </Notice>
+    );
+  }
+
   if (lists && !list) {
     return error ? (
       <Notice icon={TriangleAlert} title="Your collections could not be loaded" tone="trouble">

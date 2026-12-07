@@ -43,10 +43,27 @@ export interface Laid {
 }
 
 /** In a worker: a few hundred titles held the page still for seconds while ELK
- *  worked them out, and its 1.4 MB is parsed there as well. */
-const elk = new ELK({
-  workerFactory: () => new Worker(new URL('./elk.worker.ts', import.meta.url)),
-});
+ *  worked them out, and its 1.4 MB is parsed there as well. Lazily created and
+ *  recreated on failure so a worker crash never bricks the page. */
+let elk: InstanceType<typeof ELK> | null = null;
+
+function getElk(): InstanceType<typeof ELK> {
+  if (!elk) {
+    elk = new ELK({
+      workerFactory: () => new Worker(new URL('./elk.worker.ts', import.meta.url)),
+    });
+  }
+  return elk;
+}
+
+function resetElk() {
+  try {
+    elk?.terminateWorker();
+  } catch {
+    // Already terminated.
+  }
+  elk = null;
+}
 
 const OPTIONS: Record<string, string> = {
   'elk.algorithm': 'layered',
@@ -71,19 +88,25 @@ export async function layoutGraph(
   // within and routes between them.
   const layer = years ? yearLayers(nodes, edges) : null;
 
-  const laid: ElkNode = await elk.layout({
-    id: 'graph',
-    layoutOptions: layer ? { ...OPTIONS, 'elk.partitioning.activate': 'true' } : OPTIONS,
-    children: nodes.map(n => ({
-      id: n.id,
-      width: card.w,
-      height: card.h,
-      ...(layer && {
-        layoutOptions: { 'elk.partitioning.partition': String(layer.get(n.id) ?? 0) },
-      }),
-    })),
-    edges: edges.map(e => ({ id: edgeKey(e), sources: [e.from], targets: [e.to] })),
-  });
+  let laid: ElkNode;
+  try {
+    laid = await getElk().layout({
+      id: 'graph',
+      layoutOptions: layer ? { ...OPTIONS, 'elk.partitioning.activate': 'true' } : OPTIONS,
+      children: nodes.map(n => ({
+        id: n.id,
+        width: card.w,
+        height: card.h,
+        ...(layer && {
+          layoutOptions: { 'elk.partitioning.partition': String(layer.get(n.id) ?? 0) },
+        }),
+      })),
+      edges: edges.map(e => ({ id: edgeKey(e), sources: [e.from], targets: [e.to] })),
+    });
+  } catch (err) {
+    resetElk();
+    throw err;
+  }
 
   const at = new Map((laid.children ?? []).map(c => [c.id, { x: c.x ?? 0, y: c.y ?? 0 }]));
   const routes = new Map(

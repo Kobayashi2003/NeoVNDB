@@ -51,6 +51,7 @@ export function SearchPill({
       {before}
       <Search className="icon-text size-3.5 shrink-0 text-muted" aria-hidden />
       <input
+        key={initial}
         name={name}
         type="search"
         defaultValue={initial}

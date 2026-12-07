@@ -1,5 +1,6 @@
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
+import { parsePage, parsePositiveInt } from '@/lib/href';
 import { CollectionPanel } from '@/components/user/CollectionPanel';
 
 export const metadata: Metadata = { title: 'Collection - NeoVNDB' };
@@ -16,11 +17,10 @@ export default async function CollectionPage({
 
   // The name cannot be in the title: who a collection belongs to is not known
   // until the page is in a browser, so the server has nothing to put there.
-  const list = Number(id);
-  if (!Number.isInteger(list) || list < 1) notFound();
+  const list = parsePositiveInt(id);
+  if (list === null) notFound();
 
-  const raw = query.page;
-  const page = Math.max(1, Number(Array.isArray(raw) ? raw[0] : raw) || 1);
+  const page = parsePage(query);
 
   // Not keyed: changing the page, order or collection redraws the items, while
   // the heading and controls stay and the old items wait, dimmed, for the new.

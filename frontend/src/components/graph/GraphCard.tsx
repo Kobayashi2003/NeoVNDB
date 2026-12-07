@@ -2,7 +2,7 @@
  *  other; while the path finder is choosing, a click picks it instead. */
 'use client';
 
-import { useRef } from 'react';
+import { memo, useRef } from 'react';
 import Link from 'next/link';
 import { Handle, Position, type Node, type NodeProps } from '@xyflow/react';
 import { cn } from '@/lib/utils';
@@ -35,7 +35,7 @@ const STATUS: Record<number, { dot: string; label: string }> = {
   2: { dot: 'bg-red-400', label: 'Cancelled' },
 };
 
-export function GraphCard({ data }: NodeProps<CardNode>) {
+export const GraphCard = memo(function GraphCard({ data }: NodeProps<CardNode>) {
   const { original, sexual, violence } = usePrefs();
   const { node, root, covers, size, dim, picked, pulse, choosing } = data;
   const title = display(node.title, node.original, original) || node.id;
@@ -64,11 +64,24 @@ export function GraphCard({ data }: NodeProps<CardNode>) {
         // data-inert tells the loading bar, which hears the click before this
         // does, that it leads nowhere.
         data-inert={choosing ? '' : undefined}
-        onPointerDown={e => (press.current = { x: e.clientX, y: e.clientY })}
+        onPointerDown={e => {
+          if (e.button !== 0) return;
+          press.current = { x: e.clientX, y: e.clientY };
+        }}
         onPointerUp={e => {
           const p = press.current;
+          press.current = null;
           const panned = !!p && Math.hypot(e.clientX - p.x, e.clientY - p.y) > 4;
-          if (!choosing) e.currentTarget.toggleAttribute('data-inert', panned);
+          if (!choosing) {
+            const link = e.currentTarget;
+            link.toggleAttribute('data-inert', panned);
+            // Reset data-inert after the click tick so a pan that emits no
+            // click never leaves the card permanently unclickable.
+            if (panned) window.setTimeout(() => link.removeAttribute('data-inert'), 0);
+          }
+        }}
+        onPointerCancel={() => {
+          press.current = null;
         }}
         onClick={e => {
           if (choosing || e.currentTarget.hasAttribute('data-inert')) e.preventDefault();
@@ -119,4 +132,4 @@ export function GraphCard({ data }: NodeProps<CardNode>) {
       />
     </div>
   );
-}
+});

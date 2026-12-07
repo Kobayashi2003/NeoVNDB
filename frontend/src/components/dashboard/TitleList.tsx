@@ -3,7 +3,7 @@
  *  month, or ordered by either rating. */
 'use client';
 
-import { Fragment, useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { cn } from '@/lib/utils';
 import { thumbnailURL } from '@/lib/images';
@@ -37,14 +37,17 @@ export function TitleList({
 }) {
   const [order, setOrder] = useState<Order>('latest');
   const [limit, setLimit] = useState(PAGE);
-  const sorted =
-    order === 'latest'
-      ? scope
-      : [...scope].sort((a, b) =>
-          order === 'mine'
-            ? (b.rating ?? 0) - (a.rating ?? 0)
-            : (details.get(b.id)?.rating ?? 0) - (details.get(a.id)?.rating ?? 0),
-        );
+  const sorted = useMemo(
+    () =>
+      order === 'latest'
+        ? scope
+        : [...scope].sort((a, b) =>
+            order === 'mine'
+              ? (b.rating ?? 0) - (a.rating ?? 0)
+              : (details.get(b.id)?.rating ?? 0) - (details.get(a.id)?.rating ?? 0),
+          ),
+    [scope, order, details],
+  );
   const shown = sorted.slice(0, limit);
   const more = sorted.length > limit;
   const box = useRef<HTMLDivElement>(null);

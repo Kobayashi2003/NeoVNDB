@@ -76,7 +76,7 @@ export function Ranking({
     return (
       <p className="flex h-full items-center justify-center text-xs text-muted">Nothing yet.</p>
     );
-  const max = Math.max(...rows.map(r => r.count));
+  const max = Math.max(1, ...rows.map(r => r.count));
   const row =
     'group grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 rounded py-1 text-left text-xs outline-none focus-visible:ring-2 focus-visible:ring-accent/75';
   return (

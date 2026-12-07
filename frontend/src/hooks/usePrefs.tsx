@@ -5,7 +5,7 @@
 
 import { createContext, useContext, useSyncExternalStore } from 'react';
 import { DEFAULTS, PREFS_COOKIE, PREFS_STORAGE, readPrefs, type Prefs } from '@/lib/prefs';
-import { useViewer } from './useViewer';
+import { useViewer } from './viewerContext';
 
 export type { Prefs } from '@/lib/prefs';
 
@@ -22,7 +22,12 @@ let current: Prefs | null = null;
 
 function cookie(): string | null {
   const found = document.cookie.split('; ').find(pair => pair.startsWith(PREFS_COOKIE + '='));
-  return found ? decodeURIComponent(found.slice(PREFS_COOKIE.length + 1)) : null;
+  if (!found) return null;
+  try {
+    return decodeURIComponent(found.slice(PREFS_COOKIE.length + 1));
+  } catch {
+    return null;
+  }
 }
 
 function writeCookie(prefs: Prefs): void {

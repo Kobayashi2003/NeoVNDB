@@ -3,7 +3,7 @@
  *  inside a selecting Collecting, cards become checkboxes on their own. */
 'use client';
 
-import { Fragment, useEffect } from 'react';
+import { Fragment, useEffect, useMemo } from 'react';
 import {
   CharacterCard,
   COVER,
@@ -197,11 +197,15 @@ export function Results({
 }) {
   const built = build(type, rows, sort);
   const selection = useSelection();
+  const chosenSet = useMemo(() => new Set(selection?.chosen ?? []), [selection?.chosen]);
   const ids = built?.cards.map(c => c.id).join(',') ?? '';
   const showing = selection?.showing;
 
   useEffect(() => {
     showing?.(ids ? ids.split(',') : []);
+    return () => {
+      showing?.([]);
+    };
   }, [showing, ids]);
 
   if (!built) return null;
@@ -212,7 +216,7 @@ export function Results({
     ((card: Card) => (
       <Selectable
         active={!!selection}
-        on={!!selection?.chosen.includes(card.id)}
+        on={chosenSet.has(card.id)}
         grid={card.grid}
         onToggle={() => selection?.toggle(card.id)}
       >

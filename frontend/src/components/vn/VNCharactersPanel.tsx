@@ -41,6 +41,7 @@ export function VNCharactersPanel({
       <div ref={root} className="flex scroll-mt-4 flex-col gap-6">
         <div className="flex items-center justify-between gap-3">
           <button
+            type="button"
             onClick={onClose}
             className="flex items-center gap-1.5 text-sm font-bold uppercase tracking-wider transition-colors hover:text-accent"
           >
@@ -52,6 +53,7 @@ export function VNCharactersPanel({
           </button>
           {spoiler.any && (
             <button
+              type="button"
               onClick={spoiler.cycle}
               className={cn('shrink-0 text-xs transition-colors coarse:py-1', spoiler.className)}
             >
@@ -76,6 +78,7 @@ export function VNCharactersPanel({
 
         {held > 0 && (
           <button
+            type="button"
             onClick={spoiler.cycle}
             className={cn('self-start text-xs transition-colors', spoiler.className)}
           >

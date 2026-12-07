@@ -148,6 +148,11 @@ export function UpdatesScrubber({
 
     if (wasDrag) {
       suppressClickRef.current = true;
+      // Clear after the click tick so releasing outside a button never leaves
+      // suppressClickRef stuck and swallows a subsequent keyboard activation.
+      window.setTimeout(() => {
+        suppressClickRef.current = false;
+      }, 0);
       if (!cancelled) {
         const hit = bucketFromClientY(e.clientY);
         if (hit && lastCommittedKeyRef.current !== hit.key) {

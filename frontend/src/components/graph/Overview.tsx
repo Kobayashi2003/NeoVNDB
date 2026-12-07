@@ -6,7 +6,7 @@
  *  routed lines. */
 'use client';
 
-import { useMemo, useRef, type PointerEvent } from 'react';
+import { useMemo, useRef } from 'react';
 import { useReactFlow, useStore } from '@xyflow/react';
 import { cn } from '@/lib/utils';
 import type { Laid } from '@/lib/graphLayout';
@@ -32,7 +32,7 @@ export function Overview({
   const width = useStore(s => s.width);
   const height = useStore(s => s.height);
   const { setCenter } = useReactFlow();
-  const dragging = useRef(false);
+  const dragging = useRef<{ pointerId: number; rect: DOMRect } | null>(null);
 
   const fit = useMemo(() => {
     if (laid.nodes.length === 0) return null;
@@ -104,9 +104,8 @@ export function Overview({
     view.x + view.w >= bounds.maxX - slack &&
     view.y + view.h >= bounds.maxY - slack;
 
-  const goTo = (e: PointerEvent<SVGSVGElement>) => {
-    const r = e.currentTarget.getBoundingClientRect();
-    void setCenter((e.clientX - r.left - ox) / scale, (e.clientY - r.top - oy) / scale, {
+  const goTo = (clientX: number, clientY: number, r: DOMRect) => {
+    void setCenter((clientX - r.left - ox) / scale, (clientY - r.top - oy) / scale, {
       zoom,
       duration: 0,
     });
@@ -126,20 +125,26 @@ export function Overview({
         ),
       )}
       onPointerDown={e => {
+        if (e.button !== 0 || dragging.current) return;
         e.stopPropagation();
-        dragging.current = true;
+        const rect = e.currentTarget.getBoundingClientRect();
+        dragging.current = { pointerId: e.pointerId, rect };
         e.currentTarget.setPointerCapture(e.pointerId);
-        goTo(e);
+        goTo(e.clientX, e.clientY, rect);
       }}
-      onPointerMove={e => dragging.current && goTo(e)}
+      onPointerMove={e => {
+        const d = dragging.current;
+        if (d && d.pointerId === e.pointerId) goTo(e.clientX, e.clientY, d.rect);
+      }}
       onPointerUp={e => {
-        dragging.current = false;
+        if (dragging.current?.pointerId !== e.pointerId) return;
+        dragging.current = null;
         if (e.currentTarget.hasPointerCapture(e.pointerId)) {
           e.currentTarget.releasePointerCapture(e.pointerId);
         }
       }}
-      onPointerCancel={() => {
-        dragging.current = false;
+      onPointerCancel={e => {
+        if (dragging.current?.pointerId === e.pointerId) dragging.current = null;
       }}
     >
       {drawing}

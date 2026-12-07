@@ -46,6 +46,7 @@ export function VNCharacters({ characters }: { characters: Character[] }) {
         <TabBar tabs={tabs} active={role} onChange={setRole} />
         {spoiler.any && (
           <button
+            type="button"
             onClick={spoiler.cycle}
             className={cn('shrink-0 py-1 text-xs transition-colors', spoiler.className)}
           >

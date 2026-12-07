@@ -8,7 +8,7 @@
  *  control has no such key. */
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { useNavigate } from '@/hooks/useNavigate';
 
@@ -45,6 +45,9 @@ function visible<T extends HTMLElement>(selector: string): T | null {
 export function Shortcuts() {
   const [open, setOpen] = useState(false);
   const navigate = useNavigate();
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const restoreRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     const show = () => setOpen(true);
@@ -52,11 +55,47 @@ export function Shortcuts() {
     return () => window.removeEventListener(SHOW_SHORTCUTS, show);
   }, []);
 
+  // Move focus into the dialog on open, trap Tab inside it, and restore focus
+  // to whatever opened it on close.
+  useEffect(() => {
+    if (!open) return;
+    restoreRef.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    closeRef.current?.focus();
+    const onTab = (e: KeyboardEvent) => {
+      if (e.key !== 'Tab' || !dialogRef.current) return;
+      const focusable = [
+        ...dialogRef.current.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])',
+        ),
+      ];
+      if (focusable.length === 0) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener('keydown', onTab);
+    return () => {
+      document.removeEventListener('keydown', onTab);
+      if (restoreRef.current?.isConnected) restoreRef.current.focus();
+      restoreRef.current = null;
+    };
+  }, [open]);
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || typing(e.target)) return;
       if (open) {
-        if (e.key === 'Escape' || e.key === '?') setOpen(false);
+        if (e.key === 'Escape' || e.key === '?') {
+          e.preventDefault();
+          setOpen(false);
+        }
         return;
       }
       if (document.querySelector('[aria-modal="true"]')) return;
@@ -105,6 +144,7 @@ export function Shortcuts() {
       onClick={() => setOpen(false)}
     >
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-label="Keyboard shortcuts"
@@ -114,6 +154,7 @@ export function Shortcuts() {
         <div className="mb-3 flex items-center justify-between">
           <h2 className="text-sm font-semibold">Keyboard shortcuts</h2>
           <button
+            ref={closeRef}
             type="button"
             onClick={() => setOpen(false)}
             aria-label="Close"

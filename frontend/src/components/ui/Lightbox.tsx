@@ -122,6 +122,7 @@ export function Lightbox({
         </span>
         <button
           ref={close}
+          type="button"
           onClick={onClose}
           aria-label="Close"
           className="ml-4 shrink-0 rounded-full p-1 hover:bg-white/10 hover:text-white"
@@ -138,20 +139,29 @@ export function Lightbox({
           className="flex min-h-0 min-w-0 flex-1 justify-center"
           onClick={e => e.stopPropagation()}
         >
-          <button
-            onClick={() => hidden && setRevealed(true)}
-            className="min-h-0 min-w-0"
-            aria-label={hidden ? 'Reveal image' : undefined}
-          >
-            {/* No width: the viewer is the one place the original is wanted. */}
-            <ImageWithFallback
-              src={imageURL(image.url)}
-              alt={image.caption ?? ''}
-              className={`max-h-[80vh] max-w-full rounded object-contain transition-[filter] duration-300 ${
-                hidden ? 'blur-2xl' : ''
-              }`}
-            />
-          </button>
+          {hidden ? (
+            <button
+              type="button"
+              onClick={() => setRevealed(true)}
+              className="min-h-0 min-w-0"
+              aria-label="Reveal image"
+            >
+              {/* No width: the viewer is the one place the original is wanted. */}
+              <ImageWithFallback
+                src={imageURL(image.url)}
+                alt={image.caption ?? ''}
+                className="max-h-[80vh] max-w-full rounded object-contain blur-2xl transition-[filter] duration-300"
+              />
+            </button>
+          ) : (
+            <div className="min-h-0 min-w-0">
+              <ImageWithFallback
+                src={imageURL(image.url)}
+                alt={image.caption ?? ''}
+                className="max-h-[80vh] max-w-full rounded object-contain transition-[filter] duration-300"
+              />
+            </div>
+          )}
         </div>
         {images.length > 1 && <Arrow side="right" onClick={() => step(1)} />}
       </div>
@@ -164,6 +174,7 @@ function Arrow({ side, onClick }: { side: 'left' | 'right'; onClick: () => void 
   const Chevron = side === 'left' ? ChevronLeft : ChevronRight;
   return (
     <button
+      type="button"
       onClick={e => {
         e.stopPropagation();
         onClick();

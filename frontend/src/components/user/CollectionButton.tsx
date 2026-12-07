@@ -16,6 +16,7 @@ import {
   removeMark,
   type Collection,
 } from '@/lib/user';
+import { refreshCollections } from '@/hooks/useCollections';
 import { useSession } from '@/hooks/useSession';
 import { useMenu } from '@/hooks/useMenu';
 import { NewList } from '@/components/ui/NewList';
@@ -76,6 +77,7 @@ export function CollectionButton({ id }: { id: string }) {
     );
     try {
       await (on ? removeMark(list.id, id) : addMark(list.id, id));
+      void refreshCollections();
     } catch (err) {
       setError(errorText(err));
       setHeld(now => (on ? [...now, list.id] : now.filter(x => x !== list.id)));
@@ -92,6 +94,7 @@ export function CollectionButton({ id }: { id: string }) {
     await addMark(made.id, id);
     setLists(now => [...(now ?? []), { ...made, count: 1 }]);
     setHeld(now => [...now, made.id]);
+    void refreshCollections();
   }
 
   return (

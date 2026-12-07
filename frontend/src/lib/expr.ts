@@ -55,9 +55,13 @@ const MAX_DEPTH = 64;
 /** Parses into a root group. A negated = or != is folded into its operator
  *  (!a=1 is a!=1), which the backend treats the same; see negate. */
 export function parse(text: string): Group {
+  return parseAt(text, 0);
+}
+
+function parseAt(text: string, depth: number): Group {
   if (text.trim() === '') return group();
   const p = new Parser(text);
-  const node = p.expression(0);
+  const node = p.expression(depth);
   p.skipSpace();
   if (p.at < p.src.length) throw new ExprError(`Unexpected "${p.src[p.at]}"`, p.at);
   return node.kind === 'group' && !node.not ? node : group(true, [node]);
@@ -158,7 +162,7 @@ class Parser {
           if (inner.trim() === '') throw new ExprError('Empty brackets', start);
           if (depth + 1 > MAX_DEPTH) throw new ExprError('Nested too deeply', start);
           try {
-            return parse(inner);
+            return parseAt(inner, depth + 1);
           } catch (e) {
             if (e instanceof ExprError) throw new ExprError(e.message, start + 1 + e.at);
             throw e;

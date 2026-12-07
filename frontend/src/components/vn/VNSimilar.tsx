@@ -45,8 +45,10 @@ export function VNSimilar({ rows }: { rows: VNRow[] }) {
 
   const page = (direction: 1 | -1) => {
     const s = stripIn(box.current);
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     // Most of a screenful, so the last cover seen stays in view as a landmark.
-    if (s) s.scrollBy({ left: direction * s.clientWidth * 0.85, behavior: 'smooth' });
+    if (s)
+      s.scrollBy({ left: direction * s.clientWidth * 0.85, behavior: reduced ? 'auto' : 'smooth' });
   };
 
   return (

@@ -50,8 +50,12 @@ export function VNScreenshots({
             {group.items.map(i => (
               <button
                 key={i}
+                type="button"
                 onClick={() => setOpen(i)}
                 title={group.title ?? undefined}
+                aria-label={
+                  group.title ? `View screenshot from ${group.title}` : `View screenshot ${i + 1}`
+                }
                 /* Fixed height, natural width: shots come in both 4:3 and 16:9,
                    and a uniform tile would crop one of them. */
                 className="h-16 shrink-0 overflow-hidden rounded bg-well transition-all hover:ring-2 hover:ring-accent sm:h-20"

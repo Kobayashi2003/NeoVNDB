@@ -54,6 +54,7 @@ export function ReleaseImages({ images: given }: { images: ReleaseImage[] }) {
             {groups.get(itype)!.map(i => (
               <button
                 key={i}
+                type="button"
                 onClick={() => setOpen(i)}
                 /* Fixed height, natural width: a package front and a spine are
                    nothing like the same shape, and a uniform tile would crop

@@ -92,7 +92,7 @@ export function SelectBar({
               setConfirming(false);
               onRemove();
             }}
-            disabled={busy}
+            disabled={chosen === 0 || busy}
             aria-label="Yes, remove them"
             className="flex size-7 items-center justify-center rounded-full text-red-400 transition-colors hover:bg-red-500/15 disabled:opacity-40"
           >

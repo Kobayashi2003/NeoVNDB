@@ -156,7 +156,7 @@ export function Columns({
               {bar}
             </button>
           ) : (
-            <div key={i} tabIndex={0} {...props}>
+            <div key={i} role="img" tabIndex={0} {...props}>
               {bar}
             </div>
           );

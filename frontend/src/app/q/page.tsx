@@ -3,7 +3,7 @@
 import { redirect } from 'next/navigation';
 import Link from 'next/link';
 import type { Metadata } from 'next';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, TriangleAlert } from 'lucide-react';
 import { list } from '@/lib/api';
 import { commas } from '@/lib/format';
 import { relatedSearch } from '@/lib/conditions';
@@ -14,6 +14,7 @@ import { Results } from '@/components/results/Results';
 import { Collecting, SelectToggle } from '@/components/results/Collecting';
 import { SearchField } from '@/components/layout/SearchField';
 import { DataAge } from '@/components/layout/DataAge';
+import { Notice } from '@/components/ui/Notice';
 import { Section } from '@/components/ui/Section';
 
 export const metadata: Metadata = { title: 'Search - NeoVNDB' };
@@ -65,6 +66,10 @@ export default async function SearchPage({ searchParams }: PageProps<'/q'>) {
           Every kind of thing at once: works, characters, releases, companies, people, tags and
           traits. A whole id such as <code className="text-body">v17</code> goes straight there.
         </p>
+      ) : groups.length > 0 && groups.every(g => g.failed) ? (
+        <Notice icon={TriangleAlert} title="The search could not be completed" tone="trouble">
+          The read API did not answer. Try again in a moment.
+        </Notice>
       ) : found.length === 0 ? (
         <p className="text-sm text-muted">
           Nothing matched <span className="text-body">{term}</span>.

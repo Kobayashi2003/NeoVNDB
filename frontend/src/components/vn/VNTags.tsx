@@ -83,8 +83,9 @@ export function VNTags({ tags }: { tags: Tag[] }) {
         );
       })}
 
-      {spoiler.level > 0 && (
+      {spoiler.any && spoiler.level > 0 && (
         <button
+          type="button"
           onClick={() => spoiler.set(0)}
           className="self-start text-xs text-muted hover:text-white"
         >

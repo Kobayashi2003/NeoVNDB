@@ -56,6 +56,7 @@ export function VNReleases({ releases, olang }: { releases: Release[]; olang: st
         return (
           <div key={lang} className={surface('overflow-hidden')}>
             <button
+              type="button"
               onClick={() => toggle(lang)}
               className="flex w-full items-center gap-2 px-3 py-2 text-left transition-colors hover:bg-white/5"
               aria-expanded={isOpen}

@@ -65,7 +65,7 @@ export function RatingsBar({
               setConfirming(false);
               onClear();
             }}
-            disabled={busy}
+            disabled={chosen === 0 || busy}
             aria-label="Yes, clear their ratings"
             className="flex size-7 items-center justify-center rounded-full text-red-400 transition-colors hover:bg-red-500/15 disabled:opacity-40"
           >

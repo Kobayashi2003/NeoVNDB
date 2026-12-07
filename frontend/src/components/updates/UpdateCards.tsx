@@ -2,6 +2,7 @@
  *  each carrying clickable attribution links back to the matched collection items. */
 'use client';
 
+import { memo, useMemo } from 'react';
 import Link from 'next/link';
 import type { UpdateItem, UpdateReason } from '@/lib/api';
 import { enumLabel } from '@/lib/enums';
@@ -31,7 +32,7 @@ import { CharacterCard, COVER, PORTRAIT, VNCard } from '@/components/results/Res
 // One column wider per tile than Results's 7-col grid so the 2-line clickable
 // attribution caption under each card stays readable alongside the left sidebar
 // and the right-edge Year Scrubber.
-export const TIMELINE_GRID =
+const TIMELINE_GRID =
   'grid grid-cols-2 items-stretch gap-3 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6';
 
 export type HydratedRow = VNRow | CharacterRow | UpdateReleaseRow;
@@ -44,7 +45,7 @@ export interface TimelineEntry {
 }
 
 /** Renders a contiguous run of ready timeline entries grouped by date/month. */
-export function TimelineGroups({
+export const TimelineGroups = memo(function TimelineGroups({
   source,
   target,
   view,
@@ -56,7 +57,8 @@ export function TimelineGroups({
   entries: TimelineEntry[];
 }) {
   const selection = useSelection();
-  const groups = groupEntries(entries, view);
+  const chosenSet = useMemo(() => new Set(selection?.chosen ?? []), [selection?.chosen]);
+  const groups = useMemo(() => groupEntries(entries, view), [entries, view]);
   const grid = target !== 'r';
 
   const seenKeys = new Map<string, number>();
@@ -89,7 +91,7 @@ export function TimelineGroups({
                   >
                     <Selectable
                       active={!!selection}
-                      on={!!selection?.chosen.includes(meta.id)}
+                      on={chosenSet.has(meta.id)}
                       grid
                       onToggle={() => selection?.toggle(meta.id)}
                     >
@@ -109,7 +111,7 @@ export function TimelineGroups({
                   <div key={meta.id} data-entry-index={index}>
                     <Selectable
                       active={!!selection}
-                      on={!!selection?.chosen.includes(meta.id)}
+                      on={chosenSet.has(meta.id)}
                       grid={false}
                       onToggle={() => selection?.toggle(meta.id)}
                     >
@@ -129,7 +131,7 @@ export function TimelineGroups({
       })}
     </div>
   );
-}
+});
 
 const TIMELINE_TITLE_W = ['w-4/5', 'w-11/12', 'w-3/4', 'w-2/3', 'w-5/6', 'w-[70%]'];
 const TIMELINE_CAP_W = ['w-3/4', 'w-2/3', 'w-4/5', 'w-3/5', 'w-5/6', 'w-[65%]'];

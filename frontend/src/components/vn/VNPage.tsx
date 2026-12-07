@@ -7,5 +7,5 @@ import { VNView } from './VNView';
 
 export function VNPage({ vn }: { vn: VN }) {
   const { characters, book } = packTraits(forVN(vn.characters, vn.id));
-  return <VNView vn={{ ...vn, characters }} book={book} />;
+  return <VNView key={vn.id} vn={{ ...vn, characters }} book={book} />;
 }
