@@ -1,5 +1,5 @@
 /** Account details, password change, session sign-out, and irreversible
- *  account deletion, consolidated under /settings?tab=account. */
+ *  account deletion, anchored under /settings#account. */
 'use client';
 
 import { useRef, useState } from 'react';
@@ -10,7 +10,7 @@ import { useSession } from '@/hooks/useSession';
 import { actionButton, field } from '@/components/ui/Field';
 import { InlineAlert } from '@/components/ui/InlineAlert';
 import { Placeholder, PlaceholderLines, surface } from '@/components/ui/Surface';
-import { SignInFirst } from '@/components/user/SignInFirst';
+import { SectionSignIn } from './SectionSignIn';
 
 const FIELD = field();
 
@@ -43,9 +43,14 @@ export function AccountSection() {
   if (session.status === 'unknown') return <AccountWaiting />;
   if (session.status === 'out' || !session.user) {
     return (
-      <SignInFirst next="/settings?tab=account" icon={UserRound} title="Not signed in">
-        This section is about your account, so it needs one.
-      </SignInFirst>
+      <div key="account-out" className="flex flex-col gap-4">
+        <div className="flex min-h-7 items-center">
+          <h2 className="text-sm font-semibold text-white">Account &amp; security</h2>
+        </div>
+        <SectionSignIn next="/settings#account" icon={UserRound} title="Not signed in">
+          This section is about your account, so it needs one.
+        </SectionSignIn>
+      </div>
     );
   }
 

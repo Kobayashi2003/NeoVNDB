@@ -266,7 +266,6 @@ test('dashboard transitions hold data-moving past 600ms and share page width wit
     '/u/updates',
     `/u/collections/${list.id}`,
     '/settings',
-    '/settings?tab=account',
   ]) {
     await page.goto(path, { waitUntil: 'networkidle' });
     widths.add(

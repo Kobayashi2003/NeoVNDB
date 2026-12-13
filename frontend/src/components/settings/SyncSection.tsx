@@ -20,7 +20,7 @@ import { actionButton } from '@/components/ui/Field';
 import { InlineAlert } from '@/components/ui/InlineAlert';
 import { Placeholder, PlaceholderLines, surface } from '@/components/ui/Surface';
 import { Switch } from '@/components/ui/Switch';
-import { SignInFirst } from '@/components/user/SignInFirst';
+import { SectionSignIn } from './SectionSignIn';
 
 function SyncWaiting() {
   return (
@@ -62,10 +62,15 @@ export function SyncSection() {
   if (session.status === 'unknown') return <SyncWaiting />;
   if (session.status === 'out' || !session.user) {
     return (
-      <SignInFirst next="/settings?tab=sync" icon={Cloud} title="Sync preferences across devices">
-        Your reading preferences are already saved in this browser. Sign in to back them up to your
-        account and keep other devices in step.
-      </SignInFirst>
+      <div key="sync-out" className="flex flex-col gap-4">
+        <div className="flex min-h-7 items-center">
+          <h2 className="text-sm font-semibold text-white">Cloud sync</h2>
+        </div>
+        <SectionSignIn next="/settings#sync" icon={Cloud} title="Sync preferences across devices">
+          Your reading preferences are already saved in this browser. Sign in to back them up to
+          your account and keep other devices in step.
+        </SectionSignIn>
+      </div>
     );
   }
 

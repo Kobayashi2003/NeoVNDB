@@ -1,17 +1,15 @@
-/** User settings shell: centred inside max-w-page (matching /u/collections and
- *  /u/updates) so wide monitors stay balanced while preserving view-transition
- *  width. Tab switches happen purely in client state + shallow `history.pushState`
- *  so the page header, sync status pill, and sidebar never trigger a full-route
- *  ViewTransition or re-render when moving between tabs. */
+/** Single-page user settings hub: renders Preferences, Cloud sync, and Account
+ *  as one continuous scrollable document inside a centred max-w-5xl frame.
+ *  The sticky left sidebar (and compact pill strip below lg) tracks scroll
+ *  position and jumps smoothly to each section without triggering page routes
+ *  or re-rendering unrelated sections. */
 'use client';
 
-import { memo, Suspense, useCallback, useEffect, useRef, useState } from 'react';
-import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
+import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { Cloud, Shield, SlidersHorizontal, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { still } from '@/lib/viewTransitions';
-import { parseSettingsTab, settingsTabHref, type SettingsTab } from '@/lib/settings';
+import { parseSettingsSection, type SettingsSection } from '@/lib/settings';
 import { usePrefsSync } from '@/hooks/accountPrefs';
 import { useSession } from '@/hooks/useSession';
 import { menuItem } from '@/components/ui/Menu';
@@ -21,14 +19,14 @@ import { PreferencesSection } from './PreferencesSection';
 import { SyncSection } from './SyncSection';
 import { AccountSection } from './AccountSection';
 
-interface TabSpec {
-  id: SettingsTab;
+interface SectionSpec {
+  id: SettingsSection;
   label: string;
   hint: string;
   icon: LucideIcon;
 }
 
-export const SETTINGS_TABS: readonly TabSpec[] = [
+export const SETTINGS_SECTIONS: readonly SectionSpec[] = [
   {
     id: 'preferences',
     label: 'Preferences',
@@ -39,14 +37,20 @@ export const SETTINGS_TABS: readonly TabSpec[] = [
   { id: 'account', label: 'Account', hint: 'Password & danger zone', icon: Shield },
 ];
 
+/** Reading line offset below the sticky site header (px) for scroll-spy. */
+const SPY_OFFSET_PX = 128;
+/** Holds the clicked anchor active while smooth-scrolling so intermediate
+ *  sections do not flash on the way past. */
+const JUMP_LOCK_MS = 650;
+
 function isPlainClick(e: React.MouseEvent): boolean {
   return e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey;
 }
 
 const SyncStatusPill = memo(function SyncStatusPill({
-  onOpenSync,
+  onJumpSync,
 }: {
-  onOpenSync: (e: React.MouseEvent<HTMLAnchorElement>) => void;
+  onJumpSync: (e: React.MouseEvent<HTMLAnchorElement>) => void;
 }) {
   const session = useSession();
   const sync = usePrefsSync();
@@ -59,11 +63,9 @@ const SyncStatusPill = memo(function SyncStatusPill({
     return <StatusPill tone="muted">Local only</StatusPill>;
   }
 
-  const href = settingsTabHref('sync');
-
   if (sync.status === 'conflict') {
     return (
-      <StatusPill tone="warning" href={href} onClick={onOpenSync} inertNav>
+      <StatusPill tone="warning" href="#sync" onClick={onJumpSync} inertNav>
         Choose sync copy
       </StatusPill>
     );
@@ -71,7 +73,7 @@ const SyncStatusPill = memo(function SyncStatusPill({
 
   if (sync.status === 'error') {
     return (
-      <StatusPill tone="danger" href={href} onClick={onOpenSync} inertNav>
+      <StatusPill tone="danger" href="#sync" onClick={onJumpSync} inertNav>
         Sync error
       </StatusPill>
     );
@@ -79,25 +81,23 @@ const SyncStatusPill = memo(function SyncStatusPill({
 
   if (sync.enabled) {
     return (
-      <StatusPill tone="active" href={href} onClick={onOpenSync} inertNav>
+      <StatusPill tone="active" href="#sync" onClick={onJumpSync} inertNav>
         Cloud sync on
       </StatusPill>
     );
   }
 
   return (
-    <StatusPill tone="muted" href={href} onClick={onOpenSync} inertNav>
+    <StatusPill tone="muted" href="#sync" onClick={onJumpSync} inertNav>
       Cloud sync off
     </StatusPill>
   );
 });
 
-/** Static page title + sync badge kept memoized and marked `still` so switching
- *  tabs never re-renders or fades the header chrome. */
 const SettingsHeader = memo(function SettingsHeader({
-  onOpenSync,
+  onJumpSync,
 }: {
-  onOpenSync: (e: React.MouseEvent<HTMLAnchorElement>) => void;
+  onJumpSync: (e: React.MouseEvent<HTMLAnchorElement>) => void;
 }) {
   return (
     <header
@@ -110,123 +110,136 @@ const SettingsHeader = memo(function SettingsHeader({
           Reading preferences, cloud sync on this device, and account security.
         </p>
       </div>
-      <SyncStatusPill onOpenSync={onOpenSync} />
+      <SyncStatusPill onJumpSync={onJumpSync} />
     </header>
   );
 });
 
-/** Observes external URL `?tab=` changes (e.g. clicking Settings in UserMenu
- *  while already on another tab, or router/history traversal) without opting
- *  SettingsShell itself out of non-Suspense rendering. */
-function TabUrlSync({ onTab }: { onTab: (tab: SettingsTab) => void }) {
-  const searchTab = useSearchParams().get('tab');
-  const prev = useRef(searchTab);
-  useEffect(() => {
-    if (prev.current === searchTab) return;
-    prev.current = searchTab;
-    onTab(parseSettingsTab(searchTab ?? undefined));
-  }, [searchTab, onTab]);
-  return null;
-}
+const SECTION_CLASS =
+  'scroll-mt-[calc(var(--header-h)+4rem)] lg:scroll-mt-[calc(var(--header-h)+1.5rem)]';
 
-export function SettingsShell({ tab }: { tab: SettingsTab }) {
-  // Derived sync with incoming `tab` prop (SSR / external router navigation)
-  // while keeping in-page tab switches instantaneous in local state.
-  const [local, setLocal] = useState<{ base: SettingsTab; active: SettingsTab; switched: boolean }>(
-    { base: tab, active: tab, switched: false },
-  );
-  const activeTab = local.base === tab ? local.active : tab;
-  const switched = local.base === tab && local.switched;
+export function SettingsShell({
+  initialSection = null,
+}: {
+  /** Optional target from legacy `?tab=` links; `#hash` is also read on mount. */
+  initialSection?: SettingsSection | null;
+} = {}) {
+  const [active, setActive] = useState<SettingsSection>(initialSection ?? 'preferences');
+  const jumpLock = useRef<{ id: SettingsSection; until: number } | null>(null);
 
-  const selectTab = useCallback(
-    (next: SettingsTab) => {
-      setLocal(prev => {
-        const current = prev.base === tab ? prev.active : tab;
-        if (current === next) return prev;
-        return { base: tab, active: next, switched: true };
-      });
-      if (typeof window !== 'undefined') {
-        const target = settingsTabHref(next);
-        if (window.location.pathname + window.location.search !== target) {
-          window.history.pushState(null, '', target);
-        }
-      }
+  const scrollToSection = useCallback((id: SettingsSection, instant = false) => {
+    if (typeof window === 'undefined') return;
+    const target = document.getElementById(id);
+    if (!target) return;
+    const reduced = instant || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    jumpLock.current = reduced ? null : { id, until: Date.now() + JUMP_LOCK_MS };
+    target.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
+  }, []);
+
+  const jumpTo = useCallback(
+    (id: SettingsSection) => {
+      setActive(id);
+      scrollToSection(id, false);
     },
-    [tab],
+    [scrollToSection],
   );
 
-  const handleTabClick = useCallback(
-    (next: SettingsTab) => (e: React.MouseEvent<HTMLAnchorElement>) => {
+  const handleJumpClick = useCallback(
+    (id: SettingsSection) => (e: React.MouseEvent<HTMLAnchorElement>) => {
       if (!isPlainClick(e)) return;
       e.preventDefault();
-      selectTab(next);
+      jumpTo(id);
     },
-    [selectTab],
+    [jumpTo],
   );
 
-  const handleOpenSync = useCallback(
+  const handleJumpSync = useCallback(
     (e: React.MouseEvent<HTMLAnchorElement>) => {
       if (!isPlainClick(e)) return;
       e.preventDefault();
-      selectTab('sync');
+      jumpTo('sync');
     },
-    [selectTab],
+    [jumpTo],
   );
 
-  const syncTabFromUrl = useCallback(
-    (next: SettingsTab) => {
-      setLocal(prev => {
-        const current = prev.base === tab ? prev.active : tab;
-        if (current === next) return prev;
-        return { base: tab, active: next, switched: true };
-      });
-    },
-    [tab],
-  );
-
-  // Sync browser Back/Forward navigation within `/settings?tab=...`.
+  // Scroll-spy: highlights whichever section sits under the reading line, and
+  // locks onto the bottom section when scrolled to the very end of the page.
   useEffect(() => {
-    const onPopState = () => {
-      if (window.location.pathname !== '/settings') return;
-      syncTabFromUrl(
-        parseSettingsTab(new URLSearchParams(window.location.search).get('tab') ?? undefined),
-      );
+    const read = () => {
+      const lock = jumpLock.current;
+      if (lock && Date.now() < lock.until) {
+        setActive(lock.id);
+        return;
+      }
+      jumpLock.current = null;
+
+      let current: SettingsSection = SETTINGS_SECTIONS[0].id;
+      for (const spec of SETTINGS_SECTIONS) {
+        const el = document.getElementById(spec.id);
+        if (el && el.getBoundingClientRect().top <= SPY_OFFSET_PX) {
+          current = spec.id;
+        }
+      }
+      const atBottom =
+        window.scrollY > 0 &&
+        window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2;
+      if (atBottom) current = SETTINGS_SECTIONS[SETTINGS_SECTIONS.length - 1].id;
+      setActive(current);
     };
-    window.addEventListener('popstate', onPopState);
-    return () => window.removeEventListener('popstate', onPopState);
-  }, [syncTabFromUrl]);
+
+    const releaseLock = () => {
+      jumpLock.current = null;
+    };
+
+    // Honour `#sync` / `#account` (including `/account` redirect) or legacy `?tab=` on arrival.
+    const hashTarget = parseSettingsSection(window.location.hash.replace(/^#/, ''));
+    const target = hashTarget ?? initialSection;
+    if (target && target !== 'preferences') {
+      scrollToSection(target, true);
+    }
+    const raf = window.requestAnimationFrame(read);
+
+    window.addEventListener('scroll', read, { passive: true });
+    window.addEventListener('resize', read, { passive: true });
+    window.addEventListener('wheel', releaseLock, { passive: true });
+    window.addEventListener('touchstart', releaseLock, { passive: true });
+    return () => {
+      window.cancelAnimationFrame(raf);
+      window.removeEventListener('scroll', read);
+      window.removeEventListener('resize', read);
+      window.removeEventListener('wheel', releaseLock);
+      window.removeEventListener('touchstart', releaseLock);
+    };
+  }, [initialSection, scrollToSection]);
 
   return (
     // Keep `<main>` at `max-w-page` so view transitions to/from full-width
     // pages never rescale the page snapshot; the inner `max-w-5xl` box keeps
     // the two-column settings layout balanced and centred on wide screens.
     <main data-scroll-top className="mx-auto w-full max-w-page">
-      <Suspense fallback={null}>
-        <TabUrlSync onTab={syncTabFromUrl} />
-      </Suspense>
       <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-6 pb-12">
-        <SettingsHeader onOpenSync={handleOpenSync} />
+        <SettingsHeader onJumpSync={handleJumpSync} />
 
-        {/* Below lg the left column folds into a single row of pills. */}
+        {/* Below lg the left jump column folds into a sticky horizontal pill strip. */}
         <nav
           aria-label="Settings sections"
           style={still('tabs/settings')}
-          className="flex flex-wrap gap-1 lg:hidden"
+          className="sticky top-[calc(var(--header-h)+0.5rem)] z-[25] -mx-1 flex flex-wrap gap-1 rounded-full bg-surface-solid/90 p-1 backdrop-blur-md lg:hidden"
         >
-          {SETTINGS_TABS.map(item => (
-            <Link
+          {SETTINGS_SECTIONS.map(item => (
+            <a
               key={item.id}
-              href={settingsTabHref(item.id)}
-              onClick={handleTabClick(item.id)}
+              href={`#${item.id}`}
+              onClick={handleJumpClick(item.id)}
               data-inert=""
-              aria-current={item.id === activeTab ? 'page' : undefined}
+              aria-current={item.id === active ? 'location' : undefined}
               className={pill({
-                tone: item.id === activeTab ? 'on' : 'quiet',
+                tone: item.id === active ? 'on' : 'quiet',
                 className: 'px-3',
               })}
             >
               {item.label}
-            </Link>
+            </a>
           ))}
         </nav>
 
@@ -236,22 +249,22 @@ export function SettingsShell({ tab }: { tab: SettingsTab }) {
             style={still('settings-nav')}
             className="hidden w-56 shrink-0 flex-col gap-1 lg:sticky lg:top-[calc(var(--header-h)+1.5rem)] lg:flex"
           >
-            {SETTINGS_TABS.map(item => {
+            {SETTINGS_SECTIONS.map(item => {
               const Icon = item.icon;
-              const active = item.id === activeTab;
+              const current = item.id === active;
               return (
-                <Link
+                <a
                   key={item.id}
-                  href={settingsTabHref(item.id)}
-                  onClick={handleTabClick(item.id)}
+                  href={`#${item.id}`}
+                  onClick={handleJumpClick(item.id)}
                   data-inert=""
-                  aria-current={active ? 'page' : undefined}
-                  className={menuItem({ current: active, className: 'items-start py-2' })}
+                  aria-current={current ? 'location' : undefined}
+                  className={menuItem({ current, className: 'items-start py-2' })}
                 >
                   <Icon
                     className={cn(
                       'mt-0.5 size-3.5 shrink-0',
-                      active ? 'text-accent' : 'text-muted',
+                      current ? 'text-accent' : 'text-muted',
                     )}
                     aria-hidden
                   />
@@ -259,15 +272,21 @@ export function SettingsShell({ tab }: { tab: SettingsTab }) {
                     <span className="block font-medium">{item.label}</span>
                     <span className="block text-2xs text-subtle">{item.hint}</span>
                   </span>
-                </Link>
+                </a>
               );
             })}
           </nav>
 
-          <div className="min-w-0 flex-1">
-            {activeTab === 'preferences' && <PreferencesSection animate={switched} />}
-            {activeTab === 'sync' && <SyncSection />}
-            {activeTab === 'account' && <AccountSection />}
+          <div className="flex min-w-0 flex-1 flex-col gap-10">
+            <section id="preferences" className={SECTION_CLASS}>
+              <PreferencesSection />
+            </section>
+            <section id="sync" className={SECTION_CLASS}>
+              <SyncSection />
+            </section>
+            <section id="account" className={SECTION_CLASS}>
+              <AccountSection />
+            </section>
           </div>
         </div>
       </div>

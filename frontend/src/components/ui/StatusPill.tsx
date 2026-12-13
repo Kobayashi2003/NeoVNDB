@@ -34,6 +34,14 @@ export function StatusPill({
   const dot = <span className={cn('size-1.5 shrink-0 rounded-full', styles.dot)} aria-hidden />;
 
   if (href) {
+    if (href.startsWith('#')) {
+      return (
+        <a href={href} onClick={onClick} data-inert={inertNav ? '' : undefined} className={classes}>
+          {dot}
+          {children}
+        </a>
+      );
+    }
     return (
       <Link
         href={href}

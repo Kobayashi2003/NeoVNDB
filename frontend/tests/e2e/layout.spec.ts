@@ -154,9 +154,7 @@ test('a reader’s own pages fit at every width', async ({ page, user }) => {
   await walk(page, 'ratings', '/u/ratings');
   await walk(page, 'updates', '/u/updates');
   await walk(page, 'updates-feed', `/u/updates/${list.id}`);
-  await walk(page, 'settings-prefs', '/settings');
-  await walk(page, 'settings-sync', '/settings?tab=sync');
-  await walk(page, 'settings-account', '/settings?tab=account');
+  await walk(page, 'settings', '/settings');
 });
 
 test('the selection bar never sits on the page links', async ({ page, user }) => {
@@ -427,8 +425,6 @@ test('a reader’s list holds still while it loads on a slow line', async ({ pag
     '/u/updates',
     `/u/updates/${list.id}`,
     '/settings',
-    '/settings?tab=sync',
-    '/settings?tab=account',
   ]) {
     const { total, moved } = await shift(page, path);
     expect(total, `${path}: ${moved.join(' / ')}`).toBeLessThan(0.02);

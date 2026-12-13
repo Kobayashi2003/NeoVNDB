@@ -7,7 +7,7 @@ import { ViewerContext } from '@/hooks/viewerContext';
 import { disablePrefsSync, linkPrefs } from '@/hooks/accountPrefs';
 import { currentPrefs } from '@/hooks/usePrefs';
 import { DEFAULTS } from '@/lib/prefs';
-import { parseSettingsTab, settingsTabHref } from '@/lib/settings';
+import { parseSettingsSection, settingsSectionHref } from '@/lib/settings';
 import type { SessionControl } from '@/hooks/useSession';
 import { accountPrefs, saveAccountPrefs } from '@/lib/user';
 import { router } from '../router';
@@ -71,6 +71,7 @@ function signedOutSession(): SessionControl {
 beforeEach(() => {
   vi.clearAllMocks();
   window.localStorage.clear();
+  window.history.replaceState(null, '', '/settings');
   document.cookie = 'neovndb.prefs=; path=/; max-age=0';
   mockSession = signedInSession();
   mockAccountPrefs.mockResolvedValue({ ...DEFAULTS });
@@ -83,56 +84,55 @@ afterEach(() => {
 });
 
 describe('SettingsShell', () => {
-  it('parses settings tabs and builds canonical hrefs on the server/lib side', () => {
-    expect(parseSettingsTab(undefined)).toBe('preferences');
-    expect(parseSettingsTab('unknown')).toBe('preferences');
-    expect(parseSettingsTab('sync')).toBe('sync');
-    expect(parseSettingsTab('account')).toBe('account');
-    expect(settingsTabHref('preferences')).toBe('/settings');
-    expect(settingsTabHref('sync')).toBe('/settings?tab=sync');
-    expect(settingsTabHref('account')).toBe('/settings?tab=account');
+  it('parses settings section identifiers and builds hash hrefs on the server/lib side', () => {
+    expect(parseSettingsSection(undefined)).toBeNull();
+    expect(parseSettingsSection('unknown')).toBeNull();
+    expect(parseSettingsSection('preferences')).toBe('preferences');
+    expect(parseSettingsSection('sync')).toBe('sync');
+    expect(parseSettingsSection('account')).toBe('account');
+    expect(settingsSectionHref('preferences')).toBe('/settings');
+    expect(settingsSectionHref('sync')).toBe('/settings#sync');
+    expect(settingsSectionHref('account')).toBe('/settings#account');
   });
 
-  it('switches tabs in place without router navigation and keeps header DOM untouched', async () => {
-    window.history.replaceState(null, '', '/settings');
+  it('renders all sections on one continuous page and jumps via left sidebar without route transitions', async () => {
+    const scrollSpy = vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(() => {});
     render(
       <ViewerContext value={{ masked: false, reason: null }}>
-        <SettingsShell tab="preferences" />
+        <SettingsShell />
       </ViewerContext>,
     );
 
     const heading = screen.getByRole('heading', { level: 1, name: 'Settings' });
+    expect(screen.getByRole('heading', { level: 2, name: 'Preferences' })).toBeVisible();
+    expect(screen.getByRole('heading', { level: 2, name: 'Cloud sync' })).toBeVisible();
+    expect(screen.getByRole('heading', { level: 2, name: 'Account & security' })).toBeVisible();
+
     const nav = screen.getByRole('navigation', { name: 'Settings' });
-    const syncLink = nav.querySelector('a[href="/settings?tab=sync"]')!;
-    const accountLink = nav.querySelector('a[href="/settings?tab=account"]')!;
+    const syncLink = nav.querySelector('a[href="#sync"]')!;
+    const accountLink = nav.querySelector('a[href="#account"]')!;
     expect(syncLink).toHaveAttribute('data-inert', '');
     expect(accountLink).toHaveAttribute('data-inert', '');
 
     await userEvent.click(syncLink);
-    expect(screen.getByRole('heading', { level: 2, name: 'Cloud sync' })).toBeVisible();
-    expect(window.location.pathname + window.location.search).toBe('/settings?tab=sync');
+    expect(syncLink).toHaveAttribute('aria-current', 'location');
+    expect(scrollSpy).toHaveBeenCalled();
     expect(router.push).not.toHaveBeenCalled();
     expect(screen.getByRole('heading', { level: 1, name: 'Settings' })).toBe(heading);
 
     await userEvent.click(accountLink);
-    expect(screen.getByRole('heading', { level: 2, name: 'Account & security' })).toBeVisible();
-    expect(window.location.pathname + window.location.search).toBe('/settings?tab=account');
+    expect(accountLink).toHaveAttribute('aria-current', 'location');
     expect(router.push).not.toHaveBeenCalled();
-
-    // Browser Back updates the active section from the URL.
-    window.history.replaceState(null, '', '/settings?tab=sync');
-    window.dispatchEvent(new PopStateEvent('popstate'));
-    expect(await screen.findByRole('heading', { level: 2, name: 'Cloud sync' })).toBeVisible();
+    scrollSpy.mockRestore();
   });
 
   it('updates reading preferences and resets back to defaults', async () => {
     render(
       <ViewerContext value={{ masked: false, reason: null }}>
-        <SettingsShell tab="preferences" />
+        <SettingsShell />
       </ViewerContext>,
     );
 
-    expect(screen.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
     expect(screen.queryByRole('button', { name: /Reset to defaults/ })).not.toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('switch', { name: 'Original script' }));
@@ -148,7 +148,7 @@ describe('SettingsShell', () => {
     mockSession = signedOutSession();
     render(
       <ViewerContext value={{ masked: true, reason: 'guest' }}>
-        <SettingsShell tab="preferences" />
+        <SettingsShell />
       </ViewerContext>,
     );
 
@@ -156,12 +156,14 @@ describe('SettingsShell', () => {
     expect(screen.queryByRole('radiogroup', { name: 'Sexual content' })).not.toBeInTheDocument();
   });
 
-  it('guides guests to sign in on Cloud sync and Account tabs', () => {
+  it('guides guests to sign in inline within Cloud sync and Account sections', () => {
     mockSession = signedOutSession();
-    const { rerender } = render(<SettingsShell tab="sync" />);
+    render(
+      <ViewerContext value={{ masked: false, reason: null }}>
+        <SettingsShell />
+      </ViewerContext>,
+    );
     expect(screen.getByText('Sync preferences across devices')).toBeVisible();
-
-    rerender(<SettingsShell tab="account" />);
     expect(screen.getByText('This section is about your account, so it needs one.')).toBeVisible();
   });
 
@@ -171,19 +173,12 @@ describe('SettingsShell', () => {
     await waitFor(() => expect(mockAccountPrefs).toHaveBeenCalled());
 
     disablePrefsSync();
-    const { rerender } = render(
+    render(
       <ViewerContext value={{ masked: false, reason: null }}>
-        <SettingsShell tab="preferences" />
+        <SettingsShell />
       </ViewerContext>,
     );
     await userEvent.click(screen.getByRole('switch', { name: 'Original script' }));
-
-    rerender(
-      <ViewerContext value={{ masked: false, reason: null }}>
-        <SettingsShell tab="sync" />
-      </ViewerContext>,
-    );
-
     await userEvent.click(screen.getByRole('switch', { name: 'Sync preferences to my account' }));
     expect(await screen.findByText('This device differs from your cloud copy')).toBeVisible();
     expect(screen.getByText(/Original script:/)).toBeVisible();
@@ -202,7 +197,11 @@ describe('SettingsShell', () => {
     const deleteAccount = vi.fn(async () => {});
     mockSession = signedInSession({ setPassword, signOutEverywhere, deleteAccount });
 
-    render(<SettingsShell tab="account" />);
+    render(
+      <ViewerContext value={{ masked: false, reason: null }}>
+        <SettingsShell />
+      </ViewerContext>,
+    );
 
     expect(screen.getByText('reader')).toBeVisible();
     expect(screen.getByText('reader@example.com')).toBeVisible();

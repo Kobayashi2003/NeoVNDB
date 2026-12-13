@@ -2,7 +2,7 @@ import { expect, test } from './fixtures';
 
 test('deleting an account asks first and signs out', async ({ page, user }) => {
   await page.goto('/account');
-  await expect(page).toHaveURL(/\/settings\?tab=account$/);
+  await expect(page).toHaveURL(/\/settings#account$/);
   await expect(page.getByRole('heading', { level: 3, name: user.name })).toBeVisible();
 
   await page.getByRole('button', { name: 'Delete account…' }).click();
