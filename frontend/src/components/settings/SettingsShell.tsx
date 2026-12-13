@@ -1,7 +1,7 @@
-/** User settings shell: shares ColumnShell's persistent two-column frame on
- *  desktop (with horizontal pill tabs below lg). Each section is registered
- *  in SETTINGS_TABS so upcoming rating-mode and condition settings plug in
- *  without reshaping the page. */
+/** User settings shell: centred inside max-w-page (matching /u/collections and
+ *  /u/updates) so wide monitors stay balanced while preserving view-transition
+ *  width. Top header spans both columns; left nav pins gently on desktop and
+ *  folds into pill tabs below lg. */
 'use client';
 
 import Link from 'next/link';
@@ -11,7 +11,6 @@ import { still } from '@/lib/viewTransitions';
 import { settingsTabHref, type SettingsTab } from '@/lib/settings';
 import { usePrefsSync } from '@/hooks/accountPrefs';
 import { useSession } from '@/hooks/useSession';
-import { ColumnShell, SPLIT_SIDEBAR } from '@/components/user/ColumnShell';
 import { menuItem } from '@/components/ui/Menu';
 import { pill } from '@/components/ui/Pill';
 import { PreferencesSection } from './PreferencesSection';
@@ -101,43 +100,13 @@ function SyncStatusPill() {
 }
 
 export function SettingsShell({ tab }: { tab: SettingsTab }) {
-  const sidebar = (
-    <nav
-      aria-label="Settings"
-      style={still('settings-nav')}
-      className={cn(SPLIT_SIDEBAR, 'flex-col gap-1')}
-    >
-      <p className="px-2.5 pb-1 text-3xs font-semibold uppercase tracking-wider text-subtle">
-        Settings
-      </p>
-      {SETTINGS_TABS.map(item => {
-        const Icon = item.icon;
-        const active = item.id === tab;
-        return (
-          <Link
-            key={item.id}
-            href={settingsTabHref(item.id)}
-            aria-current={active ? 'page' : undefined}
-            className={menuItem({ current: active, className: 'items-start py-2' })}
-          >
-            <Icon
-              className={cn('mt-0.5 size-3.5 shrink-0', active ? 'text-accent' : 'text-muted')}
-              aria-hidden
-            />
-            <span className="min-w-0 flex-1">
-              <span className="block font-medium">{item.label}</span>
-              <span className="block text-2xs text-subtle">{item.hint}</span>
-            </span>
-          </Link>
-        );
-      })}
-    </nav>
-  );
-
   return (
-    <ColumnShell sidebar={sidebar}>
-      <div className="flex w-full max-w-2xl flex-col gap-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+    // Keep `<main>` at `max-w-page` so view transitions to/from full-width
+    // pages never rescale the page snapshot; the inner `max-w-5xl` box keeps
+    // the two-column settings layout balanced and centred on wide screens.
+    <main data-scroll-top className="mx-auto w-full max-w-page">
+      <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-6 pb-12">
+        <header className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 className="text-xl font-bold sm:text-2xl">Settings</h1>
             <p className="mt-0.5 text-xs text-muted">
@@ -145,7 +114,7 @@ export function SettingsShell({ tab }: { tab: SettingsTab }) {
             </p>
           </div>
           <SyncStatusPill />
-        </div>
+        </header>
 
         {/* Below lg the left column folds into a single row of pills. */}
         <nav aria-label="Settings sections" className="flex flex-wrap gap-1 lg:hidden">
@@ -161,10 +130,45 @@ export function SettingsShell({ tab }: { tab: SettingsTab }) {
           ))}
         </nav>
 
-        {tab === 'preferences' && <PreferencesSection />}
-        {tab === 'sync' && <SyncSection />}
-        {tab === 'account' && <AccountSection />}
+        <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:gap-8">
+          <nav
+            aria-label="Settings"
+            style={still('settings-nav')}
+            className="hidden w-56 shrink-0 flex-col gap-1 lg:sticky lg:top-[calc(var(--header-h)+1.5rem)] lg:flex"
+          >
+            {SETTINGS_TABS.map(item => {
+              const Icon = item.icon;
+              const active = item.id === tab;
+              return (
+                <Link
+                  key={item.id}
+                  href={settingsTabHref(item.id)}
+                  aria-current={active ? 'page' : undefined}
+                  className={menuItem({ current: active, className: 'items-start py-2' })}
+                >
+                  <Icon
+                    className={cn(
+                      'mt-0.5 size-3.5 shrink-0',
+                      active ? 'text-accent' : 'text-muted',
+                    )}
+                    aria-hidden
+                  />
+                  <span className="min-w-0 flex-1">
+                    <span className="block font-medium">{item.label}</span>
+                    <span className="block text-2xs text-subtle">{item.hint}</span>
+                  </span>
+                </Link>
+              );
+            })}
+          </nav>
+
+          <div className="min-w-0 flex-1">
+            {tab === 'preferences' && <PreferencesSection />}
+            {tab === 'sync' && <SyncSection />}
+            {tab === 'account' && <AccountSection />}
+          </div>
+        </div>
       </div>
-    </ColumnShell>
+    </main>
   );
 }

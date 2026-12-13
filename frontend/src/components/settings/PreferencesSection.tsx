@@ -45,7 +45,7 @@ export function PreferencesSection() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
+      <div className="flex min-h-7 flex-wrap items-center justify-between gap-2">
         <h2 className="text-sm font-semibold text-white">Preferences</h2>
         {!isDefault && (
           <button
@@ -125,7 +125,7 @@ export function PreferencesSection() {
             value={String(prefs.spoiler)}
             options={SPOILER_OPTIONS}
             onChange={level => prefs.set({ spoiler: Number(level) as SpoilerLevel })}
-            className="w-full sm:w-56"
+            className="w-full sm:w-64"
           />
         </div>
 

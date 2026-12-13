@@ -52,7 +52,9 @@ export function AccountSection() {
 
   return (
     <div key="account" className="animate-swap-in flex flex-col gap-4">
-      <h2 className="text-sm font-semibold text-white">Account &amp; security</h2>
+      <div className="flex min-h-7 items-center">
+        <h2 className="text-sm font-semibold text-white">Account &amp; security</h2>
+      </div>
 
       <section className={surface('p-5')}>
         <div className="flex flex-wrap items-center justify-between gap-2">

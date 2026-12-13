@@ -82,7 +82,9 @@ export function SyncSection() {
 
   return (
     <div key="sync" className="animate-swap-in flex flex-col gap-4">
-      <h2 className="text-sm font-semibold text-white">Cloud sync</h2>
+      <div className="flex min-h-7 items-center">
+        <h2 className="text-sm font-semibold text-white">Cloud sync</h2>
+      </div>
 
       <section className={surface('flex flex-col gap-4 p-5')}>
         <div className="flex items-start justify-between gap-4">
