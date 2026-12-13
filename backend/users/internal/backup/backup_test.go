@@ -77,10 +77,14 @@ func TestSplitPassword(t *testing.T) {
 		t.Fatalf("empty-user URL = %q pw=%q", noUser, pw)
 	}
 
-	// Query-string password parameter.
+	// Query-string password parameter (and overrides userinfo per libpq).
 	qClean, pw := splitPassword("postgres://user@localhost:5432/neovndb_users?password=qsecret&sslmode=disable")
 	if pw != "qsecret" || strings.Contains(qClean, "qsecret") || !strings.Contains(qClean, "sslmode=disable") {
 		t.Fatalf("query-password URL = %q pw=%q", qClean, pw)
+	}
+	bothClean, pw := splitPassword("postgres://user:u1@localhost:5432/neovndb_users?password=q2")
+	if pw != "q2" || strings.Contains(bothClean, "u1") || strings.Contains(bothClean, "q2") {
+		t.Fatalf("both-password URL = %q pw=%q", bothClean, pw)
 	}
 
 	// libpq key=value DSN (plain and single-quoted with escapes).

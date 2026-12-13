@@ -2,6 +2,7 @@
 package api
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -193,7 +194,20 @@ func (s *Server) recommend(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := s.withTimeout(r.Context())
 	defer cancel()
 
-	key := cache.Key(s.gen.current(ctx), "recommend", q.Get("from"), q.Get("exclude"), strconv.Itoa(limit))
+	// Canonicalize from & exclude so reordered or spaced equivalents share cache.
+	slices.SortFunc(from, func(a, b vn.Liked) int { return cmp.Compare(a.ID, b.ID) })
+	fromKey := make([]string, len(from))
+	for i, l := range from {
+		fromKey[i] = strconv.Itoa(int(l.ID)) + ":" + strconv.FormatFloat(l.Weight, 'g', -1, 64)
+	}
+	slices.Sort(exclude)
+	exclude = slices.Compact(exclude)
+	exclKey := make([]string, len(exclude))
+	for i, id := range exclude {
+		exclKey[i] = strconv.Itoa(int(id))
+	}
+
+	key := cache.Key(s.gen.current(ctx), "recommend", strings.Join(fromKey, ","), strings.Join(exclKey, ","), strconv.Itoa(limit))
 	s.cached(ctx, w, key, "recommend", func() (any, error) {
 		picks, err := resolver.Recommend(ctx, from, exclude, limit)
 		if err != nil {
@@ -231,7 +245,7 @@ func (s *Server) updatesHandler(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, "invalid request body: trailing data")
 		return
 	}
-	spec, err := updates.Parse(in, s.limits, time.Now())
+	spec, err := updates.Parse(in, s.limits, time.Now().UTC())
 	if err != nil {
 		fail(w, http.StatusBadRequest, err.Error())
 		return

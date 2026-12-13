@@ -8,7 +8,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
-	"strings"
+	"strconv"
 )
 
 type Cache interface {
@@ -18,10 +18,18 @@ type Cache interface {
 	Close() error
 }
 
-// Key composes a cache key. parts are whatever changes the answer.
+// Key composes a cache key. parts are whatever changes the answer; each part
+// is length-prefixed so no embedded delimiter byte can ever collide two tuples.
 func Key(generation string, parts ...string) string {
-	sum := sha256.Sum256([]byte(strings.Join(parts, "\x00")))
-	return "neovndb:" + generation + ":" + hex.EncodeToString(sum[:12])
+	h := sha256.New()
+	var lenBuf [24]byte
+	for _, p := range parts {
+		b := strconv.AppendInt(lenBuf[:0], int64(len(p)), 10)
+		b = append(b, ':')
+		_, _ = h.Write(b)
+		_, _ = h.Write([]byte(p))
+	}
+	return "neovndb:" + generation + ":" + hex.EncodeToString(h.Sum(nil)[:12])
 }
 
 // Nop is the backend when caching is switched off.

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"strings"
+	"unicode/utf8"
 )
 
 // validKind reports whether k is exactly one of the type letters.
@@ -20,6 +21,9 @@ func validName(name string) error {
 	}
 	if len(name) > maxName {
 		return errors.New("that name is too long")
+	}
+	if !utf8.ValidString(name) || strings.IndexByte(name, 0) >= 0 {
+		return errors.New("that name has invalid characters")
 	}
 	return nil
 }

@@ -84,7 +84,7 @@ func (r *Resolver) Recommend(ctx context.Context, from []Liked, exclude []int32,
 		WITH src(id, w) AS (SELECT * FROM unnest($1::int[], $2::float8[]))
 		SELECT s.vid,
 		       SUM(s.score * src.w)::float8 AS score,
-		       (array_agg(src.id ORDER BY s.score * src.w DESC) FILTER (WHERE src.w > 0))[1:3] AS because
+		       (array_agg(src.id ORDER BY s.score * src.w DESC, src.id) FILTER (WHERE src.w > 0))[1:3] AS because
 		  FROM vn_similar s
 		  JOIN src ON src.id = s.id
 		 WHERE s.vid <> ALL($1::int[]) AND s.vid <> ALL($3::int[])`+masked+`

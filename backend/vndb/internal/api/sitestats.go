@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"strings"
 	"sync"
@@ -140,6 +141,11 @@ func (s *Server) siteStatsBody(ctx context.Context) ([]byte, error) {
 // how their fields spread, and the leaders of each kind.
 func (s *Server) siteStatsHandler(w http.ResponseWriter, r *http.Request) {
 	body, err := s.siteStatsBody(r.Context())
+	if errors.Is(err, context.Canceled) {
+		s.log.Info("request abandoned", "what", "site statistics")
+		w.WriteHeader(statusClientClosed)
+		return
+	}
 	if err != nil {
 		s.log.Error("site statistics", "err", err)
 		fail(w, http.StatusInternalServerError, "query failed")

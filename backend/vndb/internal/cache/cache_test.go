@@ -84,4 +84,10 @@ func TestKeySeparatesGenerations(t *testing.T) {
 	if a == Key("20260819", "vn", "y") {
 		t.Error("two requests produced the same key")
 	}
+	if Key("20260819", "a\x00b", "c") == Key("20260819", "a", "b\x00c") {
+		t.Error("embedded NUL byte collided two part tuples")
+	}
+	if Key("20260819", "ab", "c") == Key("20260819", "a", "bc") {
+		t.Error("part boundary was not preserved")
+	}
 }

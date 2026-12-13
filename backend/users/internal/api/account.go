@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/kobayashi/neovndb-users/internal/auth"
 	"github.com/kobayashi/neovndb-users/internal/store"
@@ -111,6 +112,12 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	account := nameKey(name)
 	if ok, wait := s.signInFor.take(account); !ok {
 		refuseTooMany(w, wait)
+		return
+	}
+
+	if !utf8.ValidString(name) || strings.IndexByte(name, 0) >= 0 {
+		auth.Check(s.decoy, body.Password)
+		fail(w, http.StatusUnauthorized, refuse)
 		return
 	}
 

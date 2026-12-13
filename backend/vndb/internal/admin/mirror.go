@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/kobayashi/neovndb/internal/config"
 	"github.com/kobayashi/neovndb/internal/db"
@@ -245,6 +246,10 @@ func (m *Mirror) translate(w http.ResponseWriter, r *http.Request) {
 	}
 	if body.Field != "name" && body.Field != "description" {
 		fail(w, http.StatusBadRequest, `field is "name" or "description"`)
+		return
+	}
+	if !utf8.ValidString(body.Target) || strings.IndexByte(body.Target, 0) >= 0 {
+		fail(w, http.StatusBadRequest, "translation contains invalid characters")
 		return
 	}
 

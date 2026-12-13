@@ -90,24 +90,42 @@ func runImages(ctx context.Context, args []string) error {
 type imgRecorder struct {
 	http.ResponseWriter
 	status int
+	wrote  bool
 }
 
 func (r *imgRecorder) WriteHeader(status int) {
-	r.status = status
+	if !r.wrote {
+		r.status = status
+		r.wrote = true
+	}
 	r.ResponseWriter.WriteHeader(status)
+}
+
+func (r *imgRecorder) Write(b []byte) (int, error) {
+	r.wrote = true
+	return r.ResponseWriter.Write(b)
 }
 
 func (r *imgRecorder) Unwrap() http.ResponseWriter { return r.ResponseWriter }
 
 func recoveringImages(log *slog.Logger, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		rec, ok := w.(*imgRecorder)
+		if !ok {
+			rec = &imgRecorder{ResponseWriter: w, status: http.StatusOK}
+		}
 		defer func() {
 			if v := recover(); v != nil {
+				if v == http.ErrAbortHandler {
+					panic(v)
+				}
 				log.Error("panic", "path", r.URL.Path, "value", v, "stack", string(debug.Stack()))
-				http.Error(w, "internal error", http.StatusInternalServerError)
+				if !rec.wrote {
+					http.Error(rec, "internal error", http.StatusInternalServerError)
+				}
 			}
 		}()
-		next.ServeHTTP(w, r)
+		next.ServeHTTP(rec, r)
 	})
 }
 

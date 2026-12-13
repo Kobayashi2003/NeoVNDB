@@ -3,6 +3,7 @@ package query
 import (
 	"context"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"unicode"
@@ -122,15 +123,20 @@ func conditions(spec PageSpec, req *Request, b *Builder, skip string) (byID bool
 	if req.Masked {
 		b.Where(VisibleSQL(spec.IDType, spec.Alias))
 	}
-	for name, value := range req.Filters {
+	names := make([]string, 0, len(req.Filters))
+	for name := range req.Filters {
 		if name == idFilter || name == skip {
 			continue
 		}
+		names = append(names, name)
+	}
+	slices.Sort(names)
+	for _, name := range names {
 		apply, ok := spec.Filters[name]
 		if !ok {
 			return false, BadRequest("unknown filter %q", name)
 		}
-		if err := apply(b, value); err != nil {
+		if err := apply(b, req.Filters[name]); err != nil {
 			return false, err
 		}
 	}

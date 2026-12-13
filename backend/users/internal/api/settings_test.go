@@ -36,7 +36,7 @@ func TestSettingsRefuseWhatTheSiteWouldNotSend(t *testing.T) {
 	if w := call(h, "GET", "/me/prefs", "", session); w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"prefs":null`) {
 		t.Errorf("before any: %d %s", w.Code, w.Body)
 	}
-	for _, bad := range []string{`[1,2]`, `"dark"`, `null`, `{"a":`} {
+	for _, bad := range []string{`[1,2]`, `"dark"`, `null`, `{"a":`, `{"a":"\u0000"}`} {
 		if w := call(h, "PUT", "/me/prefs", bad, session); w.Code != http.StatusBadRequest {
 			t.Errorf("preferences %.20q: %d", bad, w.Code)
 		}
@@ -58,6 +58,8 @@ func TestSettingsRefuseWhatTheSiteWouldNotSend(t *testing.T) {
 		`{"type":"v","name":"x","query":"lang=%zz"}`,
 		`{"type":"x","name":"x","query":"lang=en"}`,
 		`{"type":"v","name":"  ","query":"lang=en"}`,
+		`{"type":"v","name":"a\u0000b","query":"lang=en"}`,
+		`{"type":"v","name":"x","query":"lang=en\u0000"}`,
 		fmt.Sprintf(`{"type":"v","name":"x","query":"search=%s"}`, strings.Repeat("a", maxQuery)),
 	} {
 		if w := call(h, "POST", "/searches", bad, session); w.Code != http.StatusBadRequest {

@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 	"unicode"
+	"unicode/utf8"
 
 	"golang.org/x/crypto/bcrypt"
 )
@@ -114,6 +115,14 @@ func ValidPassword(password string) error {
 
 // ValidEmail is a shape check only; nothing sends mail yet.
 func ValidEmail(email string) error {
+	if len(email) > 254 || !utf8.ValidString(email) {
+		return fmt.Errorf("that does not look like an email address")
+	}
+	for _, r := range email {
+		if unicode.IsSpace(r) || unicode.IsControl(r) {
+			return fmt.Errorf("that does not look like an email address")
+		}
+	}
 	at := strings.IndexByte(email, '@')
 	if at <= 0 || at == len(email)-1 || strings.Count(email, "@") != 1 {
 		return fmt.Errorf("that does not look like an email address")

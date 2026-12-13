@@ -66,3 +66,44 @@ func TestRelationGraphParamValidation(t *testing.T) {
 		}
 	}
 }
+
+func TestRecovering(t *testing.T) {
+	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+
+	t.Run("uncommitted panic returns 500", func(t *testing.T) {
+		h := recovering(log, http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+			panic("boom")
+		}))
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/", nil))
+		if w.Code != http.StatusInternalServerError {
+			t.Fatalf("status = %d, want 500", w.Code)
+		}
+	})
+
+	t.Run("committed response is not corrupted on panic", func(t *testing.T) {
+		h := recovering(log, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write([]byte("partial"))
+			panic("mid-stream")
+		}))
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/", nil))
+		if w.Code != http.StatusOK || w.Body.String() != "partial" {
+			t.Fatalf("status=%d body=%q, want 200 \"partial\"", w.Code, w.Body.String())
+		}
+	})
+
+	t.Run("ErrAbortHandler is re-panicked", func(t *testing.T) {
+		h := recovering(log, http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+			panic(http.ErrAbortHandler)
+		}))
+		defer func() {
+			r := recover()
+			if r != http.ErrAbortHandler {
+				t.Fatalf("recovered %v, want http.ErrAbortHandler", r)
+			}
+		}()
+		h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/", nil))
+	})
+}

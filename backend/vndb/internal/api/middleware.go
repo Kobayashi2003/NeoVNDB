@@ -8,16 +8,27 @@ import (
 )
 
 // recovering turns a panic into a 500 instead of a dropped connection, and
-// keeps the stack in the log where it can be found.
+// keeps the stack in the log where it can be found. http.ErrAbortHandler is
+// re-panicked per net/http convention; if headers were already committed, no
+// second error body is appended.
 func recovering(log *slog.Logger, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		rec, ok := w.(*recorder)
+		if !ok {
+			rec = &recorder{ResponseWriter: w, status: http.StatusOK}
+		}
 		defer func() {
 			if v := recover(); v != nil {
+				if v == http.ErrAbortHandler {
+					panic(v)
+				}
 				log.Error("panic", "path", r.URL.Path, "value", v, "stack", string(debug.Stack()))
-				fail(w, http.StatusInternalServerError, "internal error")
+				if !rec.wrote {
+					fail(rec, http.StatusInternalServerError, "internal error")
+				}
 			}
 		}()
-		next.ServeHTTP(w, r)
+		next.ServeHTTP(rec, r)
 	})
 }
 
@@ -35,11 +46,20 @@ func logging(log *slog.Logger, next http.Handler) http.Handler {
 type recorder struct {
 	http.ResponseWriter
 	status int
+	wrote  bool
 }
 
 func (r *recorder) WriteHeader(status int) {
-	r.status = status
+	if !r.wrote {
+		r.status = status
+		r.wrote = true
+	}
 	r.ResponseWriter.WriteHeader(status)
+}
+
+func (r *recorder) Write(b []byte) (int, error) {
+	r.wrote = true
+	return r.ResponseWriter.Write(b)
 }
 
 // Unwrap lets http.ResponseController reach the underlying ResponseWriter.

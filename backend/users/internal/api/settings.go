@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/kobayashi/neovndb-users/internal/store"
 )
@@ -48,8 +49,12 @@ func (s *Server) setPrefs(w http.ResponseWriter, r *http.Request, userID int32) 
 		fail(w, http.StatusBadRequest, "Could not read preferences.")
 		return
 	}
-	var fields map[string]json.RawMessage
-	if json.Unmarshal(body, &fields) != nil || fields == nil {
+	if !utf8.Valid(body) || bytes.IndexByte(body, 0) >= 0 {
+		fail(w, http.StatusBadRequest, "Preferences contain invalid characters.")
+		return
+	}
+	var fields map[string]any
+	if json.Unmarshal(body, &fields) != nil || fields == nil || hasNullChar(fields) {
 		fail(w, http.StatusBadRequest, "Preferences are a JSON object.")
 		return
 	}
@@ -58,6 +63,28 @@ func (s *Server) setPrefs(w http.ResponseWriter, r *http.Request, userID int32) 
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// hasNullChar reports whether a decoded JSON value contains NUL bytes (\u0000),
+// which PostgreSQL jsonb rejects with SQLSTATE 22P05.
+func hasNullChar(v any) bool {
+	switch x := v.(type) {
+	case string:
+		return strings.IndexByte(x, 0) >= 0
+	case []any:
+		for _, elem := range x {
+			if hasNullChar(elem) {
+				return true
+			}
+		}
+	case map[string]any:
+		for k, val := range x {
+			if strings.IndexByte(k, 0) >= 0 || hasNullChar(val) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // validQuery checks a listing's query as the site would build it: no leading
@@ -71,6 +98,8 @@ func validQuery(q string) error {
 		return fmt.Errorf("a search is at most %d characters", maxQuery)
 	case strings.HasPrefix(q, "?"):
 		return errors.New("a search is the query without its ?")
+	case !utf8.ValidString(q) || strings.IndexByte(q, 0) >= 0:
+		return errors.New("that search has invalid characters")
 	}
 	if _, err := url.ParseQuery(q); err != nil {
 		return errors.New("that is not a query")
@@ -157,6 +186,9 @@ func validSearchName(name string) error {
 	}
 	if len(name) > maxName {
 		return errors.New("that name is too long")
+	}
+	if !utf8.ValidString(name) || strings.IndexByte(name, 0) >= 0 {
+		return errors.New("that name has invalid characters")
 	}
 	return nil
 }

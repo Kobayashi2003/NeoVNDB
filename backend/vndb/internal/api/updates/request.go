@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/kobayashi/neovndb/internal/api/query"
 	"github.com/kobayashi/neovndb/internal/vndb"
@@ -287,7 +288,7 @@ func parseIDList(entity string, raw []string, maxIDs int, required bool) ([]int3
 
 func parseToday(raw string, now time.Time) (int32, error) {
 	if strings.TrimSpace(raw) == "" {
-		y, m, d := now.Date()
+		y, m, d := now.UTC().Date()
 		return int32(y*10000 + int(m)*100 + d), nil
 	}
 	t, err := time.Parse("2006-01-02", strings.TrimSpace(raw))
@@ -327,6 +328,11 @@ func parseLangs(raw string) ([]string, error) {
 	}
 	if len(parts) > maxLangs {
 		return nil, query.BadRequest("at most %d languages may be given", maxLangs)
+	}
+	for _, p := range parts {
+		if !utf8.ValidString(p) || strings.IndexByte(p, 0) >= 0 {
+			return nil, query.BadRequest("invalid language %q", p)
+		}
 	}
 	slices.Sort(parts)
 	return slices.Compact(parts), nil

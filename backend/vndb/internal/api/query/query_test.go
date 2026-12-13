@@ -47,6 +47,10 @@ func TestParseRequestRefuses(t *testing.T) {
 		"limit=0", "limit=51", "limit=x",
 		"f=(olang%3Dja", // unclosed
 		"fields=nosuch",
+		"lang=en%00",  // NUL byte in value
+		"la%00ng=en",  // NUL byte in parameter name
+		"lang=%ff%fe", // invalid UTF-8 in value
+		"fields=%ff",  // invalid UTF-8 in reserved param
 	} {
 		if _, err := parse(q, small); err == nil || !IsClientError(err) {
 			t.Errorf("%s: got %v, want a client error", q, err)

@@ -50,7 +50,11 @@ func TestValidEmail(t *testing.T) {
 			t.Errorf("%q was refused", ok)
 		}
 	}
-	for _, bad := range []string{"", "a", "@b", "a@", "a@b@c"} {
+	for _, bad := range []string{
+		"", "a", "@b", "a@", "a@b@c",
+		"a b@c", "a@b\x00c", "a@b\nc", "\xff@b",
+		strings.Repeat("a", 250) + "@b.com",
+	} {
 		if ValidEmail(bad) == nil {
 			t.Errorf("%q was accepted", bad)
 		}

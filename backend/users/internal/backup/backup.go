@@ -103,9 +103,8 @@ func splitPassword(raw string) (cleaned, password string) {
 			}
 		}
 		if q := u.Query(); q.Has("password") {
-			if password == "" {
-				password = q.Get("password")
-			}
+			// Per libpq precedence, a query-string password overrides userinfo.
+			password = q.Get("password")
 			q.Del("password")
 			u.RawQuery = q.Encode()
 			changed = true

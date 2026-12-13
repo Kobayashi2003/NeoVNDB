@@ -9,6 +9,8 @@ import (
 	"fmt"
 	"net/http"
 	"strconv"
+	"strings"
+	"unicode/utf8"
 )
 
 // Resolver is one entity type: what it can be asked for, and how to answer.
@@ -46,6 +48,16 @@ var reserved = map[string]bool{
 
 func Parse(cat *Catalog, reg Registry, lim Limits, r *http.Request) (*Request, error) {
 	values := r.URL.Query()
+	for name, vs := range values {
+		if !validText(name) {
+			return nil, BadRequest("invalid characters in query")
+		}
+		for _, v := range vs {
+			if !validText(v) {
+				return nil, BadRequest("invalid characters in query")
+			}
+		}
+	}
 	fields, err := ParseFields(cat, reg, lim.MaxFieldDepth, values.Get("fields"))
 	if err != nil {
 		return nil, err
@@ -124,4 +136,10 @@ func BadRequest(format string, args ...any) error {
 func IsClientError(err error) bool {
 	var ce *ClientError
 	return errors.As(err, &ce)
+}
+
+// validText reports whether s is valid UTF-8 free of NUL bytes, which Postgres
+// text columns reject with SQLSTATE 22021.
+func validText(s string) bool {
+	return utf8.ValidString(s) && strings.IndexByte(s, 0) < 0
 }
