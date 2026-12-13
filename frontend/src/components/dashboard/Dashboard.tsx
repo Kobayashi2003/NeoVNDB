@@ -115,10 +115,16 @@ function Board({ waiting }: { waiting: boolean }) {
     [entries, range, today],
   );
   const requested = useMemo(() => scope.slice(0, MAX_IDS).map(e => e.id), [scope]);
-  const { details, answered } = useDetails(requested);
+  const {
+    details,
+    answered,
+    failed: failedDetails,
+    error: detailsError,
+    retry: retryDetails,
+  } = useDetails(requested);
   const picked = useMemo(() => narrow(scope, details, picks), [scope, details, picks]);
   const ids = useMemo(() => picked.slice(0, MAX_IDS).map(e => e.id), [picked]);
-  const { stats, stale } = useStats(ids);
+  const { stats, stale, error: statsError, retry: retryStats } = useStats(ids);
 
   if (error) {
     return (
@@ -155,12 +161,16 @@ function Board({ waiting }: { waiting: boolean }) {
     entries.map(e => details.get(e.id)).filter((d): d is Detail => !!d);
   const came = source === 'rated' ? 'Rated' : 'Added';
   const dates = without('added').map(e => e.at);
-  const counting = stale || ids.some(id => !answered.has(id));
+  const pending = (id: string) => !answered.has(id) && !failedDetails.has(id);
+  const counting = stale || ids.some(pending);
   const requestedSet = new Set(requested);
   const waitingFor = (list: Entry[]) => {
     const asked = list.filter(e => requestedSet.has(e.id));
-    return asked.length > 0 && asked.every(e => !answered.has(e.id));
+    return (
+      asked.length > 0 && asked.some(e => pending(e.id)) && asked.every(e => !answered.has(e.id))
+    );
   };
+  const emptyStats = statsError || ids.length === 0;
   const released = without('released');
   const lengths = without('length');
   const langs = without('olang');
@@ -238,6 +248,28 @@ function Board({ waiting }: { waiting: boolean }) {
           onClear={setPicks}
         />
       </StickyBar>
+
+      {(detailsError || statsError) && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-red-500/25 bg-red-500/[0.04] px-4 py-2.5 text-xs text-red-300"
+        >
+          <span className="flex items-center gap-2">
+            <TriangleAlert className="h-3.5 w-3.5 shrink-0 text-red-400" aria-hidden />
+            Some dashboard data could not be loaded.
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              if (detailsError) retryDetails();
+              if (statsError) retryStats();
+            }}
+            className="rounded-full bg-white/10 px-3 py-1 font-medium text-white transition-colors hover:bg-white/20"
+          >
+            Try again
+          </button>
+        </div>
+      )}
 
       {/* From xl the titles are a column beside the charts, pinned under the
           bar and scrolling on their own; below, they follow the charts. */}
@@ -317,15 +349,27 @@ function Board({ waiting }: { waiting: boolean }) {
             aria-busy={counting}
             className={cn(PAIR, 'transition-opacity', counting && 'opacity-60')}
           >
-            <TallyBlock title="Developers" tallies={stats?.developers} original={original} />
-            <TallyBlock title="Publishers" tallies={stats?.publishers} original={original} />
+            <TallyBlock
+              title="Developers"
+              tallies={stats?.developers ?? (emptyStats ? [] : undefined)}
+              original={original}
+            />
+            <TallyBlock
+              title="Publishers"
+              tallies={stats?.publishers ?? (emptyStats ? [] : undefined)}
+              original={original}
+            />
           </div>
           <div
             aria-busy={counting}
             className={cn(PAIR, 'transition-opacity', counting && 'opacity-60')}
           >
-            <StaffBlock staff={stats?.staff} original={original} />
-            <TagsBlock tags={stats?.tags} original={original} sexual={sexual === 'explicit'} />
+            <StaffBlock staff={stats?.staff ?? (emptyStats ? {} : undefined)} original={original} />
+            <TagsBlock
+              tags={stats?.tags ?? (emptyStats ? {} : undefined)}
+              original={original}
+              sexual={sexual === 'explicit'}
+            />
           </div>
         </div>
 
@@ -491,55 +535,106 @@ function useHeight(el: HTMLElement | null): number {
 }
 
 /** Titles fetched for the ids in scope, a chunk at a time, kept across changes
- *  of scope so going back to one costs nothing. */
-function useDetails(ids: string[]): { details: Map<string, Detail>; answered: Set<string> } {
+ *  of scope so going back to one costs nothing. Failed chunks are recorded so
+ *  charts stop spinning and can be retried on demand. */
+function useDetails(ids: string[]): {
+  details: Map<string, Detail>;
+  answered: Set<string>;
+  failed: Set<string>;
+  error: boolean;
+  retry: () => void;
+} {
   // What came back, and what was asked and answered: an id the read API does
   // not return (held back in all-ages mode, or gone from vndb) is answered
   // too, and nothing is still being counted for it.
   const [known, setKnown] = useState(() => ({
     details: new Map<string, Detail>(),
     answered: new Set<string>(),
+    failed: new Set<string>(),
   }));
+  const [attempt, setAttempt] = useState(0);
   const asked = useRef(new Set<string>());
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   useEffect(() => {
     const missing = ids.filter(id => !asked.current.has(id));
     for (const id of missing) asked.current.add(id);
     for (let i = 0; i < missing.length; i += CHUNK) {
       const chunk = missing.slice(i, i + CHUNK);
       list<Detail>('vn', { fields: FIELDS, filters: { id: chunk.join(',') } }).then(
-        page =>
+        page => {
+          if (!mounted.current) return;
           setKnown(now => {
             const details = new Map(now.details);
             for (const row of page.results) details.set(row.id, row);
-            return { details, answered: new Set([...now.answered, ...chunk]) };
-          }),
+            const failed = new Set(now.failed);
+            for (const id of chunk) failed.delete(id);
+            return { details, answered: new Set([...now.answered, ...chunk]), failed };
+          });
+        },
         () => {
           for (const id of chunk) asked.current.delete(id);
+          if (!mounted.current) return;
+          setKnown(now => ({ ...now, failed: new Set([...now.failed, ...chunk]) }));
         },
       );
     }
-  }, [ids]);
-  return known;
+  }, [ids, attempt]);
+  const retry = () => {
+    setKnown(now => (now.failed.size ? { ...now, failed: new Set() } : now));
+    setAttempt(n => n + 1);
+  };
+  return {
+    details: known.details,
+    answered: known.answered,
+    failed: known.failed,
+    error: ids.some(id => known.failed.has(id)),
+    retry,
+  };
 }
 
 /** What the titles in scope have in common; the last answer stays up, marked
- *  stale, while the next is asked for. */
-function useStats(ids: string[]): { stats: VNStats | null; stale: boolean } {
+ *  stale, while the next is asked for. A failure settles `stale` and surfaces
+ *  an error with retry rather than stranding rankings on skeletons. */
+function useStats(ids: string[]): {
+  stats: VNStats | null;
+  stale: boolean;
+  error: boolean;
+  retry: () => void;
+} {
   const key = ids.join(',');
-  const [held, setHeld] = useState<{ key: string; stats: VNStats } | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const [held, setHeld] = useState<{
+    key: string;
+    attempt: number;
+    stats: VNStats | null;
+    error: boolean;
+  } | null>(null);
   useEffect(() => {
     if (!key) return;
     let live = true;
     vnStats(key.split(','), 10).then(
-      stats => live && setHeld({ key, stats }),
-      () => {},
+      stats => live && setHeld({ key, attempt, stats, error: false }),
+      () => live && setHeld(now => ({ key, attempt, stats: now?.stats ?? null, error: true })),
     );
     return () => {
       live = false;
     };
-  }, [key]);
-  if (!key) return { stats: null, stale: false };
-  return { stats: held?.stats ?? null, stale: held?.key !== key };
+  }, [key, attempt]);
+  const retry = () => setAttempt(n => n + 1);
+  if (!key) return { stats: null, stale: false, error: false, retry };
+  const settled = held?.key === key && held?.attempt === attempt;
+  return {
+    stats: held?.stats ?? null,
+    stale: !settled,
+    error: settled ? held.error : false,
+    retry,
+  };
 }
 
 /** The picks in force, each a chip that drops it, and how many titles they

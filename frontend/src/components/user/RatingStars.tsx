@@ -2,7 +2,7 @@
  *  not one star). Per item rather than per list; hidden when signed out. */
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Star } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { clearRating, errorText, rating as readRating, setRating } from '@/lib/user';
@@ -14,43 +14,82 @@ export function RatingStars({ id }: { id: string }) {
   const session = useSession();
   const signedIn = session.status === 'in';
 
-  const [mine, setMine] = useState<number | null>(null);
+  // Keyed by `id` so switching items drops stale state immediately without
+  // synchronous setState inside an effect.
+  const [state, setState] = useState<{
+    id: string;
+    mine: number | null;
+    trouble: string | null;
+  }>({ id, mine: null, trouble: null });
   const [hover, setHover] = useState(0);
-  const [trouble, setTrouble] = useState<string | null>(null);
+
+  const mine = state.id === id ? state.mine : null;
+  const trouble = state.id === id ? state.trouble : null;
+
+  // Monotonic sequence gates stale initial reads and error rollbacks; `chain`
+  // serialises server writes so rapid clicks always land in click order.
+  const seq = useRef(0);
+  const epoch = useRef(0);
+  const chain = useRef(Promise.resolve());
+  const latest = useRef<{ id: string; value: number | null }>({ id, value: null });
+  const committed = useRef<{ id: string; value: number | null }>({ id, value: null });
+  const mounted = useRef(true);
 
   useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    const base = ++seq.current;
+    const itemEpoch = ++epoch.current;
+    latest.current = { id, value: null };
+    committed.current = { id, value: null };
     if (!signedIn) return;
-    let live = true;
     readRating(id).then(
       got => {
-        if (live) setMine(got);
+        if (!mounted.current || epoch.current !== itemEpoch) return;
+        committed.current = { id, value: got };
+        if (seq.current === base) {
+          latest.current = { id, value: got };
+          setState({ id, mine: got, trouble: null });
+        }
       },
       () => {
         // Not worth saying anything for: the stars simply start empty, and
         // trying to set one will say so out loud if it is still broken.
       },
     );
-    return () => {
-      live = false;
-    };
   }, [signedIn, id]);
 
   if (!signedIn) return null;
 
-  async function choose(star: number) {
-    const before = mine;
-    const next = star === mine ? null : star;
+  function choose(star: number) {
+    const current = latest.current.id === id ? latest.current.value : null;
+    const next = star === current ? null : star;
+    const callSeq = ++seq.current;
+    const itemEpoch = epoch.current;
+    latest.current = { id, value: next };
     // Moved first: a star that waits for a round trip before lighting reads as
     // one that did not register the click.
-    setMine(next);
-    setTrouble(null);
-    try {
-      if (next === null) await clearRating(id);
-      else await setRating(id, next);
-    } catch (err) {
-      setMine(before);
-      setTrouble(errorText(err));
-    }
+    setState({ id, mine: next, trouble: null });
+
+    chain.current = chain.current.then(async () => {
+      try {
+        if (next === null) await clearRating(id);
+        else await setRating(id, next);
+        if (epoch.current === itemEpoch) {
+          committed.current = { id, value: next };
+        }
+      } catch (err) {
+        if (!mounted.current || seq.current !== callSeq || epoch.current !== itemEpoch) return;
+        const rollback = committed.current.id === id ? committed.current.value : null;
+        latest.current = { id, value: rollback };
+        setState({ id, mine: rollback, trouble: errorText(err) });
+      }
+    });
   }
 
   const lit = hover || mine || 0;

@@ -95,6 +95,31 @@ describe('AuthForm', () => {
     expect(screen.getByText(/2 to 32 characters/)).toBeInTheDocument();
     expect(screen.getByLabelText(/^Email/)).not.toBeRequired();
   });
+
+  it('ignores rapid double submits while a sign-in request is still in flight', async () => {
+    let resolveLogin!: () => void;
+    let loginCalls = 0;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string | URL | Request) => {
+        const path = new URL(String(input), 'http://x').pathname;
+        if (path === '/userserve/session') return new Response('{"user":null}', { status: 200 });
+        loginCalls++;
+        await new Promise<void>(r => {
+          resolveLogin = r;
+        });
+        return new Response(JSON.stringify({ id: 1, username: 'reader' }), { status: 200 });
+      }),
+    );
+    render(<AuthForm mode="login" />);
+    await userEvent.type(screen.getByLabelText('Username'), 'reader');
+    const password = screen.getByLabelText('Password');
+    await userEvent.type(password, 'test-only-value');
+    // Two rapid Enter presses before the first request resolves.
+    await userEvent.keyboard('{Enter}{Enter}');
+    expect(loginCalls).toBe(1);
+    resolveLogin();
+  });
 });
 
 describe('ViewMenu', () => {

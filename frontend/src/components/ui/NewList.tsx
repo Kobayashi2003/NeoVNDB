@@ -3,7 +3,7 @@
  *  naming something else the same way (a search). */
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Check, Loader2, Plus, X } from 'lucide-react';
 import { field as fieldStyle } from '@/components/ui/Field';
 import { MenuDivider, menuItem } from '@/components/ui/Menu';
@@ -27,13 +27,16 @@ export function NewList({
 }) {
   const [naming, setNaming] = useState(false);
   const [busy, setBusy] = useState(false);
+  const busyRef = useRef(false);
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (busyRef.current) return;
     const form = e.currentTarget;
     const name = String(new FormData(form).get('name') ?? '').trim();
     if (!name) return;
 
+    busyRef.current = true;
     setBusy(true);
     onError(null);
     try {
@@ -42,8 +45,10 @@ export function NewList({
       setNaming(false);
     } catch (err) {
       onError(errorText(err));
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
     }
-    setBusy(false);
   }
 
   if (!naming) {

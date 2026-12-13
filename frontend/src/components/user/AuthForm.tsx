@@ -3,7 +3,7 @@
  *  wrong). */
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import Link from 'next/link';
 import { errorText, RULES } from '@/lib/user';
 import { useNavigate } from '@/hooks/useNavigate';
@@ -35,12 +35,15 @@ export function AuthForm({ mode, next }: { mode: 'login' | 'register'; next?: st
   const router = useNavigate();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const busyRef = useRef(false);
 
   const registering = mode === 'register';
   const carry = safe(next);
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (busyRef.current) return;
+    busyRef.current = true;
     const form = new FormData(e.currentTarget);
     const username = String(form.get('username') ?? '');
     const password = String(form.get('password') ?? '');
@@ -58,6 +61,7 @@ export function AuthForm({ mode, next }: { mode: 'login' | 'register'; next?: st
       router.push(carry ?? '/');
     } catch (err) {
       setError(errorText(err));
+      busyRef.current = false;
       setBusy(false);
     }
   }

@@ -2,7 +2,7 @@
  *  reader), so it starts in an "unknown" state rather than signed out. */
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { UserRound } from 'lucide-react';
 import { errorText, RULES } from '@/lib/user';
 import { useNavigate } from '@/hooks/useNavigate';
@@ -78,9 +78,12 @@ function PasswordForm() {
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
   const [busy, setBusy] = useState(false);
+  const busyRef = useRef(false);
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (busyRef.current) return;
+    busyRef.current = true;
     const form = e.currentTarget;
     const data = new FormData(form);
 
@@ -93,8 +96,10 @@ function PasswordForm() {
       setDone(true);
     } catch (err) {
       setError(errorText(err));
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
     }
-    setBusy(false);
   }
 
   return (
@@ -152,6 +157,7 @@ function DeleteForm() {
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const busyRef = useRef(false);
 
   if (!open) {
     return (
@@ -167,6 +173,8 @@ function DeleteForm() {
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (busyRef.current) return;
+    busyRef.current = true;
     setBusy(true);
     setError(null);
     try {
@@ -174,6 +182,7 @@ function DeleteForm() {
       router.push('/');
     } catch (err) {
       setError(errorText(err));
+      busyRef.current = false;
       setBusy(false);
     }
   }

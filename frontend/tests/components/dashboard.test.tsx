@@ -1,9 +1,10 @@
 /** @vitest-environment jsdom */
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, onTestFinished, vi } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { Block, Plot } from '@/components/dashboard/Block';
 import { Columns, type Column } from '@/components/dashboard/Columns';
+import { Dashboard } from '@/components/dashboard/Dashboard';
 import { Grow } from '@/components/dashboard/Grow';
 import { Ranking, share } from '@/components/dashboard/Ranking';
 import { Calendar } from '@/components/dashboard/Calendar';
@@ -193,5 +194,87 @@ describe('bars and swaps', () => {
     expect(screen.getByText('b')).toBe(first);
     rerender(<Plot view="calendar">c</Plot>);
     expect(screen.getByText('c')).not.toBe(first);
+  });
+});
+
+describe('Dashboard partial failure recovery', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('surfaces an alert with retry when stats fail instead of stranding skeletons', async () => {
+    let failStats = true;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string | URL | Request) => {
+        const path = new URL(String(input), 'http://x').pathname;
+        if (path === '/userserve/session') {
+          return Response.json({
+            user: { id: 1, username: 'reader', email: null, is_admin: false, created_at: '' },
+          });
+        }
+        if (path === '/userserve/collections') {
+          return Response.json({
+            results: [{ id: 1, type: 'v', name: 'Played', count: 1, created_at: '' }],
+          });
+        }
+        if (path === '/userserve/collections/1/items') {
+          return Response.json({
+            items: [{ id: 'v17', marked_at: '2026-01-01T00:00:00Z', rating: 5 }],
+            count: 1,
+          });
+        }
+        if (path === '/userserve/ratings/items') {
+          return Response.json({ items: [], count: 0 });
+        }
+        if (path === '/vndbserve/vn') {
+          return Response.json({
+            results: [
+              {
+                id: 'v17',
+                title: 'Ever17',
+                alttitle: null,
+                released: '2002-08-29',
+                length: 4,
+                olang: 'ja',
+                rating: 85,
+                votecount: 1000,
+                image: null,
+              },
+            ],
+            count: 1,
+            more: false,
+          });
+        }
+        if (path === '/vndbserve/stats/vn') {
+          if (failStats) return Response.json({ error: 'down' }, { status: 503 });
+          return Response.json({
+            developers: [{ id: 'p1', name: 'KID', original: null, count: 1 }],
+            publishers: [],
+            staff: {},
+            tags: {},
+          });
+        }
+        if (path === '/vndbserve/recommend/vn') {
+          return Response.json({ results: [] });
+        }
+        return Response.json({}, { status: 404 });
+      }),
+    );
+
+    render(<Dashboard />);
+
+    expect(await screen.findByText('Some dashboard data could not be loaded.')).toBeVisible();
+    const retry = screen.getByRole('button', { name: 'Try again' });
+
+    failStats = false;
+    await userEvent.click(retry);
+
+    await waitFor(() =>
+      expect(
+        screen.queryByText('Some dashboard data could not be loaded.'),
+      ).not.toBeInTheDocument(),
+    );
+    expect(await screen.findByRole('link', { name: /KID/ })).toBeVisible();
   });
 });

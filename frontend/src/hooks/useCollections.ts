@@ -51,10 +51,11 @@ export function refreshCollections(): Promise<void> {
     dirty = true;
     if (!next) {
       const asked = era;
-      next = asking.then(() => {
-        next = null;
+      const queued: Promise<void> = asking.then(() => {
+        if (next === queued) next = null;
         if (dirty && era === asked) return refreshCollections();
       });
+      next = queued;
     }
     return next;
   }

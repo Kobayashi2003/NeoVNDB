@@ -42,10 +42,25 @@ describe('BBCode', () => {
   });
 
   it('links only to web addresses', () => {
-    for (const href of ['javascript:alert(1)', 'data:text/html,x', ' javascript:x']) {
-      expect(html(`[url=${href}]x[/url]`)).not.toContain('href=');
+    for (const href of [
+      'javascript:alert(1)',
+      'data:text/html,x',
+      ' javascript:x',
+      '//evil.example',
+      '/\\evil.example',
+      '/\t/evil.example',
+      'https://evil.example\n/x',
+    ]) {
+      expect(html(`[url=${href}]x[/url]`), href).not.toContain('href=');
     }
     expect(html('[url=/v17]x[/url]')).toContain('href="/v17"');
+  });
+
+  it('caps alternating nested tags so pathological markup never blows the stack', () => {
+    const deep = '[quote][b]'.repeat(60) + 'core' + '[/b][/quote]'.repeat(60);
+    const out = html(deep);
+    expect(out).toContain('core');
+    expect((out.match(/<blockquote/g) ?? []).length).toBeLessThanOrEqual(16);
   });
 
   // c3659's description, which showed its [url] as written.

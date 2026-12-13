@@ -28,7 +28,6 @@ import {
   estimateChunkHeight,
   findLandingElement,
   gridColsFor,
-  isColumnScroller,
   measureRenderedChunks,
   scrollByDelta,
   scrollMetrics,

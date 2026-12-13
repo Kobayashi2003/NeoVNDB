@@ -115,24 +115,25 @@ export async function layoutGraph(
     handle.pending.add(reject);
   });
 
+  const layoutReq = handle.elk.layout({
+    id: 'graph',
+    layoutOptions: layer ? { ...OPTIONS, 'elk.partitioning.activate': 'true' } : OPTIONS,
+    children: nodes.map(n => ({
+      id: n.id,
+      width: card.w,
+      height: card.h,
+      ...(layer && {
+        layoutOptions: { 'elk.partitioning.partition': String(layer.get(n.id) ?? 0) },
+      }),
+    })),
+    edges: edges.map(e => ({ id: edgeKey(e), sources: [e.from], targets: [e.to] })),
+  });
+  // Silence late rejections if `aborted` wins the race first.
+  layoutReq.catch(() => {});
+
   let laid: ElkNode;
   try {
-    laid = await Promise.race([
-      handle.elk.layout({
-        id: 'graph',
-        layoutOptions: layer ? { ...OPTIONS, 'elk.partitioning.activate': 'true' } : OPTIONS,
-        children: nodes.map(n => ({
-          id: n.id,
-          width: card.w,
-          height: card.h,
-          ...(layer && {
-            layoutOptions: { 'elk.partitioning.partition': String(layer.get(n.id) ?? 0) },
-          }),
-        })),
-        edges: edges.map(e => ({ id: edgeKey(e), sources: [e.from], targets: [e.to] })),
-      }),
-      aborted,
-    ]);
+    laid = await Promise.race([layoutReq, aborted]);
   } catch (err) {
     if (abortLayout) handle.pending.delete(abortLayout);
     resetElk(handle, err instanceof Error ? err : new Error(String(err)));

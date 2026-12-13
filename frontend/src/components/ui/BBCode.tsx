@@ -24,9 +24,15 @@ const TOKEN = new RegExp(
   'gi',
 );
 
-/** Web addresses and paths on this site; anything else (javascript:, data:)
+/** Web addresses and paths on this site; anything else (javascript:, data:,
+ *  protocol-relative // or /\, or ASCII control characters browsers strip)
  *  stays as its label. */
-const LINKABLE = /^(https?:\/\/|\/(?!\/))/i;
+const LINKABLE = /^(https?:\/\/|\/(?![/\\]))/i;
+const CONTROL = /[\u0000-\u001f\u007f]/;
+
+/** Caps alternating nested tags like [quote][b]... so pathological descriptions
+ *  cannot exhaust the call stack. */
+const MAX_DEPTH = 16;
 
 const EMPHASIS: Record<string, string> = {
   b: 'font-semibold',
@@ -43,7 +49,8 @@ export function BBCode({ text }: { text: string }) {
 
 /** Nested markup renders inline, inside its parent's element. `linked` false
  *  renders links as their label, for a hidden spoiler (a button). */
-function render(text: string, linked = true): React.ReactNode[] {
+function render(text: string, linked = true, depth = 0): React.ReactNode[] {
+  if (depth >= MAX_DEPTH) return [text];
   const out: React.ReactNode[] = [];
   let last = 0;
 
@@ -64,17 +71,17 @@ function render(text: string, linked = true): React.ReactNode[] {
     } else if (quote !== undefined) {
       out.push(
         <blockquote key={key} className="my-2 border-l-2 border-accent/40 pl-3 text-muted">
-          {render(quote, linked)}
+          {render(quote, linked, depth + 1)}
         </blockquote>,
       );
     } else if (spoiler !== undefined) {
       out.push(
-        <Spoiler key={key} covered={render(spoiler, false)}>
-          {render(spoiler, linked)}
+        <Spoiler key={key} covered={render(spoiler, false, depth + 1)}>
+          {render(spoiler, linked, depth + 1)}
         </Spoiler>,
       );
-    } else if (href !== undefined && (!linked || !LINKABLE.test(href))) {
-      out.push(<Fragment key={key}>{render(label, linked)}</Fragment>);
+    } else if (href !== undefined && (!linked || !LINKABLE.test(href) || CONTROL.test(href))) {
+      out.push(<Fragment key={key}>{render(label, linked, depth + 1)}</Fragment>);
     } else if (href !== undefined) {
       out.push(
         <a
@@ -89,7 +96,7 @@ function render(text: string, linked = true): React.ReactNode[] {
     } else if (tag !== undefined) {
       out.push(
         <span key={key} className={EMPHASIS[tag.toLowerCase()]}>
-          {render(emphasised, linked)}
+          {render(emphasised, linked, depth + 1)}
         </span>,
       );
     } else if (id !== undefined && (!linked || id[0] !== id[0].toLowerCase())) {

@@ -281,6 +281,60 @@ describe('RatingStars', () => {
       ),
     );
   });
+
+  it('serialises rapid clicks and ignores a slow initial read after clicking', async () => {
+    let finishRead!: (rating: number | null) => void;
+    const writes: Array<{ rating: number; resolve: () => void }> = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+        const url = new URL(String(input), 'http://x');
+        if (url.pathname === '/userserve/session') {
+          return new Response(JSON.stringify({ user: { id: 1, username: 'reader' } }));
+        }
+        if ((init?.method ?? 'GET') === 'GET' && url.pathname === '/userserve/ratings/v18') {
+          const rating = await new Promise<number | null>(r => {
+            finishRead = r;
+          });
+          return new Response(JSON.stringify({ rating }));
+        }
+        if (init?.method === 'PUT' && url.pathname === '/userserve/ratings/v18') {
+          const { rating } = JSON.parse(String(init.body)) as { rating: number };
+          await new Promise<void>(r => {
+            writes.push({ rating, resolve: r });
+          });
+          return new Response(null, { status: 204 });
+        }
+        return new Response(null, { status: 404 });
+      }),
+    );
+
+    render(<RatingStars id="v18" />);
+    const star5 = await screen.findByRole('button', { name: 'Rate 5 of 5' });
+    const star2 = screen.getByRole('button', { name: 'Rate 2 of 5' });
+
+    // User clicks 5 then 2 before either the initial read or the first PUT finishes.
+    await userEvent.click(star5);
+    await userEvent.click(star2);
+
+    // Only the first PUT has been dispatched; the second waits in the serialised chain.
+    expect(writes.map(w => w.rating)).toEqual([5]);
+
+    // Slow initial read arrives late with 4; must NOT overwrite the user's click (2).
+    finishRead(4);
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Clear your rating' })).toBeInTheDocument();
+    });
+    expect(screen.getByRole('button', { name: 'Rate 3 of 5' })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
+
+    // Finish first PUT -> second PUT dispatches in order.
+    writes[0].resolve();
+    await waitFor(() => expect(writes.map(w => w.rating)).toEqual([5, 2]));
+    writes[1].resolve();
+  });
 });
 
 describe('SexLine', () => {

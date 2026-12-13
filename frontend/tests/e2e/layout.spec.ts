@@ -174,14 +174,19 @@ test('the selection bar never sits on the page links', async ({ page, user }) =>
     const button = page.getByRole('button', { name: 'Back to the top' });
     if (width >= 1024) continue;
     await expect(button).toBeVisible();
-    const toTop = (await button.boundingBox())!;
-    const bar = (await page
+    const barEl = page
       .getByRole('button', { name: 'Done selecting' })
-      .locator('xpath=ancestor::div[contains(@class, "rounded-2xl")][1]')
-      .boundingBox())!;
-    expect(toTop.y + toTop.height, `the button clears the bar at ${width}px`).toBeLessThanOrEqual(
-      bar.y,
-    );
+      .locator('xpath=ancestor::div[contains(@class, "rounded-2xl")][1]');
+    // Wait for ToTop's 200ms bottom/translate transition to settle above the bar.
+    await expect
+      .poll(
+        async () => {
+          const [toTop, bar] = await Promise.all([button.boundingBox(), barEl.boundingBox()]);
+          return toTop && bar ? toTop.y + toTop.height - bar.y : Number.POSITIVE_INFINITY;
+        },
+        { message: `the button clears the bar at ${width}px` },
+      )
+      .toBeLessThanOrEqual(0);
   }
 });
 

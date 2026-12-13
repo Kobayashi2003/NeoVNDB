@@ -2,7 +2,7 @@
  *  can go on it). Renaming and deleting happen here. */
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import Link from 'next/link';
 import { Check, ListChecks, Pencil, Plus, Rss, Trash2, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -112,12 +112,17 @@ function Shelf({
   onAdd: () => void;
 }) {
   const [naming, setNaming] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const busyRef = useRef(false);
 
   async function create(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (busyRef.current) return;
     const form = e.currentTarget;
     const name = String(new FormData(form).get('name') ?? '').trim();
     if (!name) return;
+    busyRef.current = true;
+    setBusy(true);
     onError(null);
     try {
       await createCollection(type, name);
@@ -126,6 +131,9 @@ function Shelf({
       setNaming(false);
     } catch (err) {
       onError(errorText(err));
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
     }
   }
 
@@ -164,7 +172,11 @@ function Shelf({
             aria-label={`New ${LIST[type].label} list`}
             className={field({ size: 'sm', className: 'min-w-0 flex-1 px-3' })}
           />
-          <button type="submit" className={actionButton({ tone: 'primary' })}>
+          <button
+            type="submit"
+            disabled={busy}
+            className={actionButton({ tone: 'primary', className: 'disabled:opacity-60' })}
+          >
             Create
           </button>
         </form>
@@ -196,14 +208,19 @@ function Row({
 }) {
   const [editing, setEditing] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const busyRef = useRef(false);
 
   async function rename(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (busyRef.current) return;
     const name = String(new FormData(e.currentTarget).get('name') ?? '').trim();
     if (!name || name === list.name) {
       setEditing(false);
       return;
     }
+    busyRef.current = true;
+    setBusy(true);
     onError(null);
     try {
       await renameCollection(list.id, name);
@@ -211,10 +228,16 @@ function Row({
       setEditing(false);
     } catch (err) {
       onError(errorText(err));
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
     }
   }
 
   async function remove() {
+    if (busyRef.current) return;
+    busyRef.current = true;
+    setBusy(true);
     onError(null);
     try {
       await deleteCollection(list.id);
@@ -222,6 +245,9 @@ function Row({
     } catch (err) {
       onError(errorText(err));
       setConfirming(false);
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
     }
   }
 
@@ -240,7 +266,7 @@ function Row({
             aria-label="List name"
             className={field({ size: 'sm', className: 'min-w-0 flex-1 rounded px-2 py-1' })}
           />
-          <IconButton type="submit" label="Save name" tone="accent">
+          <IconButton type="submit" label="Save name" tone="accent" disabled={busy}>
             <Check className="h-3.5 w-3.5" aria-hidden />
           </IconButton>
           <IconButton label="Cancel" onClick={() => setEditing(false)}>
@@ -266,7 +292,7 @@ function Row({
         // the question should be answerable where it was asked.
         <>
           <span className="shrink-0 text-xs text-muted">Delete?</span>
-          <IconButton label="Yes, delete this list" tone="danger" onClick={remove}>
+          <IconButton label="Yes, delete this list" tone="danger" disabled={busy} onClick={remove}>
             <Check className="h-3.5 w-3.5" aria-hidden />
           </IconButton>
           <IconButton label="Keep it" onClick={() => setConfirming(false)}>
@@ -301,23 +327,26 @@ function IconButton({
   label,
   tone,
   type = 'button',
+  disabled,
   onClick,
   children,
 }: {
   label: string;
   tone?: 'accent' | 'danger';
   type?: 'button' | 'submit';
+  disabled?: boolean;
   onClick?: () => void;
   children: React.ReactNode;
 }) {
   return (
     <button
       type={type}
+      disabled={disabled}
       onClick={onClick}
       aria-label={label}
       title={label}
       className={cn(
-        'shrink-0 rounded p-1 transition-colors hover:bg-white/10',
+        'shrink-0 rounded p-1 transition-colors hover:bg-white/10 disabled:opacity-40',
         tone === 'accent' && 'text-accent',
         tone === 'danger' && 'text-red-400',
         !tone && 'text-muted hover:text-white',
