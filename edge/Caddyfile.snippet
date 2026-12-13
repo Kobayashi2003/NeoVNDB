@@ -19,8 +19,8 @@
 #   }
 #
 # Under /imgserve it must go inside a `route` (Caddy orders directives by kind,
-# so file_server would answer first), Cache-Control must become private, and
-# server-rendered pages would need to forward the cookie (lib/api.ts doesn't).
+# so file_server would answer first), and Cache-Control must become private
+# (lib/api.ts already forwards the session cookie on SSR for all-ages mode).
 #
 # Rules:
 #   - No matcher-less top-level `handle`: it would swallow other projects'
