@@ -34,6 +34,30 @@ export const PREFS_COOKIE = 'neovndb.prefs';
 /** Written on every change only so other tabs hear of it: cookies fire no event. */
 export const PREFS_STORAGE = 'neovndb:prefs';
 
+/** Device-local opt-out for account preference sync (`'off'` disables sync on
+ *  this browser without affecting other devices; absent or `'on'` syncs). */
+export const PREFS_SYNC_STORAGE = 'neovndb:prefs-sync';
+
+export const PREF_KEYS = [
+  'original',
+  'sexual',
+  'violence',
+  'spoiler',
+  'graphCovers',
+  'graphYears',
+  'graphOverview',
+] as const satisfies readonly (keyof Prefs)[];
+
+/** True when two preference sets hold the same value for every field. */
+export function prefsEqual(a: Prefs, b: Prefs): boolean {
+  return PREF_KEYS.every(key => a[key] === b[key]);
+}
+
+/** Keys whose value differs between two preference sets, in stable display order. */
+export function prefsDiffKeys(a: Prefs, b: Prefs): (keyof Prefs)[] {
+  return PREF_KEYS.filter(key => a[key] !== b[key]);
+}
+
 function pick<T extends string>(value: unknown, allowed: readonly T[], fallback: T): T {
   return allowed.includes(value as T) ? (value as T) : fallback;
 }

@@ -6,14 +6,13 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
 import {
-  KeyRound,
   LayoutDashboard,
   ListChecks,
   LogOut,
   MonitorSmartphone,
   Rss,
+  Settings,
   Star,
   Wrench,
 } from 'lucide-react';
@@ -71,8 +70,6 @@ function SignInLink() {
 
 function SignedIn() {
   const session = useSession();
-  const router = useNavigate();
-  const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [trouble, setTrouble] = useState<string | null>(null);
   const { box, panel } = useMenu(open, o => {
@@ -95,9 +92,6 @@ function SignedIn() {
       session.forget();
     }
     setOpen(false);
-    // Every other page is still worth reading signed out. This one is about
-    // an account the reader no longer has here.
-    if (pathname === '/account') router.push('/');
   }
 
   return (
@@ -150,10 +144,10 @@ function SignedIn() {
             </Link>
           )}
           <MenuDivider />
-          {/* The account's own business, with leaving it. */}
-          <Link href="/account" onClick={() => setOpen(false)} className={menuItem()}>
-            <KeyRound className="icon-text h-3.5 w-3.5 shrink-0 text-muted" aria-hidden />
-            Change password
+          {/* Account settings and leaving the session. */}
+          <Link href="/settings" onClick={() => setOpen(false)} className={menuItem()}>
+            <Settings className="icon-text h-3.5 w-3.5 shrink-0 text-muted" aria-hidden />
+            Settings
           </Link>
           <button type="button" onClick={() => leave(false)} className={menuItem()}>
             <LogOut className="icon-text h-3.5 w-3.5 shrink-0 text-muted" aria-hidden />

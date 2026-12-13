@@ -4,42 +4,28 @@
 'use client';
 
 import { useState } from 'react';
-import { Eye, EyeOff, Flame, Keyboard, Languages, ShieldCheck, Swords } from 'lucide-react';
+import Link from 'next/link';
+import {
+  Eye,
+  EyeOff,
+  Flame,
+  Keyboard,
+  Languages,
+  Settings,
+  ShieldCheck,
+  Swords,
+} from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { usePrefsSync } from '@/hooks/accountPrefs';
 import { usePrefs } from '@/hooks/usePrefs';
+import { useSession } from '@/hooks/useSession';
 import { useViewer } from '@/hooks/useViewer';
 import { useMenu } from '@/hooks/useMenu';
-import { Segmented, type Option } from '@/components/ui/Segmented';
-import type { SexualLevel, SpoilerLevel, ViolenceLevel } from '@/lib/content';
+import { Segmented } from '@/components/ui/Segmented';
+import type { SpoilerLevel } from '@/lib/content';
+import { SEXUAL_OPTIONS, SPOILER_OPTIONS, VIOLENCE_OPTIONS } from '@/lib/prefOptions';
 import { MenuDivider, MenuLabel, MenuMark, MenuPanel, menuItem } from '@/components/ui/Menu';
 import { SHOW_SHORTCUTS } from './Shortcuts';
-
-/** The two scales. Their colours climb with them, so a raised one is
- *  recognisable without reading the word. */
-const SEXUAL: Option<SexualLevel>[] = [
-  { value: 'safe', label: 'Safe' },
-  {
-    value: 'suggestive',
-    label: 'Suggestive',
-    short: 'Sugg',
-    activeClass: 'bg-yellow-500/80 text-black',
-  },
-  { value: 'explicit', label: 'Explicit', short: 'Expl', activeClass: 'bg-red-500/80 text-white' },
-];
-
-const VIOLENCE: Option<ViolenceLevel>[] = [
-  { value: 'tame', label: 'Tame' },
-  { value: 'violent', label: 'Violent', short: 'Viol', activeClass: 'bg-orange-500/80 text-black' },
-  { value: 'brutal', label: 'Brutal', short: 'Brut', activeClass: 'bg-red-800/80 text-white' },
-];
-
-/** Written as strings because that is what a row of options is keyed by; the
- *  level itself is a number, and the two are one step apart. */
-const SPOILERS: Option<string>[] = [
-  { value: '0', label: 'None' },
-  { value: '1', label: 'Minor', activeClass: 'bg-yellow-500/80 text-black' },
-  { value: '2', label: 'All', activeClass: 'bg-orange-500/80 text-black' },
-];
 
 export function ViewMenu() {
   const p = usePrefs();
@@ -100,7 +86,7 @@ export function ViewMenu() {
                 <Segmented
                   label="Sexual content"
                   value={p.sexual}
-                  options={SEXUAL}
+                  options={SEXUAL_OPTIONS}
                   onChange={sexual => p.set({ sexual })}
                   className="w-full"
                 />
@@ -112,7 +98,7 @@ export function ViewMenu() {
                 <Segmented
                   label="Violent content"
                   value={p.violence}
-                  options={VIOLENCE}
+                  options={VIOLENCE_OPTIONS}
                   onChange={violence => p.set({ violence })}
                   className="w-full"
                 />
@@ -124,7 +110,7 @@ export function ViewMenu() {
             <Segmented
               label="Spoilers"
               value={String(p.spoiler)}
-              options={SPOILERS}
+              options={SPOILER_OPTIONS}
               onChange={level => p.set({ spoiler: Number(level) as SpoilerLevel })}
               className="w-full"
             />
@@ -146,6 +132,7 @@ export function ViewMenu() {
             </span>
           </button>
           <MenuDivider />
+          <AllSettingsRow onClose={() => setOpen(false)} />
           {/* Where the keys can be found without knowing to press ?. */}
           <button
             type="button"
@@ -162,5 +149,20 @@ export function ViewMenu() {
         </MenuPanel>
       )}
     </div>
+  );
+}
+
+/** Mounted only while the menu is open so background sync updates never re-render the header. */
+function AllSettingsRow({ onClose }: { onClose: () => void }) {
+  const session = useSession();
+  const sync = usePrefsSync();
+  return (
+    <Link href="/settings" onClick={onClose} className={menuItem()}>
+      <Settings className="size-3.5 shrink-0 text-muted" aria-hidden />
+      <span className="flex-1">All settings</span>
+      {session.status === 'in' && (
+        <span className="text-2xs text-subtle">{sync.enabled ? 'Synced' : 'Local'}</span>
+      )}
+    </Link>
   );
 }

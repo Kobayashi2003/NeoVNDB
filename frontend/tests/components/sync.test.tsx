@@ -1,14 +1,22 @@
 /** @vitest-environment jsdom */
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { linkPrefs } from '@/hooks/accountPrefs';
+import {
+  disablePrefsSync,
+  enablePrefsSync,
+  linkPrefs,
+  resolvePrefsConflict,
+  syncPrefsNow,
+  usePrefsSync,
+} from '@/hooks/accountPrefs';
 import { currentPrefs, usePrefs } from '@/hooks/usePrefs';
-import { DEFAULTS } from '@/lib/prefs';
+import { DEFAULTS, PREFS_SYNC_STORAGE } from '@/lib/prefs';
 import { accountPrefs, saveAccountPrefs } from '@/lib/user';
 
 vi.mock('@/lib/user', () => ({
   accountPrefs: vi.fn(),
   saveAccountPrefs: vi.fn(() => Promise.resolve()),
+  errorText: (err: unknown) => (err instanceof Error ? err.message : 'Something went wrong.'),
 }));
 
 const read = vi.mocked(accountPrefs);
@@ -20,6 +28,7 @@ const settle = () => act(() => new Promise(resolve => setTimeout(resolve, 0)));
 describe('preferences on the account', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    window.localStorage.clear();
     linkPrefs(false);
     const { result } = renderHook(() => usePrefs());
     act(() => result.current.set(DEFAULTS));
@@ -69,5 +78,90 @@ describe('preferences on the account', () => {
     // The answer for the session that ended links nothing.
     expect(save).not.toHaveBeenCalled();
     expect(currentPrefs().spoiler).toBe(1);
+  });
+
+  it('keeps local changes off the account when sync is disabled on this device', async () => {
+    read.mockResolvedValue({ spoiler: 2 });
+    const { result: prefs } = renderHook(() => usePrefs());
+    const { result: sync } = renderHook(() => usePrefsSync());
+
+    linkPrefs(true);
+    await settle();
+    expect(sync.current.enabled).toBe(true);
+    expect(sync.current.status).toBe('synced');
+
+    act(() => disablePrefsSync());
+    expect(window.localStorage.getItem(PREFS_SYNC_STORAGE)).toBe('off');
+    expect(sync.current.enabled).toBe(false);
+    expect(sync.current.status).toBe('idle');
+
+    act(() => prefs.current.set({ original: true }));
+    await settle();
+    expect(save).not.toHaveBeenCalled();
+
+    // Signing in again on an opted-out device neither reads nor overwrites cloud prefs.
+    read.mockClear();
+    linkPrefs(false);
+    linkPrefs(true);
+    await settle();
+    expect(read).not.toHaveBeenCalled();
+    expect(currentPrefs().original).toBe(true);
+  });
+
+  it('asks before overwriting when re-enabling sync with divergent copies', async () => {
+    read.mockResolvedValue({ ...DEFAULTS, original: false, spoiler: 1 });
+    const { result: prefs } = renderHook(() => usePrefs());
+    const { result: sync } = renderHook(() => usePrefsSync());
+
+    linkPrefs(true);
+    await settle();
+    act(() => disablePrefsSync());
+    act(() => prefs.current.set({ original: true }));
+
+    await act(async () => {
+      await enablePrefsSync();
+    });
+    expect(sync.current.status).toBe('conflict');
+    expect(sync.current.enabled).toBe(false);
+    expect(sync.current.cloud?.original).toBe(false);
+    expect(save).not.toHaveBeenCalled();
+
+    // Choosing cloud adopts remote without pushing back and re-enables sync.
+    await act(async () => {
+      await resolvePrefsConflict('cloud');
+    });
+    expect(sync.current.enabled).toBe(true);
+    expect(sync.current.status).toBe('synced');
+    expect(currentPrefs().original).toBe(false);
+    expect(save).not.toHaveBeenCalled();
+
+    // Choosing local uploads this device's copy.
+    act(() => disablePrefsSync());
+    act(() => prefs.current.set({ graphYears: true }));
+    await act(async () => {
+      await enablePrefsSync();
+    });
+    expect(sync.current.status).toBe('conflict');
+    await act(async () => {
+      await resolvePrefsConflict('local');
+    });
+    expect(sync.current.enabled).toBe(true);
+    expect(sync.current.status).toBe('synced');
+    expect(save).toHaveBeenCalledWith(expect.objectContaining({ graphYears: true }));
+  });
+
+  it('uploads immediately on manual syncPrefsNow when enabled', async () => {
+    read.mockResolvedValue({ ...DEFAULTS });
+    const { result: sync } = renderHook(() => usePrefsSync());
+    linkPrefs(true);
+    await settle();
+    save.mockClear();
+
+    await act(async () => {
+      await syncPrefsNow();
+    });
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(sync.current.status).toBe('synced');
+    expect(sync.current.lastSyncedAt).not.toBeNull();
   });
 });

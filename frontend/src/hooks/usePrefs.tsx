@@ -4,13 +4,22 @@
 'use client';
 
 import { createContext, useContext, useSyncExternalStore } from 'react';
-import { DEFAULTS, PREFS_COOKIE, PREFS_STORAGE, readPrefs, type Prefs } from '@/lib/prefs';
+import {
+  DEFAULTS,
+  PREFS_COOKIE,
+  PREFS_STORAGE,
+  prefsEqual,
+  readPrefs,
+  type Prefs,
+} from '@/lib/prefs';
 import { useViewer } from './viewerContext';
 
 export type { Prefs } from '@/lib/prefs';
 
 export interface PrefsControl extends Prefs {
   set: (change: Partial<Prefs>) => void;
+  /** Restores every reading preference to its default value. */
+  reset: () => void;
   /** Also ungates sexual tags and traits. */
   explicit: boolean;
 }
@@ -84,10 +93,13 @@ function update(change: Partial<Prefs>): void {
   keep?.(snapshot());
 }
 
+function reset(): void {
+  update(DEFAULTS);
+}
+
 /** The account's preferences, taken over without being sent back. */
 export function adoptPrefs(prefs: Prefs): void {
-  const now = snapshot();
-  if ((Object.keys(prefs) as (keyof Prefs)[]).every(k => prefs[k] === now[k])) return;
+  if (prefsEqual(prefs, snapshot())) return;
   apply(prefs);
 }
 
@@ -110,5 +122,5 @@ export function usePrefs(): PrefsControl {
   // Masked, the strictest levels are the ones in force, whatever was chosen:
   // the reader's choice is kept for when the mask comes off.
   const prefs = masked ? { ...saved, sexual: 'safe' as const, violence: 'tame' as const } : saved;
-  return { ...prefs, set: update, explicit: prefs.sexual === 'explicit' };
+  return { ...prefs, set: update, reset, explicit: prefs.sexual === 'explicit' };
 }
