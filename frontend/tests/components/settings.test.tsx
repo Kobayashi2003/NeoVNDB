@@ -93,6 +93,38 @@ describe('SettingsShell', () => {
     expect(settingsTabHref('account')).toBe('/settings?tab=account');
   });
 
+  it('switches tabs in place without router navigation and keeps header DOM untouched', async () => {
+    window.history.replaceState(null, '', '/settings');
+    render(
+      <ViewerContext value={{ masked: false, reason: null }}>
+        <SettingsShell tab="preferences" />
+      </ViewerContext>,
+    );
+
+    const heading = screen.getByRole('heading', { level: 1, name: 'Settings' });
+    const nav = screen.getByRole('navigation', { name: 'Settings' });
+    const syncLink = nav.querySelector('a[href="/settings?tab=sync"]')!;
+    const accountLink = nav.querySelector('a[href="/settings?tab=account"]')!;
+    expect(syncLink).toHaveAttribute('data-inert', '');
+    expect(accountLink).toHaveAttribute('data-inert', '');
+
+    await userEvent.click(syncLink);
+    expect(screen.getByRole('heading', { level: 2, name: 'Cloud sync' })).toBeVisible();
+    expect(window.location.pathname + window.location.search).toBe('/settings?tab=sync');
+    expect(router.push).not.toHaveBeenCalled();
+    expect(screen.getByRole('heading', { level: 1, name: 'Settings' })).toBe(heading);
+
+    await userEvent.click(accountLink);
+    expect(screen.getByRole('heading', { level: 2, name: 'Account & security' })).toBeVisible();
+    expect(window.location.pathname + window.location.search).toBe('/settings?tab=account');
+    expect(router.push).not.toHaveBeenCalled();
+
+    // Browser Back updates the active section from the URL.
+    window.history.replaceState(null, '', '/settings?tab=sync');
+    window.dispatchEvent(new PopStateEvent('popstate'));
+    expect(await screen.findByRole('heading', { level: 2, name: 'Cloud sync' })).toBeVisible();
+  });
+
   it('updates reading preferences and resets back to defaults', async () => {
     render(
       <ViewerContext value={{ masked: false, reason: null }}>

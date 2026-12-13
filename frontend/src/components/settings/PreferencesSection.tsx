@@ -4,6 +4,7 @@
 'use client';
 
 import { RotateCcw, ShieldCheck } from 'lucide-react';
+import { cn } from '@/lib/utils';
 import { DEFAULTS, prefsEqual } from '@/lib/prefs';
 import { SEXUAL_OPTIONS, SPOILER_OPTIONS, VIOLENCE_OPTIONS } from '@/lib/prefOptions';
 import type { SpoilerLevel } from '@/lib/content';
@@ -38,13 +39,13 @@ function ToggleRow({
   );
 }
 
-export function PreferencesSection() {
+export function PreferencesSection({ animate = false }: { animate?: boolean }) {
   const prefs = usePrefs();
   const viewing = useViewer();
   const isDefault = prefsEqual(prefs, DEFAULTS);
 
   return (
-    <div className="flex flex-col gap-4">
+    <div key="preferences" className={cn('flex flex-col gap-4', animate && 'animate-swap-in')}>
       <div className="flex min-h-7 flex-wrap items-center justify-between gap-2">
         <h2 className="text-sm font-semibold text-white">Preferences</h2>
         {!isDefault && (
