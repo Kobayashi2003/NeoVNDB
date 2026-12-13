@@ -5,18 +5,23 @@
  *  way out that is never the back button. */
 import Link from 'next/link';
 import type { LucideIcon } from 'lucide-react';
+import type { NoticeTone } from '@/lib/feedback';
 import { Notice, noticeAction } from './Notice';
 
 export function Trouble({
   icon,
   title,
   tone,
+  code,
+  copyCode,
   children,
   action,
 }: {
   icon: LucideIcon;
   title: string;
-  tone?: 'plain' | 'trouble';
+  tone?: NoticeTone;
+  code?: string;
+  copyCode?: string;
   children: React.ReactNode;
   /** Offered before the links home, where there is something to try. */
   action?: React.ReactNode;
@@ -27,6 +32,8 @@ export function Trouble({
         icon={icon}
         title={title}
         tone={tone}
+        code={code}
+        copyCode={copyCode}
         page
         className="min-h-[70dvh]"
         actions={

@@ -377,7 +377,7 @@ describe('UpdatesPanel', () => {
     expect(updateCalls.some(c => c.offset === 48 && !c.include_buckets)).toBe(true);
 
     // Retry recovers the failed chunk and displays the 2020 heading and entry.
-    await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByText('Classic 2020 Title')).toBeVisible();
     expect(screen.getByRole('heading', { name: '2020-08' })).toBeVisible();
   });

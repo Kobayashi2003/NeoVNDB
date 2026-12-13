@@ -11,6 +11,7 @@ import { display } from '@/lib/format';
 import { LIST } from '@/lib/list';
 import { usePrefs } from '@/hooks/usePrefs';
 import type { Holdings } from '@/hooks/useHoldings';
+import { Callout } from '@/components/ui/Callout';
 import { Results, ResultsWaiting } from '@/components/results/Results';
 import type { VNRow } from '@/lib/types';
 import { Block, Plot } from './Block';
@@ -31,6 +32,7 @@ export function Recommendations({
   const key = from.map(f => `${f.id}:${f.weight}`).join(',');
   const [got, setGot] = useState<{ key: string; picks: Pick[]; rows: VNRow[] } | null>(null);
   const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     if (!key) return;
@@ -67,7 +69,7 @@ export function Recommendations({
     return () => {
       live = false;
     };
-  }, [key, held]);
+  }, [key, held, attempt]);
 
   const because = new Map(got?.picks.map(p => [p.id, p.because]) ?? []);
   const name = (id: string) => {
@@ -84,11 +86,18 @@ export function Recommendations({
           <p className="text-center text-xs text-muted">Nothing in scope to go from.</p>
         </Plot>
       ) : failed ? (
-        <Plot className="flex h-64 items-center justify-center">
-          <p role="alert" className="text-center text-xs text-red-400">
-            Recommendations could not be worked out.
-          </p>
-        </Plot>
+        <Callout
+          layout="panel"
+          tone="danger"
+          title="Recommendations could not be loaded"
+          onRetry={() => {
+            setFailed(false);
+            setAttempt(n => n + 1);
+          }}
+          className="min-h-48"
+        >
+          Recommendations could not be worked out.
+        </Callout>
       ) : !got ? (
         <div className="skeleton-stage">
           <ResultsWaiting type="v" count={COUNT} caption />

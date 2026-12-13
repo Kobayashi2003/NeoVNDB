@@ -6,6 +6,7 @@ import { LIST, PAGE_SIZE } from '@/lib/list';
 import { cn } from '@/lib/utils';
 import { withParams, type Params } from '@/lib/href';
 import type { Results as ResultsData } from '@/lib/results';
+import { Callout } from '@/components/ui/Callout';
 import { StickyBar } from '@/components/ui/StickyBar';
 import { Pagination } from './Pagination';
 import { Results } from './Results';
@@ -77,9 +78,9 @@ export function ResultsPanel({
         </StickyBar>
 
         {data.failure ? (
-          <p className="rounded-lg border border-red-500/20 bg-red-500/5 px-3 py-2 text-sm text-red-300">
+          <Callout layout="banner" tone="danger">
             {data.failure}
-          </p>
+          </Callout>
         ) : data.rows.length === 0 && data.count > 0 ? (
           // Past the end of what did match: "nothing matched" would be untrue,
           // and with no rows there is no paging to go back by.

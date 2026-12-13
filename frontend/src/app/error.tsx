@@ -1,5 +1,6 @@
-/** Render error page. Usually a backend process isn't running, so retrying
- *  is offered first. */
+/** Render error boundary for any route under the root layout. Uses neutral
+ *  copy covering both backend outages and unexpected client/RSC failures, with
+ *  a copyable error digest reference chip and a primary retry button. */
 'use client';
 
 import { useEffect } from 'react';
@@ -23,18 +24,17 @@ export default function Error({
   return (
     <Trouble
       icon={TriangleAlert}
-      title="That did not work"
+      title="Something went wrong"
       tone="trouble"
+      code={error.digest ? `Ref · ${error.digest}` : undefined}
+      copyCode={error.digest}
       action={
         <button type="button" onClick={reset} className={noticeAction(true)}>
           Try again
         </button>
       }
     >
-      The page could not be drawn. If this keeps happening, the read API is probably not answering.
-      {error.digest && (
-        <span className="mt-2 block font-mono text-xs text-subtle">{error.digest}</span>
-      )}
+      This page could not be rendered right now. You can try again, or head back to a working page.
     </Trouble>
   );
 }

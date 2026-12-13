@@ -3,8 +3,10 @@
 
 import { cn } from '@/lib/utils';
 import type { Job } from '@/lib/admin';
+import { Callout } from '@/components/ui/Callout';
 import { actionButton, field } from '@/components/ui/Field';
 import { CONTROL_H } from '@/components/ui/Pill';
+import { StatusPill } from '@/components/ui/StatusPill';
 import { surface } from '@/components/ui/Surface';
 
 export const FIELD = field();
@@ -84,14 +86,19 @@ export function JobFacts({ job, extra = [] }: { job: Job; extra?: [string, React
           job.running ? (
             <span className="text-accent">running since {when(job.started_at)}</span>
           ) : job.finished_at ? (
-            <>
-              {when(job.finished_at)}{' '}
+            <span className="inline-flex flex-wrap items-center gap-1.5">
+              <span>{when(job.finished_at)}</span>
               {job.error ? (
-                <span className="text-red-400">failed: {job.error}</span>
+                <>
+                  <StatusPill tone="danger" size="sm">
+                    Failed
+                  </StatusPill>
+                  <span className="text-red-300">{job.error}</span>
+                </>
               ) : (
                 <span className="text-muted">ok</span>
               )}
-            </>
+            </span>
           ) : (
             <span className="text-muted">not since the service started</span>
           ),
@@ -116,14 +123,14 @@ export function Output({ lines }: { lines: string[] }) {
   );
 }
 
-/** What went wrong, in a line, inside a card. Not ui/Trouble, which is a whole
- *  page with nothing to show. */
-export function Failure({ text }: { text: string | null }) {
+/** What went wrong inside an admin card, using the site's unified Callout
+ *  banner grammar with optional one-click retry. */
+export function Failure({ text, onRetry }: { text: string | null; onRetry?: () => void }) {
   if (!text) return null;
   return (
-    <p role="alert" className="text-xs text-red-400">
+    <Callout layout="banner" tone="danger" onRetry={onRetry}>
       {text}
-    </p>
+    </Callout>
   );
 }
 

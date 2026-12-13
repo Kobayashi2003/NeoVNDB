@@ -8,9 +8,10 @@ import { commas } from '@/lib/format';
 import { LIST } from '@/lib/list';
 import { allLabel, TRACKABLE_TYPES, type TrackableType } from '@/lib/updates';
 import type { Collection } from '@/lib/user';
-import { useCollections } from '@/hooks/useCollections';
+import { refreshCollections, useCollections } from '@/hooks/useCollections';
 import { useSession } from '@/hooks/useSession';
-import { Notice } from '@/components/ui/Notice';
+import { InlineAlert } from '@/components/ui/InlineAlert';
+import { Notice, noticeAction } from '@/components/ui/Notice';
 import { SignInFirst } from '@/components/user/SignInFirst';
 
 export function UpdatesIndexPanel() {
@@ -35,7 +36,20 @@ export function UpdatesIndexPanel() {
 
   if (held.error && !lists) {
     return (
-      <Notice icon={TriangleAlert} title="Your collections could not be loaded" tone="trouble">
+      <Notice
+        icon={TriangleAlert}
+        title="Your collections could not be loaded"
+        tone="trouble"
+        actions={
+          <button
+            type="button"
+            onClick={() => void refreshCollections()}
+            className={noticeAction(true)}
+          >
+            Try again
+          </button>
+        }
+      >
         {held.error}
       </Notice>
     );
@@ -43,11 +57,7 @@ export function UpdatesIndexPanel() {
 
   return (
     <div key="feeds" className="flex w-full flex-col gap-6">
-      {held.error && (
-        <p role="alert" className="text-xs text-red-400">
-          {held.error}
-        </p>
-      )}
+      {held.error && <InlineAlert>{held.error}</InlineAlert>}
 
       {TRACKABLE_TYPES.map(type => (
         <FeedGroup key={type} type={type} lists={lists?.filter(l => l.type === type) ?? []} />

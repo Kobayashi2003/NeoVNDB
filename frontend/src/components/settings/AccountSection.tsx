@@ -8,6 +8,7 @@ import { errorText, RULES, UserError } from '@/lib/user';
 import { useNavigate } from '@/hooks/useNavigate';
 import { useSession } from '@/hooks/useSession';
 import { actionButton, field } from '@/components/ui/Field';
+import { InlineAlert } from '@/components/ui/InlineAlert';
 import { Placeholder, PlaceholderLines, surface } from '@/components/ui/Surface';
 import { SignInFirst } from '@/components/user/SignInFirst';
 
@@ -145,11 +146,7 @@ function PasswordForm() {
       </div>
       <p className="-mt-2 text-2xs text-muted">{RULES.password}</p>
 
-      {error && (
-        <p role="alert" className="text-xs text-red-400">
-          {error}
-        </p>
-      )}
+      {error && <InlineAlert>{error}</InlineAlert>}
       {done && <p className="text-xs text-accent">Changed.</p>}
 
       <button
@@ -206,11 +203,7 @@ function SessionsCard() {
           {busy ? '…' : 'Sign out everywhere'}
         </button>
       </div>
-      {error && (
-        <p role="alert" className="text-xs text-red-400">
-          {error}
-        </p>
-      )}
+      {error && <InlineAlert>{error}</InlineAlert>}
     </section>
   );
 }
@@ -278,11 +271,7 @@ function DeleteForm() {
         />
       </label>
 
-      {error && (
-        <p role="alert" className="text-xs text-red-400">
-          {error}
-        </p>
-      )}
+      {error && <InlineAlert>{error}</InlineAlert>}
 
       <div className="flex flex-wrap gap-2">
         <button

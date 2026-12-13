@@ -11,6 +11,7 @@ import type { Params } from '@/lib/href';
 import { describe, forgetRecent, queryOf, recent, remember } from '@/lib/searches';
 import { deleteSearch, errorText, saveSearch, savedSearches, type SavedSearch } from '@/lib/user';
 import { actionButton } from '@/components/ui/Field';
+import { InlineAlert } from '@/components/ui/InlineAlert';
 import { MenuDivider, MenuLabel, MenuPanel, menuAction, menuItem } from '@/components/ui/Menu';
 import { NewList } from '@/components/ui/NewList';
 import { useMenu } from '@/hooks/useMenu';
@@ -172,11 +173,7 @@ export function SavedSearches({ type, params }: { type: string; params: Params }
             </div>
           )}
 
-          {error && (
-            <p role="alert" className="px-2.5 py-1.5 text-xs text-red-400">
-              {error}
-            </p>
-          )}
+          {error && <InlineAlert className="mx-1 my-1 px-2.5 py-1.5">{error}</InlineAlert>}
 
           {past.length > 0 && (
             <>

@@ -7,6 +7,7 @@ import { Star } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { clearRating, errorText, rating as readRating, setRating } from '@/lib/user';
 import { useSession } from '@/hooks/useSession';
+import { InlineAlert } from '@/components/ui/InlineAlert';
 
 const STARS = [1, 2, 3, 4, 5];
 
@@ -118,9 +119,9 @@ export function RatingStars({ id }: { id: string }) {
         ))}
       </div>
       {trouble && (
-        <span role="alert" className="ml-2 text-xs text-red-400">
+        <InlineAlert variant="compact" as="span" className="ml-2">
           {trouble}
-        </span>
+        </InlineAlert>
       )}
     </div>
   );

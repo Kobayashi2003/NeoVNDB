@@ -23,9 +23,14 @@ export interface Holdings {
   unread: number;
 }
 
-export function useHoldings(enabled = true): { held: Holdings | null; error: string | null } {
+export function useHoldings(enabled = true): {
+  held: Holdings | null;
+  error: string | null;
+  retry: () => void;
+} {
   const [held, setHeld] = useState<Holdings | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     if (!enabled) return;
@@ -53,7 +58,14 @@ export function useHoldings(enabled = true): { held: Holdings | null; error: str
     return () => {
       live = false;
     };
-  }, [enabled]);
+  }, [enabled, attempt]);
 
-  return { held, error };
+  return {
+    held,
+    error,
+    retry: () => {
+      setError(null);
+      setAttempt(n => n + 1);
+    },
+  };
 }

@@ -15,7 +15,9 @@ import {
 } from '@/hooks/accountPrefs';
 import { usePrefs } from '@/hooks/usePrefs';
 import { useSession } from '@/hooks/useSession';
+import { Callout } from '@/components/ui/Callout';
 import { actionButton } from '@/components/ui/Field';
+import { InlineAlert } from '@/components/ui/InlineAlert';
 import { Placeholder, PlaceholderLines, surface } from '@/components/ui/Surface';
 import { Switch } from '@/components/ui/Switch';
 import { SignInFirst } from '@/components/user/SignInFirst';
@@ -106,62 +108,56 @@ export function SyncSection() {
         </div>
 
         {sync.status === 'conflict' && sync.cloud && (
-          <div
+          <Callout
+            layout="panel"
+            tone="warning"
             role="region"
-            aria-label="Choose preference copy"
-            className="flex flex-col gap-3 rounded-lg border border-yellow-500/35 bg-yellow-500/[0.06] p-4"
+            ariaLabel="Choose preference copy"
+            title="This device differs from your cloud copy"
+            action={
+              <>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void resolvePrefsConflict('cloud')}
+                  className={actionButton({ tone: 'primary' })}
+                >
+                  Use cloud copy
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void resolvePrefsConflict('local')}
+                  className={actionButton({ tone: 'secondary' })}
+                >
+                  Upload this device
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void resolvePrefsConflict('cancel')}
+                  className="rounded-full px-3 py-1.5 text-xs font-medium text-muted transition-colors hover:text-white"
+                >
+                  Keep off
+                </button>
+              </>
+            }
           >
-            <div>
-              <p className="text-xs font-semibold text-yellow-300">
-                This device differs from your cloud copy
-              </p>
-              <ul className="mt-2 flex flex-col gap-1 text-xs text-body">
-                {conflictKeys.map(key => (
-                  <li key={key} className="flex flex-wrap gap-x-1.5">
-                    <span className="font-medium text-white">{PREF_LABELS[key]}:</span>
-                    <span className="text-muted">
-                      this device {formatPrefValue(key, prefs[key])} vs cloud{' '}
-                      {formatPrefValue(key, sync.cloud![key])}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => void resolvePrefsConflict('cloud')}
-                className={actionButton({ tone: 'primary' })}
-              >
-                Use cloud copy
-              </button>
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => void resolvePrefsConflict('local')}
-                className={actionButton({ tone: 'secondary' })}
-              >
-                Upload this device
-              </button>
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => void resolvePrefsConflict('cancel')}
-                className="rounded-full px-3 py-1.5 text-xs font-medium text-muted transition-colors hover:text-white"
-              >
-                Keep off
-              </button>
-            </div>
-          </div>
+            <ul className="flex flex-col gap-1">
+              {conflictKeys.map(key => (
+                <li key={key} className="flex flex-wrap gap-x-1.5">
+                  <span className="font-medium text-white">{PREF_LABELS[key]}:</span>
+                  <span className="text-muted">
+                    this device {formatPrefValue(key, prefs[key])} vs cloud{' '}
+                    {formatPrefValue(key, sync.cloud![key])}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </Callout>
         )}
 
-        {sync.error && (
-          <p role="alert" className="text-xs text-red-400">
-            {sync.error}
-          </p>
-        )}
+        {sync.error && <InlineAlert>{sync.error}</InlineAlert>}
 
         <div className="h-px bg-white/5" role="separator" />
 

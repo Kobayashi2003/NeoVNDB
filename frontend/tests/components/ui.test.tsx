@@ -3,13 +3,16 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { AgeRating } from '@/components/ui/AgeRating';
+import { Callout } from '@/components/ui/Callout';
 import { ChoiceMenu } from '@/components/ui/ChoiceMenu';
 import { Icon } from '@/components/ui/Icon';
+import { InlineAlert } from '@/components/ui/InlineAlert';
 import { Name } from '@/components/ui/Name';
 import { Section } from '@/components/ui/Section';
 import { SectionNav } from '@/components/ui/SectionNav';
 import { Segmented } from '@/components/ui/Segmented';
 import { Spoiler, SpoilerScope } from '@/components/ui/Spoiler';
+import { StatusPill } from '@/components/ui/StatusPill';
 import { TabBar } from '@/components/ui/TabBar';
 import { Selectable } from '@/components/ui/Selection';
 import { SearchX, TriangleAlert } from 'lucide-react';
@@ -338,6 +341,7 @@ describe('small pieces', () => {
       <Notice
         icon={SearchX}
         title="No such list"
+        code="HTTP 404 · Not found"
         actions={<button type="button">Show all lists</button>}
       >
         Gone.
@@ -345,7 +349,79 @@ describe('small pieces', () => {
     );
     expect(screen.getByRole('heading', { level: 2, name: 'No such list' })).toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.getByText('HTTP 404 · Not found')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Show all lists' })).toBeInTheDocument();
+  });
+
+  it('renders copyable reference chips on trouble notices', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText },
+      configurable: true,
+    });
+    render(
+      <Notice
+        icon={TriangleAlert}
+        title="Something went wrong"
+        tone="trouble"
+        code="Ref · 42"
+        copyCode="42"
+      >
+        Broken.
+      </Notice>,
+    );
+    expect(screen.getByText('Ref · 42')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Copy' }));
+    expect(writeText).toHaveBeenCalledWith('42');
+    expect(screen.getByRole('button', { name: 'Copied' })).toBeInTheDocument();
+  });
+
+  it('renders unified Callout banners and panels with Try again recovery', async () => {
+    const retry = vi.fn();
+    const { rerender } = render(
+      <Callout layout="banner" tone="warning" role="alert" onRetry={retry}>
+        Some data could not be loaded.
+      </Callout>,
+    );
+    expect(screen.getByRole('alert')).toHaveTextContent('Some data could not be loaded.');
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(retry).toHaveBeenCalledOnce();
+
+    rerender(
+      <Callout layout="panel" tone="danger" title="Section failed" onRetry={retry}>
+        Upstream returned 503.
+      </Callout>,
+    );
+    expect(screen.getByRole('alert')).toHaveTextContent('Section failed');
+    expect(screen.getByRole('alert')).toHaveTextContent('Upstream returned 503.');
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(retry).toHaveBeenCalledTimes(2);
+  });
+
+  it('renders InlineAlert box and compact variants plus StatusPill links', () => {
+    render(
+      <>
+        <InlineAlert>Invalid password.</InlineAlert>
+        <InlineAlert variant="compact" as="span">
+          Could not save rating.
+        </InlineAlert>
+        <StatusPill tone="danger" href="/settings?tab=sync">
+          Sync error
+        </StatusPill>
+        <StatusPill tone="active" size="sm">
+          Active
+        </StatusPill>
+      </>,
+    );
+    const alerts = screen.getAllByRole('alert');
+    expect(alerts).toHaveLength(2);
+    expect(alerts[0]).toHaveTextContent('Invalid password.');
+    expect(alerts[1]).toHaveTextContent('Could not save rating.');
+    expect(screen.getByRole('link', { name: 'Sync error' })).toHaveAttribute(
+      'href',
+      '/settings?tab=sync',
+    );
+    expect(screen.getByText('Active')).toBeInTheDocument();
   });
 });
 

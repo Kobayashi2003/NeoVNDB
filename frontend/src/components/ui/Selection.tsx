@@ -6,6 +6,7 @@
 import { useEffect } from 'react';
 import { Check, CheckSquare, ListChecks, Square, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { InlineAlert } from './InlineAlert';
 import { CONTROL_H } from './Pill';
 
 /** Shared Select / Selecting toggle button used inside every StickyBar right
@@ -153,9 +154,7 @@ export function ActionBar({
     <div className="pointer-events-none fixed inset-x-0 bottom-4 z-40 flex justify-center px-3">
       <div className="pointer-events-auto flex max-w-full flex-col gap-1 rounded-2xl border border-white/15 bg-overlay p-1.5 shadow-2xl shadow-black/60 animate-slide-up-fade">
         {error ? (
-          <p role="alert" className="px-2 pt-1 text-xs text-red-400">
-            {error}
-          </p>
+          <InlineAlert className="px-2.5 py-1.5">{error}</InlineAlert>
         ) : (
           note && (
             <p role="status" className="px-2 pt-1 text-xs text-muted">

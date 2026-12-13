@@ -50,9 +50,20 @@ export function CollectionPanel({
     [id],
   );
 
+  const retryCollections = (
+    <button type="button" onClick={() => void refreshCollections()} className={noticeAction(true)}>
+      Try again
+    </button>
+  );
+
   if (signedIn && error && !lists) {
     return (
-      <Notice icon={TriangleAlert} title="Your collections could not be loaded" tone="trouble">
+      <Notice
+        icon={TriangleAlert}
+        title="Your collections could not be loaded"
+        tone="trouble"
+        actions={retryCollections}
+      >
         {error}
       </Notice>
     );
@@ -60,7 +71,12 @@ export function CollectionPanel({
 
   if (lists && !list) {
     return error ? (
-      <Notice icon={TriangleAlert} title="Your collections could not be loaded" tone="trouble">
+      <Notice
+        icon={TriangleAlert}
+        title="Your collections could not be loaded"
+        tone="trouble"
+        actions={retryCollections}
+      >
         {error}
       </Notice>
     ) : (

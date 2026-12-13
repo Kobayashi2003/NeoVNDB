@@ -27,9 +27,10 @@ import {
 } from '@/lib/updates';
 import type { Collection } from '@/lib/user';
 import { still } from '@/lib/viewTransitions';
-import { useCollections } from '@/hooks/useCollections';
+import { refreshCollections, useCollections } from '@/hooks/useCollections';
 import { useNavigate } from '@/hooks/useNavigate';
 import { useSession } from '@/hooks/useSession';
+import { InlineAlert } from '@/components/ui/InlineAlert';
 import { Notice, noticeAction } from '@/components/ui/Notice';
 import { pill } from '@/components/ui/Pill';
 import { TabBar } from '@/components/ui/TabBar';
@@ -47,7 +48,20 @@ export function UpdatesPanel({ scope, params }: { scope: UpdateScope; params: Pa
 
   if (signedIn && listsError && !lists) {
     return (
-      <Notice icon={TriangleAlert} title="Your collections could not be loaded" tone="trouble">
+      <Notice
+        icon={TriangleAlert}
+        title="Your collections could not be loaded"
+        tone="trouble"
+        actions={
+          <button
+            type="button"
+            onClick={() => void refreshCollections()}
+            className={noticeAction(true)}
+          >
+            Try again
+          </button>
+        }
+      >
         {listsError}
       </Notice>
     );
@@ -253,11 +267,7 @@ function UpdatesBody({
             Hiding up to the latest {commas(MAX_IDS)} saved entries.
           </p>
         )}
-        {error && (
-          <p role="alert" className="text-xs text-red-400">
-            {error}
-          </p>
-        )}
+        {error && <InlineAlert>{error}</InlineAlert>}
 
         {!held ? (
           !error && (

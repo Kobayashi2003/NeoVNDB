@@ -21,7 +21,7 @@ import type { CharacterRow, UpdateReleaseRow, VNRow } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { usePrefs } from '@/hooks/usePrefs';
 import { AgeRating } from '@/components/ui/AgeRating';
-import { actionButton } from '@/components/ui/Field';
+import { Callout } from '@/components/ui/Callout';
 import { Icon } from '@/components/ui/Icon';
 import { Name } from '@/components/ui/Name';
 import { Selectable } from '@/components/ui/Selection';
@@ -277,20 +277,15 @@ export function ChunkError({
   onRetry: () => void;
 }) {
   return (
-    <div
-      role="alert"
+    <Callout
+      layout="panel"
+      tone="danger"
+      title="This section could not be loaded"
+      onRetry={onRetry}
       style={{ minHeight: Math.min(minHeight, 180) }}
-      className={surface('flex flex-col items-center justify-center gap-2 px-4 py-8 text-center')}
     >
-      <p className="text-xs text-red-400">{message}</p>
-      <button
-        type="button"
-        onClick={onRetry}
-        className={actionButton({ tone: 'secondary', size: 'sm' })}
-      >
-        Retry
-      </button>
-    </div>
+      {message}
+    </Callout>
   );
 }
 

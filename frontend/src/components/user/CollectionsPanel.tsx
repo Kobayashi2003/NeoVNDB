@@ -17,6 +17,7 @@ import {
   type Collection,
 } from '@/lib/user';
 import { actionButton, field } from '@/components/ui/Field';
+import { InlineAlert } from '@/components/ui/InlineAlert';
 import { useSession } from '@/hooks/useSession';
 import { refreshCollections, useCollections } from '@/hooks/useCollections';
 import { SignInFirst } from './SignInFirst';
@@ -52,11 +53,7 @@ export function CollectionsPanel() {
 
   return (
     <div key="lists" className="flex w-full flex-col gap-6">
-      {error && (
-        <p role="alert" className="text-xs text-red-400">
-          {error}
-        </p>
-      )}
+      {error && <InlineAlert>{error}</InlineAlert>}
 
       {TYPES.map(type => (
         <Shelf

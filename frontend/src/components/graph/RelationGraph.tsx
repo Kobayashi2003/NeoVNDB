@@ -19,11 +19,13 @@ import {
   type NodeMouseHandler,
   type ReactFlowInstance,
 } from '@xyflow/react';
-import { X } from 'lucide-react';
+import { CircleAlert, X } from 'lucide-react';
+import { ALERT_STYLES } from '@/lib/feedback';
 import { VN_RELATION } from '@/lib/enums';
 import { display } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { still } from '@/lib/viewTransitions';
+import { Callout } from '@/components/ui/Callout';
 import { floating } from '@/components/ui/Surface';
 import { useNavigate } from '@/hooks/useNavigate';
 import { usePrefs } from '@/hooks/usePrefs';
@@ -102,6 +104,11 @@ function Canvas({
   const [pulse, setPulse] = useState(0);
   const [laid, setLaid] = useState<Laid | null>(null);
   const [failed, setFailed] = useState(false);
+  const [layoutAttempt, setLayoutAttempt] = useState(0);
+  const retryLayout = () => {
+    setFailed(false);
+    setLayoutAttempt(n => n + 1);
+  };
 
   // Reachable from root under the current official/unofficial boundary, before
   // per-relation hides: the legend counts only lines that can actually appear
@@ -142,7 +149,7 @@ function Canvas({
     return () => {
       live = false;
     };
-  }, [part, graphCovers, graphYears]);
+  }, [part, graphCovers, graphYears, layoutAttempt]);
 
   useEffect(() => {
     if (!pulse) return;
@@ -371,9 +378,10 @@ function Canvas({
     const n = graph.nodes.find(x => x.id === id);
     return n ? display(n.title, n.original, original) || id : id;
   };
+  const layoutFailed = !note && failed && !!laid;
   const status =
     note ??
-    (failed && laid ? 'The graph could not be laid out.' : null) ??
+    (layoutFailed ? 'Re-layout failed — showing previous graph.' : null) ??
     (lit && focus ? describe(focus, laid, titleOf) : null);
 
   return (
@@ -440,12 +448,30 @@ function Canvas({
           {status && (
             <Panel position="bottom-center" className="!mb-4">
               <div
-                role="status"
+                role={layoutFailed ? 'alert' : 'status'}
                 className={floating(
-                  'flex max-w-[min(32rem,calc(100vw-2rem))] items-center gap-2 rounded-full py-1.5 pl-4 pr-1.5 text-xs text-white animate-slide-up-fade',
+                  cn(
+                    'flex max-w-[min(32rem,calc(100vw-2rem))] items-center gap-2 rounded-full py-1.5 pl-4 pr-1.5 text-xs animate-slide-up-fade',
+                    layoutFailed ? 'border-red-500/25 text-red-300' : 'text-white',
+                  ),
                 )}
               >
+                {layoutFailed && (
+                  <CircleAlert
+                    className={cn('size-3.5 shrink-0', ALERT_STYLES.danger.icon)}
+                    aria-hidden
+                  />
+                )}
                 <span className="truncate">{status}</span>
+                {layoutFailed && (
+                  <button
+                    type="button"
+                    onClick={retryLayout}
+                    className="shrink-0 rounded-full bg-white/10 px-2.5 py-0.5 text-2xs font-medium text-white transition-colors hover:bg-white/20"
+                  >
+                    Try again
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={letGo}
@@ -460,11 +486,24 @@ function Canvas({
         </ReactFlow>
       </PickLine.Provider>
 
-      {!laid && (
-        <p className="pointer-events-none absolute inset-0 flex items-center justify-center text-sm text-muted">
-          {failed ? 'The graph could not be laid out.' : 'Laying out the graph…'}
-        </p>
-      )}
+      {!laid &&
+        (failed ? (
+          <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-4">
+            <Callout
+              layout="panel"
+              tone="danger"
+              title="The graph could not be laid out"
+              onRetry={retryLayout}
+              className="pointer-events-auto w-full max-w-sm backdrop-blur-md"
+            >
+              The layout worker stopped unexpectedly.
+            </Callout>
+          </div>
+        ) : (
+          <p className="pointer-events-none absolute inset-0 flex items-center justify-center text-sm text-muted">
+            Laying out the graph…
+          </p>
+        ))}
     </div>
   );
 }

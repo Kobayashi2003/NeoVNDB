@@ -20,6 +20,7 @@ import { Selectable, SelectButton } from '@/components/ui/Selection';
 import { useNavigate } from '@/hooks/useNavigate';
 import { useShelfChoice, type Choosing } from '@/hooks/useShelfChoice';
 import { ControlLabel } from '@/components/ui/ControlLabel';
+import { InlineAlert } from '@/components/ui/InlineAlert';
 import { Notice, noticeAction } from '@/components/ui/Notice';
 import { StickyBar } from '@/components/ui/StickyBar';
 import { Placeholder } from '@/components/ui/Surface';
@@ -161,9 +162,18 @@ export function ShelfPanel({
         title="This could not be loaded"
         tone="trouble"
         actions={
-          <Link href="/u/collections" className={noticeAction()}>
-            All collections
-          </Link>
+          <>
+            <button
+              type="button"
+              onClick={() => setMine(n => n + 1)}
+              className={noticeAction(true)}
+            >
+              Try again
+            </button>
+            <Link href="/u/collections" className={noticeAction()}>
+              All collections
+            </Link>
+          </>
         }
       >
         {activeError}
@@ -253,11 +263,7 @@ export function ShelfPanel({
               {own.map(s => s.label.toLowerCase()).join(' and ')} work.
             </p>
           )}
-          {activeError && (
-            <p role="alert" className="text-xs text-red-400">
-              {activeError}
-            </p>
-          )}
+          {activeError && <InlineAlert>{activeError}</InlineAlert>}
 
           {rows.length === 0 ? (
             <p className="text-sm text-muted">

@@ -6,6 +6,7 @@
 import { useEffect, useState } from 'react';
 import { Bookmark, BookmarkCheck, Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { InlineAlert } from '@/components/ui/InlineAlert';
 import { MenuLabel, MenuMark, MenuPanel, menuItem } from '@/components/ui/Menu';
 import {
   addMark,
@@ -147,11 +148,7 @@ export function CollectionButton({ id }: { id: string }) {
             </>
           )}
 
-          {error && (
-            <p role="alert" className="px-2.5 py-1.5 text-xs text-red-400">
-              {error}
-            </p>
-          )}
+          {error && <InlineAlert className="mx-1 my-1 px-2.5 py-1.5">{error}</InlineAlert>}
         </MenuPanel>
       )}
     </div>

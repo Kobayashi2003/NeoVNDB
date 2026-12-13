@@ -23,6 +23,9 @@ import {
 } from '@/lib/admin';
 import { commas } from '@/lib/format';
 import { errorText } from '@/lib/user';
+import { Callout } from '@/components/ui/Callout';
+import { InlineAlert } from '@/components/ui/InlineAlert';
+import { StatusPill } from '@/components/ui/StatusPill';
 import { Placeholder, PlaceholderLines } from '@/components/ui/Surface';
 import { Button, Card, Facts, Failure, JobFacts, Output, bytes, span, when } from './parts';
 import {
@@ -151,25 +154,31 @@ export function Mirror() {
         <Card
           title="Generations"
           aside={
-            prev &&
-            (confirming ? (
-              <span className="flex items-center gap-2 text-xs">
-                Roll back to {prev.code}?
-                <Button danger disabled={busy} onClick={() => act(rollback)}>
-                  Roll back
-                </Button>
-                <Button disabled={busy} onClick={() => setConfirming(false)}>
-                  Keep
-                </Button>
-              </span>
+            mirror.error ? (
+              <StatusPill tone="danger" size="sm">
+                Unreachable
+              </StatusPill>
             ) : (
-              <Button disabled={busy || m?.update.running} onClick={() => setConfirming(true)}>
-                Roll back…
-              </Button>
-            ))
+              prev &&
+              (confirming ? (
+                <span className="flex items-center gap-2 text-xs">
+                  Roll back to {prev.code}?
+                  <Button danger disabled={busy} onClick={() => act(rollback)}>
+                    Roll back
+                  </Button>
+                  <Button disabled={busy} onClick={() => setConfirming(false)}>
+                    Keep
+                  </Button>
+                </span>
+              ) : (
+                <Button disabled={busy || m?.update.running} onClick={() => setConfirming(true)}>
+                  Roll back…
+                </Button>
+              ))
+            )
           }
         >
-          <Failure text={mirror.error} />
+          <Failure text={mirror.error} onRetry={refresh} />
           {m && (
             <>
               <div className="overflow-x-auto">
@@ -192,7 +201,9 @@ export function Mirror() {
                           {g.finished_at ? (
                             when(g.finished_at)
                           ) : (
-                            <span className="text-red-400">unfinished</span>
+                            <StatusPill tone="danger" size="sm">
+                              Unfinished
+                            </StatusPill>
                           )}
                         </td>
                       </tr>
@@ -201,10 +212,10 @@ export function Mirror() {
                 </table>
               </div>
               {m.ddl_stale && (
-                <p className="text-xs text-amber-300">
+                <InlineAlert variant="box" tone="warning">
                   The live generation was built by older schema code; the next import picks the
                   changes up.
-                </p>
+                </InlineAlert>
               )}
               <Facts
                 rows={[
@@ -240,7 +251,16 @@ export function Mirror() {
                       ? 'off'
                       : `every ${span(m.schedule.every)}; after a failed download, ${span(m.schedule.retry_after)}`,
                   ],
-                  ['Serving', live ? live.code : <span className="text-red-400">nothing</span>],
+                  [
+                    'Serving',
+                    live ? (
+                      live.code
+                    ) : (
+                      <StatusPill tone="danger" size="sm">
+                        Nothing
+                      </StatusPill>
+                    ),
+                  ],
                 ]}
               />
               <Output lines={m.update.output} />
@@ -270,14 +290,20 @@ export function Mirror() {
         <Card
           title="Images"
           aside={
-            crawl && (
-              <Button disabled={busy || crawl.running} onClick={() => act(startCrawl)}>
-                {crawl.running ? 'Crawling…' : 'Crawl now'}
-              </Button>
+            images.error ? (
+              <StatusPill tone="danger" size="sm">
+                Unreachable
+              </StatusPill>
+            ) : (
+              crawl && (
+                <Button disabled={busy || crawl.running} onClick={() => act(startCrawl)}>
+                  {crawl.running ? 'Crawling…' : 'Crawl now'}
+                </Button>
+              )
             )
           }
         >
-          <Failure text={images.error} />
+          <Failure text={images.error} onRetry={refresh} />
           {crawl && images.value && (
             <>
               {report && report.known > 0 && (
@@ -313,14 +339,20 @@ export function Mirror() {
         <Card
           title="User database backups"
           aside={
-            saved.value && (
-              <Button disabled={busy} onClick={() => act(backUp)}>
-                Back up now
-              </Button>
+            saved.error ? (
+              <StatusPill tone="danger" size="sm">
+                Unreachable
+              </StatusPill>
+            ) : (
+              saved.value && (
+                <Button disabled={busy} onClick={() => act(backUp)}>
+                  Back up now
+                </Button>
+              )
             )
           }
         >
-          <Failure text={saved.error} />
+          <Failure text={saved.error} onRetry={refresh} />
           {saved.value && (
             <>
               <Facts
@@ -370,16 +402,19 @@ export function Mirror() {
                 .
               </p>
             ) : (
-              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                <p className="text-amber-300">
-                  The live generation has no all-ages list, or one older than this version reads, so
-                  nothing is held back from anyone yet. It can be built from what the generation
-                  already holds, in a few seconds; every import builds one after this.
-                </p>
-                <Button disabled={busy || m.update.running} onClick={() => act(buildAllAges)}>
-                  Build the list
-                </Button>
-              </div>
+              <Callout
+                layout="banner"
+                tone="warning"
+                action={
+                  <Button disabled={busy || m.update.running} onClick={() => act(buildAllAges)}>
+                    Build the list
+                  </Button>
+                }
+              >
+                The live generation has no all-ages list, or one older than this version reads, so
+                nothing is held back from anyone yet. It can be built from what the generation
+                already holds, in a few seconds; every import builds one after this.
+              </Callout>
             ))
           }
         />

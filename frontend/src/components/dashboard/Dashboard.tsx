@@ -41,6 +41,7 @@ import { SignInFirst } from '@/components/user/SignInFirst';
 import { ChoiceMenu, type MenuChoice } from '@/components/ui/ChoiceMenu';
 import { ControlLabel } from '@/components/ui/ControlLabel';
 import { Segmented } from '@/components/ui/Segmented';
+import { Callout } from '@/components/ui/Callout';
 import { Notice, noticeAction } from '@/components/ui/Notice';
 import { StickyBar } from '@/components/ui/StickyBar';
 import { Placeholder, surface } from '@/components/ui/Surface';
@@ -87,7 +88,7 @@ export function Dashboard() {
 }
 
 function Board({ waiting }: { waiting: boolean }) {
-  const { held, error } = useHoldings(!waiting);
+  const { held, error, retry: retryHoldings } = useHoldings(!waiting);
   const { original, sexual } = usePrefs();
   const [source, setSource] = useState('all');
   const [range, setRange] = useState<Range>('all');
@@ -128,7 +129,21 @@ function Board({ waiting }: { waiting: boolean }) {
 
   if (error) {
     return (
-      <Notice icon={TriangleAlert} title="The dashboard could not be loaded" tone="trouble">
+      <Notice
+        icon={TriangleAlert}
+        title="The dashboard could not be loaded"
+        tone="trouble"
+        actions={
+          <>
+            <button type="button" onClick={retryHoldings} className={noticeAction(true)}>
+              Try again
+            </button>
+            <Link href="/" className={noticeAction()}>
+              Front page
+            </Link>
+          </>
+        }
+      >
         {error}
       </Notice>
     );
@@ -250,25 +265,17 @@ function Board({ waiting }: { waiting: boolean }) {
       </StickyBar>
 
       {(detailsError || statsError) && (
-        <div
+        <Callout
+          layout="banner"
+          tone="warning"
           role="alert"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-red-500/25 bg-red-500/[0.04] px-4 py-2.5 text-xs text-red-300"
+          onRetry={() => {
+            if (detailsError) retryDetails();
+            if (statsError) retryStats();
+          }}
         >
-          <span className="flex items-center gap-2">
-            <TriangleAlert className="h-3.5 w-3.5 shrink-0 text-red-400" aria-hidden />
-            Some dashboard data could not be loaded.
-          </span>
-          <button
-            type="button"
-            onClick={() => {
-              if (detailsError) retryDetails();
-              if (statsError) retryStats();
-            }}
-            className="rounded-full bg-white/10 px-3 py-1 font-medium text-white transition-colors hover:bg-white/20"
-          >
-            Try again
-          </button>
-        </div>
+          Some dashboard data could not be loaded.
+        </Callout>
       )}
 
       {/* From xl the titles are a column beside the charts, pinned under the

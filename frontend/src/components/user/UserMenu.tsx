@@ -21,6 +21,7 @@ import { errorText, UserError } from '@/lib/user';
 import { useNavigate } from '@/hooks/useNavigate';
 import { useSession } from '@/hooks/useSession';
 import { useMenu } from '@/hooks/useMenu';
+import { InlineAlert } from '@/components/ui/InlineAlert';
 import { MenuDivider, MenuLabel, MenuPanel, menuItem } from '@/components/ui/Menu';
 import { Chevron, CONTROL_H, pill } from '@/components/ui/Pill';
 
@@ -158,9 +159,7 @@ function SignedIn() {
             Sign out everywhere
           </button>
           {trouble && (
-            <p role="alert" className="max-w-56 px-3 py-1.5 text-xs text-red-400">
-              {trouble}
-            </p>
+            <InlineAlert className="mx-1 my-1 max-w-56 px-2.5 py-1.5">{trouble}</InlineAlert>
           )}
         </MenuPanel>
       )}

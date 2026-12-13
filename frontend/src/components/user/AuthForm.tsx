@@ -9,6 +9,7 @@ import { errorText, RULES } from '@/lib/user';
 import { useNavigate } from '@/hooks/useNavigate';
 import { useSession } from '@/hooks/useSession';
 import { actionButton, field } from '@/components/ui/Field';
+import { InlineAlert } from '@/components/ui/InlineAlert';
 import { surface } from '@/components/ui/Surface';
 
 /** These two, which are no place to arrive already signed in. */
@@ -102,11 +103,7 @@ export function AuthForm({ mode, next }: { mode: 'login' | 'register'; next?: st
         />
       )}
 
-      {error && (
-        <p role="alert" className="text-xs text-red-400">
-          {error}
-        </p>
-      )}
+      {error && <InlineAlert>{error}</InlineAlert>}
 
       <button
         type="submit"

@@ -8,7 +8,7 @@ export const metadata: Metadata = { title: 'Not found - NeoVNDB' };
 
 export default function NotFound() {
   return (
-    <Trouble icon={SearchX} title="Nothing here">
+    <Trouble icon={SearchX} title="Nothing here" code="HTTP 404 · Not found">
       That address does not name anything in this mirror. An id that vndb has since hidden or merged
       will land here too.
     </Trouble>

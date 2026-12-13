@@ -13,6 +13,7 @@ import { usePrefsSync } from '@/hooks/accountPrefs';
 import { useSession } from '@/hooks/useSession';
 import { menuItem } from '@/components/ui/Menu';
 import { pill } from '@/components/ui/Pill';
+import { StatusPill } from '@/components/ui/StatusPill';
 import { PreferencesSection } from './PreferencesSection';
 import { SyncSection } from './SyncSection';
 import { AccountSection } from './AccountSection';
@@ -44,58 +45,39 @@ function SyncStatusPill() {
   }
 
   if (session.status !== 'in') {
-    return (
-      <span className="inline-flex h-7 items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-3 text-xs font-medium text-muted">
-        <span className="size-1.5 rounded-full bg-subtle" aria-hidden />
-        Local only
-      </span>
-    );
+    return <StatusPill tone="muted">Local only</StatusPill>;
   }
+
+  const href = settingsTabHref('sync');
 
   if (sync.status === 'conflict') {
     return (
-      <Link
-        href={settingsTabHref('sync')}
-        className="inline-flex h-7 items-center gap-1.5 rounded-full border border-yellow-500/40 bg-yellow-500/10 px-3 text-xs font-medium text-yellow-300 transition-colors hover:bg-yellow-500/20"
-      >
-        <span className="size-1.5 rounded-full bg-yellow-400" aria-hidden />
+      <StatusPill tone="warning" href={href}>
         Choose sync copy
-      </Link>
+      </StatusPill>
     );
   }
 
   if (sync.status === 'error') {
     return (
-      <Link
-        href={settingsTabHref('sync')}
-        className="inline-flex h-7 items-center gap-1.5 rounded-full border border-red-500/35 bg-red-500/10 px-3 text-xs font-medium text-red-300 transition-colors hover:bg-red-500/20"
-      >
-        <span className="size-1.5 rounded-full bg-red-400" aria-hidden />
+      <StatusPill tone="danger" href={href}>
         Sync error
-      </Link>
+      </StatusPill>
     );
   }
 
   if (sync.enabled) {
     return (
-      <Link
-        href={settingsTabHref('sync')}
-        className="inline-flex h-7 items-center gap-1.5 rounded-full border border-accent/30 bg-accent/10 px-3 text-xs font-medium text-accent transition-colors hover:bg-accent/20"
-      >
-        <span className="size-1.5 rounded-full bg-accent" aria-hidden />
+      <StatusPill tone="active" href={href}>
         Cloud sync on
-      </Link>
+      </StatusPill>
     );
   }
 
   return (
-    <Link
-      href={settingsTabHref('sync')}
-      className="inline-flex h-7 items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-3 text-xs font-medium text-muted transition-colors hover:bg-white/10 hover:text-white"
-    >
-      <span className="size-1.5 rounded-full bg-subtle" aria-hidden />
+    <StatusPill tone="muted" href={href}>
       Cloud sync off
-    </Link>
+    </StatusPill>
   );
 }
 

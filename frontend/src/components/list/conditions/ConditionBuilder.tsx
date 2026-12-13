@@ -7,6 +7,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from '@/hooks/useNavigate';
 import { Code2, Wand2 } from 'lucide-react';
 import { ApiError, list } from '@/lib/api';
+import { FIELD_ERROR } from '@/lib/feedback';
 import { commas } from '@/lib/format';
 import { NOUN, TIDY_RULES } from '@/lib/conditions';
 import { group, type Group, outline, parse, print, tidy } from '@/lib/expr';
@@ -14,6 +15,7 @@ import { filtersOf, type Params, withParams } from '@/lib/href';
 import { LIST } from '@/lib/list';
 import { cn } from '@/lib/utils';
 import { actionButton, FIELD_FOCUS } from '@/components/ui/Field';
+import { InlineAlert } from '@/components/ui/InlineAlert';
 import { surface } from '@/components/ui/Surface';
 import { type Builder, BuilderContext, describe, prune, update } from './context';
 import { ModeMenu } from './menus';
@@ -84,23 +86,19 @@ export function ConditionBuilder({
               placeholder="Write conditions as text"
               className={cn(
                 'min-h-8 w-full resize-none rounded-lg border bg-white/[0.04] px-3 py-1.5 font-mono text-xs leading-relaxed text-white [field-sizing:content] placeholder:font-sans placeholder:text-muted',
-                error
-                  ? 'border-red-400/60 outline-none focus:ring-2 focus:ring-red-400/20'
-                  : cn('border-white/10', FIELD_FOCUS),
+                error ? FIELD_ERROR : cn('border-white/10', FIELD_FOCUS),
               )}
             />
-            <p
-              className={cn('text-2xs', error ? 'text-red-400' : 'text-muted')}
-              role={error ? 'alert' : undefined}
-            >
-              {error ?? (
-                <>
-                  <code>,</code> or · <code>+</code> and · <code>!</code> not · <code>( )</code>{' '}
-                  group · <code>&quot;…&quot;</code> quote · <code>release=(…)</code> about a
-                  related item
-                </>
-              )}
-            </p>
+            {error ? (
+              <InlineAlert variant="compact" className="text-2xs">
+                {error}
+              </InlineAlert>
+            ) : (
+              <p className="text-2xs text-muted">
+                <code>,</code> or · <code>+</code> and · <code>!</code> not · <code>( )</code> group
+                · <code>&quot;…&quot;</code> quote · <code>release=(…)</code> about a related item
+              </p>
+            )}
           </div>
         )}
 
@@ -119,8 +117,11 @@ export function ConditionBuilder({
         </div>
 
         <div className="flex flex-wrap items-center justify-end gap-1 border-t border-white/5 px-3 py-2 text-xs">
-          <span className="mr-auto tabular-nums text-muted" aria-live="polite">
-            {preview}
+          <span
+            className={cn('mr-auto tabular-nums', preview.failed ? 'text-red-400' : 'text-muted')}
+            aria-live="polite"
+          >
+            {preview.text}
           </span>
           <button
             type="button"
@@ -179,8 +180,12 @@ export function ConditionBuilder({
 const capitalised = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /** Live match count for the expression, alongside the page's other filters. */
-function usePreview(type: string, params: Params, expression: string | null): string {
-  const [answer, setAnswer] = useState<{ for: string; text: string } | null>(null);
+function usePreview(
+  type: string,
+  params: Params,
+  expression: string | null,
+): { text: string; failed: boolean } {
+  const [answer, setAnswer] = useState<{ for: string; text: string; failed: boolean } | null>(null);
 
   useEffect(() => {
     if (expression === null) return;
@@ -191,12 +196,15 @@ function usePreview(type: string, params: Params, expression: string | null): st
       delete filters.f;
       if (expression) filters.f = expression;
       list(LIST[type].type, { fields: 'id', limit: 1, filters }).then(
-        page => live && setAnswer({ for: expression, text: `${commas(page.count)} matches` }),
+        page =>
+          live &&
+          setAnswer({ for: expression, text: `${commas(page.count)} matches`, failed: false }),
         e =>
           live &&
           setAnswer({
             for: expression,
             text: e instanceof ApiError && e.status === 400 ? e.message : 'Could not count',
+            failed: true,
           }),
       );
     }, 400);
@@ -206,6 +214,8 @@ function usePreview(type: string, params: Params, expression: string | null): st
     };
   }, [type, params, expression]);
 
-  if (expression === null) return '';
-  return answer?.for === expression ? answer.text : 'Counting…';
+  if (expression === null) return { text: '', failed: false };
+  return answer?.for === expression
+    ? { text: answer.text, failed: answer.failed }
+    : { text: 'Counting…', failed: false };
 }
