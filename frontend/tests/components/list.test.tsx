@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FilterBar } from '@/components/list/FilterBar';
 import { Pagination } from '@/components/results/Pagination';
 import { Results, ResultsWaiting } from '@/components/results/Results';
+import { ReleaseCard } from '@/components/results/ResultCards';
 import { SearchBox } from '@/components/list/SearchBox';
 import { SortLinks } from '@/components/results/SortLinks';
 import { SortMenu } from '@/components/results/SortMenu';
@@ -394,5 +395,31 @@ describe('VNSimilar', () => {
     await act(async () => fireEvent.scroll(strip));
     expect(more).toBeDisabled();
     expect(back).toBeEnabled();
+  });
+});
+
+describe('ReleaseCard', () => {
+  it('requests uncensored in LIST.r.fields and colours uncensored age ratings magenta', () => {
+    expect(LIST.r.fields.split(',')).toContain('uncensored');
+    const { container } = render(
+      <ReleaseCard
+        row={{
+          id: 'r9',
+          title: 'Uncensored Cut',
+          alttitle: null,
+          released: '2026-01-01',
+          minage: 18,
+          uncensored: true,
+          platforms: ['win'],
+          titles: [{ lang: 'en', mtl: false }],
+          official: true,
+          patch: false,
+          freeware: false,
+        }}
+      />,
+    );
+    const badges = within(container).getAllByText('18+');
+    expect(badges).toHaveLength(2);
+    for (const badge of badges) expect(badge).toHaveClass('text-fuchsia-400');
   });
 });

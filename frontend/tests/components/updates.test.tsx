@@ -196,6 +196,7 @@ describe('UpdatesPanel', () => {
                 alttitle: null,
                 released: '2026-12-20',
                 minage: 0,
+                uncensored: false,
                 platforms: ['win'],
                 titles: [{ lang: 'en', mtl: false }],
                 official: true,
@@ -516,5 +517,65 @@ describe('UpdatesPanel', () => {
       expect(container.querySelector('.skeleton-stage')).toBeNull();
     });
     expect(screen.getByText(/your visual novels collections are empty/i)).toBeVisible();
+  });
+
+  it('colours uncensored release age ratings magenta in update rows', () => {
+    const entries: TimelineEntry[] = [
+      {
+        index: 0,
+        meta: {
+          id: 'r201',
+          date: '2026-12-20',
+          created: '2026-12-20',
+          because: [],
+          total_reasons: 0,
+        },
+        row: {
+          id: 'r201',
+          title: 'Uncensored Edition',
+          alttitle: null,
+          released: '2026-12-20',
+          minage: 18,
+          uncensored: true,
+          platforms: ['win'],
+          titles: [{ lang: 'en', mtl: false }],
+          official: true,
+          patch: false,
+          freeware: false,
+        },
+      },
+      {
+        index: 1,
+        meta: {
+          id: 'r202',
+          date: '2026-12-21',
+          created: '2026-12-21',
+          because: [],
+          total_reasons: 0,
+        },
+        row: {
+          id: 'r202',
+          title: 'Censored Edition',
+          alttitle: null,
+          released: '2026-12-21',
+          minage: 18,
+          uncensored: false,
+          platforms: ['win'],
+          titles: [{ lang: 'ja', mtl: false }],
+          official: true,
+          patch: false,
+          freeware: false,
+        },
+      },
+    ];
+
+    render(<TimelineGroups entries={entries} source="v" target="r" view="recent" />);
+
+    const badges = screen.getAllByText('18+');
+    expect(badges).toHaveLength(4);
+    expect(badges[0]).toHaveClass('text-fuchsia-400');
+    expect(badges[1]).toHaveClass('text-fuchsia-400');
+    expect(badges[2]).toHaveClass('text-red-400');
+    expect(badges[3]).toHaveClass('text-red-400');
   });
 });

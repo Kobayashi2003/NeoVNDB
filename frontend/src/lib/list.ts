@@ -95,6 +95,7 @@ export const LIST: Record<string, ListSpec> = {
       'alttitle',
       'released',
       'minage',
+      'uncensored',
       'platforms',
       'titles.lang',
       'titles.mtl',

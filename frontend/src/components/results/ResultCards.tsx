@@ -253,7 +253,7 @@ export function ReleaseCard({ row }: { row: ReleaseRow }) {
     <Row href={`/${row.id}`}>
       <span className="hidden w-24 shrink-0 text-xs text-muted sm:block">{date}</span>
       <span className="hidden w-14 shrink-0 text-xs sm:block">
-        <AgeRating minage={row.minage} />
+        <AgeRating minage={row.minage} uncensored={row.uncensored ?? false} />
       </span>
       <span className={cn('min-w-0 flex-1', !row.official && 'opacity-60')}>
         <span className="block truncate text-sm">
@@ -264,7 +264,7 @@ export function ReleaseCard({ row }: { row: ReleaseRow }) {
         </span>
         <span className="mt-0.5 flex items-center gap-2 text-xs text-muted sm:hidden">
           {date}
-          <AgeRating minage={row.minage} />
+          <AgeRating minage={row.minage} uncensored={row.uncensored ?? false} />
           <span className="inline-flex items-center gap-1">{icons}</span>
         </span>
       </span>

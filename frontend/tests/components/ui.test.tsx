@@ -199,6 +199,9 @@ describe('small pieces', () => {
     const { container, rerender } = render(<AgeRating minage={18} />);
     expect(container.textContent).toBe('18+');
     expect(container.firstElementChild).toHaveClass('text-red-400');
+    rerender(<AgeRating minage={18} uncensored />);
+    expect(container.textContent).toBe('18+');
+    expect(container.querySelector('span.text-fuchsia-400')).not.toBeNull();
     rerender(<AgeRating minage={0} />);
     expect(container.textContent).toBe('All ages');
     rerender(<AgeRating minage={null} />);

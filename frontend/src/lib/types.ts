@@ -356,6 +356,7 @@ export interface ReleaseRow {
   alttitle: string | null;
   released: string;
   minage: number | null;
+  uncensored: boolean | null;
   platforms: string[];
   /** One per language the release is in; `mtl` is a machine translation. */
   titles: { lang: string; mtl: boolean }[];
