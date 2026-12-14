@@ -154,7 +154,8 @@ cd edge;          caddy run                     # edge, 17030
 The edge needs the upstreams and image directory in its environment, as
 `start.ps1` sets them: `VNDBSERVE_UPSTREAM=127.0.0.1:17031`,
 `IMGSERVE_UPSTREAM=127.0.0.1:17032`, `USERSERVE_UPSTREAM=127.0.0.1:17033`,
-`NEXT_UPSTREAM=127.0.0.1:17034` and `NEOVNDB_IMAGE_DIR` (default `data/images`).
+`NEXT_UPSTREAM=127.0.0.1:17034` and `NEOVNDB_IMAGE_DIR` (default `../data/images`,
+relative to `edge/`).
 
 Open the site at <http://127.0.0.1:17030>, never on Next's own port: only the
 edge serves the API prefixes. Another device on the network can use this
@@ -201,12 +202,12 @@ Caddy has no `.env`; `start.ps1` sets its environment.
 
 | Command | What it does |
 | --- | --- |
-| `serve` | Run the read API; it also updates the mirror on a schedule |
-| `images` | Run the image mirror; it also crawls ahead of readers |
+| `serve [--addr host:port]` | Run the read API; it also updates the mirror on a schedule |
+| `images [--addr host:port]` | Run the image mirror; it also crawls ahead of readers |
 | `crawl [--limit n]` | Fetch missing images now (`0`: all of them) |
 | `update [--force]` | Import and go live if upstream is newer |
 | `import [--file p] [--promote] [--force]` | Load an archive into `vndb_next` |
-| `db status \| init <code> \| check \| promote \| rollback \| drop <schema> \| verify` | Inspect and manage generations |
+| `db status \| init <code> \| check \| promote [--force] \| rollback \| drop <schema> \| verify` | Inspect and manage generations |
 | `db withheld` | Build the live generation's all-ages list from what it holds (the admin page's Build the list) |
 | `trans status \| seed [file] \| export [file]` | The translation corpus, kept in `internal/trans/init.json` |
 
@@ -231,7 +232,7 @@ system scheduler. Each waits `*_FIRST_AFTER`, then runs every `*_EVERY`
 | Expire sessions | user service | `NEOVNDB_USERS_SWEEP_EVERY` (1h) |
 | Back up the user database | user service | when the newest is older than `NEOVNDB_USERS_BACKUP_EVERY` (a week) |
 
-The two jobs in `backend/vndb`, and `NEOVNDB_GUARD_MAX_LOSS`,
+The two jobs in `backend/vndb`, and `NEOVNDB_ALL_AGES`, `NEOVNDB_GUARD_MAX_LOSS`,
 `NEOVNDB_DUMP_KEEP` and `NEOVNDB_IMAGE_MISS`, can also be set on the admin
 page. A change takes effect at once and is kept in `data/settings/`, which
 holds only what differs from `.env` and wins over it at the next start.
@@ -257,7 +258,8 @@ in, need `NEOVNDB_USERS_TEST_DB_URL` pointing at a database whose name ends in
 `_test`. The Go tests empty its tables before each test; the end-to-end tests
 leave the `e2e_…` accounts they register. Without it they skip. The read API's
 database tests (the all-ages rules, a full generation built and served, the
-import's copy) need `NEOVNDB_TEST_DB_URL`, likewise a `_test` database: each
+`POST /updates` timeline integration, generation lifecycle, and the import's
+copy) need `NEOVNDB_TEST_DB_URL`, likewise a `_test` database: each
 works in schemas of its own and drops them. One database, `neovndb_test`,
 serves both; it holds nothing that is not made again on the next run.
 
