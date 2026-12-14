@@ -224,8 +224,10 @@ export function SettingsShell({
     };
 
     const readFromResize = () => {
-      // Window resizes are not user scrolling: preserve an explicitly pinned anchor.
+      // Window resizes are not user scrolling: preserve an explicitly pinned
+      // anchor and shield it from the clamped scroll event a resize may emit.
       if (pinned.current) {
+        pinned.current.until = Math.max(pinned.current.until, Date.now() + INSTANT_SETTLE_MS);
         setActive(pinned.current.id);
         return;
       }

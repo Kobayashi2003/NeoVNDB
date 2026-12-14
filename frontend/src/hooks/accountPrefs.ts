@@ -96,7 +96,7 @@ function attachWriter(mine: number): void {
           setState({ status: 'synced', lastSyncedAt: Date.now(), error: null });
         }
       } catch (err) {
-        if (mine === generation) {
+        if (mine === generation && pending === 1) {
           setState({ status: 'error', error: errorText(err) });
         }
       } finally {

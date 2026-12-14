@@ -263,9 +263,12 @@ describe('SettingsShell', () => {
       expect(nav2.querySelector('a[href="#sync"]')).toHaveAttribute('aria-current', 'location'),
     );
 
-    // Non-scroll keys (Tab) and resizes must keep #sync pinned instead of letting atBottom steal it.
+    // Non-scroll keys (Tab) and resizes (including a clamped scroll right after
+    // scrollend + resize) must keep #sync pinned instead of letting atBottom steal it.
+    fireEvent(window, new Event('scrollend'));
     fireEvent.keyDown(window, { key: 'Tab' });
     fireEvent(window, new Event('resize'));
+    fireEvent(window, new Event('scroll'));
     expect(nav2.querySelector('a[href="#sync"]')).toHaveAttribute('aria-current', 'location');
 
     // Browser Back returning to empty hash resets active section to Preferences.

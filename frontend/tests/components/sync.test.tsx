@@ -321,4 +321,48 @@ describe('preferences on the account', () => {
     expect(save.mock.calls.at(-1)?.[0]).toMatchObject({ original: true, graphYears: true });
     expect(sync.current.status).toBe('synced');
   });
+
+  it('does not flash a stale error when a superseded write fails while a newer write is queued', async () => {
+    read.mockResolvedValue({ ...DEFAULTS });
+    const { result: prefs } = renderHook(() => usePrefs());
+    const { result: sync } = renderHook(() => usePrefsSync());
+    linkPrefs(true);
+    await settle();
+
+    let rejectFirst!: (err: Error) => void;
+    let resolveSecond!: () => void;
+    save
+      .mockImplementationOnce(
+        () =>
+          new Promise<void>((_, reject) => {
+            rejectFirst = reject;
+          }),
+      )
+      .mockImplementationOnce(
+        () =>
+          new Promise<void>(resolve => {
+            resolveSecond = resolve;
+          }),
+      );
+
+    act(() => prefs.current.set({ original: true }));
+    act(() => prefs.current.set({ spoiler: 2 }));
+    await settle();
+    expect(sync.current.status).toBe('saving');
+
+    // First write fails while the newer full snapshot is still pending.
+    await act(async () => {
+      rejectFirst(new Error('transient blip'));
+      await new Promise(resolve => setTimeout(resolve, 0));
+    });
+    expect(sync.current.status).toBe('saving');
+    expect(sync.current.error).toBeNull();
+
+    await act(async () => {
+      resolveSecond();
+      await new Promise(resolve => setTimeout(resolve, 0));
+    });
+    expect(sync.current.status).toBe('synced');
+    expect(sync.current.error).toBeNull();
+  });
 });
