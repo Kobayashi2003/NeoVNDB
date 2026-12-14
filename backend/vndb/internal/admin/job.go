@@ -33,7 +33,7 @@ type Job struct {
 
 	mu    sync.Mutex
 	state JobState
-	wg    sync.WaitGroup
+	done  chan struct{}
 }
 
 // JobState is a job as the admin page shows it.
@@ -60,8 +60,6 @@ func (j *Job) Run(ctx context.Context) (err error) {
 	if !j.begin() {
 		return ErrRunning
 	}
-	j.wg.Add(1)
-	defer j.wg.Done()
 	return j.exec(ctx)
 }
 
@@ -71,16 +69,21 @@ func (j *Job) Start(ctx context.Context) bool {
 	if !j.begin() {
 		return false
 	}
-	j.wg.Add(1)
 	go func() {
-		defer j.wg.Done()
 		_ = j.exec(ctx)
 	}()
 	return true
 }
 
 // Wait blocks until any active Run or Start execution finishes.
-func (j *Job) Wait() { j.wg.Wait() }
+func (j *Job) Wait() {
+	j.mu.Lock()
+	done := j.done
+	j.mu.Unlock()
+	if done != nil {
+		<-done
+	}
+}
 
 func (j *Job) exec(ctx context.Context) (err error) {
 	buf := &lines{job: j}
@@ -106,6 +109,7 @@ func (j *Job) begin() bool {
 	now := time.Now()
 	j.state.Running, j.state.StartedAt, j.state.FinishedAt = true, &now, nil
 	j.state.Error, j.state.Output = "", []string{}
+	j.done = make(chan struct{})
 	return true
 }
 
@@ -121,6 +125,10 @@ func (j *Job) end(result any, err error) {
 	}
 	if err != nil {
 		j.state.Error = err.Error()
+	}
+	if j.done != nil {
+		close(j.done)
+		j.done = nil
 	}
 }
 

@@ -204,7 +204,13 @@ export function CollectionButton({ id }: { id: string }) {
   async function create(name: string) {
     const epoch = scopeEpoch.current;
     ++revealSeq.current;
-    const made = await createCollection(id[0], name);
+    let made: Collection;
+    try {
+      made = await createCollection(id[0], name);
+    } catch (err) {
+      if (scopeEpoch.current === epoch) throw err;
+      return;
+    }
     if (scopeEpoch.current !== epoch) return;
 
     ++revealSeq.current;
@@ -262,7 +268,7 @@ export function CollectionButton({ id }: { id: string }) {
     });
     chains.current.set(made.id, task);
     await task;
-    if (markErr) throw markErr;
+    if (markErr && scopeEpoch.current === epoch) throw markErr;
   }
 
   return (
@@ -311,11 +317,7 @@ export function CollectionButton({ id }: { id: string }) {
               <NewList
                 onCreate={create}
                 onError={msg =>
-                  setState(prev =>
-                    prev.key === userKey
-                      ? { ...prev, error: msg }
-                      : { key: userKey, held: [], lists: [], error: msg },
-                  )
+                  setState(prev => (prev.key === userKey ? { ...prev, error: msg } : prev))
                 }
               />
             </>
