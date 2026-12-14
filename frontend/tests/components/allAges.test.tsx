@@ -1,6 +1,6 @@
 /** @vitest-environment jsdom */
 import { StrictMode } from 'react';
-import { act, render, renderHook, screen } from '@testing-library/react';
+import { act, render, renderHook, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ViewMenu } from '@/components/layout/ViewMenu';
@@ -122,13 +122,20 @@ describe('the administrator changing all-ages mode', () => {
     expect(router.refresh).toHaveBeenCalledTimes(1);
   });
 
-  it('still detects all-ages mode changes under React StrictMode', async () => {
+  it('re-probes cleanly after an interrupted in-flight viewer check', async () => {
+    let resolveFirst!: (v: Response) => void;
+    let calls = 0;
     const fetch = apis(() => ({}));
-    fetch.mockImplementation(async (input: string | URL | Request) =>
-      String(input).includes('/meta/viewer')
-        ? new Response(JSON.stringify({ masked: true, reason: 'site' }))
-        : new Response('{"user":null}'),
-    );
+    fetch.mockImplementation(async (input: string | URL | Request) => {
+      if (!String(input).includes('/meta/viewer')) return new Response('{"user":null}');
+      calls++;
+      if (calls === 1) {
+        return new Promise<Response>(r => {
+          resolveFirst = r;
+        });
+      }
+      return new Response(JSON.stringify({ masked: true, reason: 'site' }));
+    });
     const { rerender } = render(
       <StrictMode>
         <ViewerRendered value={{ masked: false, reason: null }}>
@@ -136,6 +143,8 @@ describe('the administrator changing all-ages mode', () => {
         </ViewerRendered>
       </StrictMode>,
     );
+    // Navigate to /v (probe #1 hangs), then interrupt by changing rendered props
+    // before probe #1 resolves so cleanup runs while it is still in flight.
     at.path = '/v';
     rerender(
       <StrictMode>
@@ -144,8 +153,65 @@ describe('the administrator changing all-ages mode', () => {
         </ViewerRendered>
       </StrictMode>,
     );
-    await act(async () => {});
+    await waitFor(() => expect(calls).toBe(1));
+
+    rerender(
+      <StrictMode>
+        <ViewerRendered value={{ masked: true, reason: 'guest' }}>
+          <p />
+        </ViewerRendered>
+      </StrictMode>,
+    );
+    // Resolve cancelled first probe; second probe on /v must still have run and refreshed.
+    await waitFor(() => expect(calls).toBe(2));
+    resolveFirst(new Response(JSON.stringify({ masked: false, reason: null })));
+    await waitFor(() => expect(router.refresh).toHaveBeenCalledTimes(1));
+  });
+
+  it('refreshes when a guest signs in before the initial /session probe returns (unknown -> in)', async () => {
+    vi.resetModules();
+    let resolveSession!: () => void;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+        const path = new URL(String(input), 'http://x').pathname;
+        if (path === '/userserve/session') {
+          await new Promise<void>(r => {
+            resolveSession = r;
+          });
+          return new Response('{"user":null}');
+        }
+        if (path === '/userserve/login' && init?.method === 'POST') {
+          return new Response(
+            JSON.stringify({
+              id: 7,
+              username: 'fast',
+              email: null,
+              is_admin: false,
+              created_at: '',
+            }),
+          );
+        }
+        return new Response(JSON.stringify({ preferences: null }));
+      }),
+    );
+
+    const { ViewerRendered: FreshViewer } = await import('@/hooks/useViewer');
+    const { useSession: freshUseSession } = await import('@/hooks/useSession');
+
+    const { result } = renderHook(() => freshUseSession(), {
+      wrapper: ({ children }) => (
+        <FreshViewer value={{ masked: true, reason: 'guest' }}>{children}</FreshViewer>
+      ),
+    });
+    expect(result.current.status).toBe('unknown');
+
+    await act(async () => {
+      await result.current.signIn('fast', 'password123');
+    });
     expect(router.refresh).toHaveBeenCalledTimes(1);
+    resolveSession();
+    await act(async () => {});
   });
 });
 

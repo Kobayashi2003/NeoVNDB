@@ -27,6 +27,13 @@ export function RatingsBar({
   onClose: () => void;
 }) {
   const [confirming, setConfirming] = useState(false);
+  const [prevChosen, setPrevChosen] = useState(chosen);
+  if (chosen !== prevChosen) {
+    setPrevChosen(chosen);
+    if (chosen === 0 && !busy) {
+      setConfirming(false);
+    }
+  }
   const showConfirm = confirming && (chosen > 0 || busy);
 
   return (

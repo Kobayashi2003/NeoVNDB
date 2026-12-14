@@ -109,6 +109,12 @@ export function CollectionButton({ id }: { id: string }) {
         : { key: userKey, held: [], lists: null, error: null },
     );
     try {
+      // Wait for any in-flight optimistic writes to commit before fetching
+      // server state so a quick close/reopen never snapshots pre-write rows.
+      while (chains.current.size > 0) {
+        await Promise.allSettled([...chains.current.values()]);
+        if (!mounted.current || scopeEpoch.current !== epoch || revealSeq.current !== seq) return;
+      }
       const [mine, ids] = await Promise.all([collections(id[0]), holding(id)]);
       if (!mounted.current || scopeEpoch.current !== epoch || revealSeq.current !== seq) return;
       latestHeld.current = new Set(ids);
@@ -161,8 +167,8 @@ export function CollectionButton({ id }: { id: string }) {
           if (scopeEpoch.current === epoch) {
             if (want) committedHeld.current.add(list.id);
             else committedHeld.current.delete(list.id);
+            void refreshCollections();
           }
-          void refreshCollections();
         } catch (err) {
           if (!mounted.current || scopeEpoch.current !== epoch) return;
           if (listSeq.current.get(list.id) !== seq) return;
@@ -199,36 +205,64 @@ export function CollectionButton({ id }: { id: string }) {
     const epoch = scopeEpoch.current;
     ++revealSeq.current;
     const made = await createCollection(id[0], name);
-    // Record the newly created list right away so it stays visible even if
-    // the follow-up `addMark` call fails.
-    if (mounted.current && scopeEpoch.current === epoch) {
+    if (scopeEpoch.current !== epoch) return;
+
+    ++revealSeq.current;
+    const seq = (listSeq.current.get(made.id) ?? 0) + 1;
+    listSeq.current.set(made.id, seq);
+    latestHeld.current.add(made.id);
+
+    // Record the newly created list right away (optimistically holding this
+    // item) and serialise the follow-up addMark on `chains` so rapid clicks
+    // on the new row queue cleanly behind it and failure keeps the list at 0.
+    if (mounted.current) {
       setState(prev => {
         const base =
           prev.key === userKey ? prev : { key: userKey, held: [], lists: [], error: null };
         return {
           ...base,
-          lists: [...(base.lists ?? []).filter(l => l.id !== made.id), { ...made, count: 0 }],
+          lists: [...(base.lists ?? []).filter(l => l.id !== made.id), { ...made, count: 1 }],
+          held: base.held.includes(made.id) ? base.held : [...base.held, made.id],
           error: null,
         };
       });
     }
-    try {
-      await addMark(made.id, id);
-      if (mounted.current && scopeEpoch.current === epoch) {
-        latestHeld.current.add(made.id);
-        committedHeld.current.add(made.id);
-        setState(prev => {
-          if (prev.key !== userKey) return prev;
-          return {
-            ...prev,
-            lists: (prev.lists ?? []).map(l => (l.id === made.id ? { ...l, count: 1 } : l)),
-            held: prev.held.includes(made.id) ? prev.held : [...prev.held, made.id],
-          };
-        });
+
+    let markErr: unknown = null;
+    const task = (async () => {
+      try {
+        await addMark(made.id, id);
+        if (scopeEpoch.current === epoch) {
+          committedHeld.current.add(made.id);
+        }
+      } catch (err) {
+        markErr = err;
+        if (
+          mounted.current &&
+          scopeEpoch.current === epoch &&
+          listSeq.current.get(made.id) === seq
+        ) {
+          latestHeld.current.delete(made.id);
+          setState(prev => {
+            if (prev.key !== userKey) return prev;
+            return {
+              ...prev,
+              lists: (prev.lists ?? []).map(l => (l.id === made.id ? { ...l, count: 0 } : l)),
+              held: prev.held.filter(x => x !== made.id),
+            };
+          });
+        }
+      } finally {
+        if (scopeEpoch.current === epoch) {
+          void refreshCollections();
+        }
       }
-    } finally {
-      void refreshCollections();
-    }
+    })().finally(() => {
+      if (chains.current.get(made.id) === task) chains.current.delete(made.id);
+    });
+    chains.current.set(made.id, task);
+    await task;
+    if (markErr) throw markErr;
   }
 
   return (

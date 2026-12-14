@@ -64,12 +64,13 @@ export function AccountsWaiting() {
 
 export function Accounts({ self }: { self: number }) {
   const [list, setList] = useState<Account[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [reads, setReads] = useState(0);
   const [busy, setBusy] = useState(false);
   const [deleting, setDeleting] = useState<number | null>(null);
   const retry = () => {
-    setError(null);
+    setLoadError(null);
     setReads(n => n + 1);
   };
 
@@ -79,10 +80,10 @@ export function Accounts({ self }: { self: number }) {
       got => {
         if (!live) return;
         setList(got);
-        setError(null);
+        setLoadError(null);
       },
       err => {
-        if (live) setError(errorText(err));
+        if (live) setLoadError(errorText(err));
       },
     );
     return () => {
@@ -92,22 +93,22 @@ export function Accounts({ self }: { self: number }) {
 
   async function act(change: () => Promise<unknown>) {
     setBusy(true);
-    setError(null);
+    setActionError(null);
     try {
       await change();
     } catch (err) {
-      setError(errorText(err));
+      setActionError(errorText(err));
     }
     setDeleting(null);
     setBusy(false);
     setReads(n => n + 1);
   }
 
-  if (!list) return error ? <Failure text={error} onRetry={retry} /> : <AccountsWaiting />;
+  if (!list) return loadError ? <Failure text={loadError} onRetry={retry} /> : <AccountsWaiting />;
 
   return (
     <div className="flex flex-col gap-3">
-      <Failure text={error} />
+      <Failure text={actionError ?? loadError} />
       <Table>
         {list.map(a => (
           <tr key={a.id} className="border-t border-white/5 align-middle">

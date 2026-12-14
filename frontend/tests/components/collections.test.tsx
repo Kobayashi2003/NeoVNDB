@@ -4,6 +4,8 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CollectionButton } from '@/components/user/CollectionButton';
 import { CollectionsPanel } from '@/components/user/CollectionsPanel';
+import { RatingsBar } from '@/components/user/RatingsBar';
+import { SelectBar } from '@/components/user/SelectBar';
 import { forgetCollections, refreshCollections, useCollections } from '@/hooks/useCollections';
 import { useSession } from '@/hooks/useSession';
 
@@ -331,5 +333,111 @@ describe('CollectionButton & account switching', () => {
       await sessionHook.current.signIn('bob', 'secret-123');
     });
     expect(listsHook.current.lists).toBeNull();
+  });
+
+  it('waits for in-flight toggles before reveal reads server state on quick reopen', async () => {
+    forgetCollections();
+    let putInFlight = false;
+    let releasePut!: () => void;
+    let serverHeld = false;
+    let revealAfterReopenStarted = false;
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+        const url = new URL(String(input), 'http://x');
+        const method = init?.method ?? 'GET';
+        if (url.pathname === '/userserve/session') {
+          return new Response(
+            JSON.stringify({ user: { id: 1, username: 'reader', is_admin: false } }),
+          );
+        }
+        if (url.pathname === '/userserve/holding/v17') {
+          if (putInFlight) revealAfterReopenStarted = true;
+          return new Response(JSON.stringify({ collections: serverHeld ? [10] : [] }));
+        }
+        if (method === 'GET' && url.pathname === '/userserve/collections') {
+          return new Response(
+            JSON.stringify({
+              results: [
+                { id: 10, type: 'v', name: 'Playing', count: serverHeld ? 6 : 5, created_at: '' },
+              ],
+            }),
+          );
+        }
+        if (url.pathname === '/userserve/collections/10/marks/v17' && method === 'PUT') {
+          putInFlight = true;
+          await new Promise<void>(r => {
+            releasePut = () => {
+              serverHeld = true;
+              r();
+            };
+          });
+          return new Response(null, { status: 204 });
+        }
+        return new Response(JSON.stringify({ preferences: null }));
+      }),
+    );
+
+    render(<CollectionButton id="v17" />);
+    const toggleBtn = await screen.findByRole('button', { name: 'Save' });
+    await userEvent.click(toggleBtn);
+    const playing = await screen.findByRole('button', { name: /Playing/ });
+
+    // Start PUT, then immediately close & reopen while PUT is still in flight.
+    await userEvent.click(playing);
+    await userEvent.click(toggleBtn);
+    await userEvent.click(toggleBtn);
+    await act(async () => {});
+    // Reopen must NOT have fetched pre-write state yet while PUT is pending.
+    expect(revealAfterReopenStarted).toBe(false);
+
+    releasePut();
+    await waitFor(() => expect(revealAfterReopenStarted).toBe(true));
+    await waitFor(() => {
+      const btn = screen.getByRole('button', { name: /Playing/ });
+      expect(btn).toHaveAttribute('aria-pressed', 'true');
+      expect(btn).toHaveTextContent('6');
+    });
+  });
+
+  it('disarms confirmation in SelectBar and RatingsBar when chosen drops to 0', async () => {
+    const baseSelect = {
+      pageSize: 10,
+      allOnPage: false,
+      lists: [],
+      busy: false,
+      error: null,
+      onAll: () => {},
+      onMove: () => {},
+      onRemove: () => {},
+      onClose: () => {},
+    };
+    const { rerender, unmount } = render(<SelectBar {...baseSelect} chosen={1} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Remove' }));
+    expect(screen.getByText('Remove 1?')).toBeVisible();
+    rerender(<SelectBar {...baseSelect} chosen={0} />);
+    rerender(<SelectBar {...baseSelect} chosen={1} />);
+    expect(screen.queryByText('Remove 1?')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Remove' })).toBeVisible();
+    unmount();
+
+    const baseRate = {
+      pageSize: 10,
+      allOnPage: false,
+      busy: false,
+      error: null,
+      onAll: () => {},
+      onRate: () => {},
+      onClear: () => {},
+      onClose: () => {},
+    };
+    const rated = render(<RatingsBar {...baseRate} chosen={1} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Clear' }));
+    expect(screen.getByText('Clear 1?')).toBeVisible();
+    rated.rerender(<RatingsBar {...baseRate} chosen={0} />);
+    rated.rerender(<RatingsBar {...baseRate} chosen={1} />);
+    expect(screen.queryByText('Clear 1?')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Clear' })).toBeVisible();
   });
 });

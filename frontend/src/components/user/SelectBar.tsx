@@ -34,6 +34,14 @@ export function SelectBar({
 }) {
   const [picking, setPicking] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  const [prevChosen, setPrevChosen] = useState(chosen);
+  if (chosen !== prevChosen) {
+    setPrevChosen(chosen);
+    if (chosen === 0 && !busy) {
+      setConfirming(false);
+      setPicking(false);
+    }
+  }
   const showMenu = picking && chosen > 0 && !busy;
   const showConfirm = confirming && (chosen > 0 || busy);
   const { box, panel: menu } = useMenu(showMenu, setPicking);

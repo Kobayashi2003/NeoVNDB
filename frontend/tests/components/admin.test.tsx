@@ -414,4 +414,55 @@ describe('SettingsCard & Translations retry recovery', () => {
     expect(await screen.findByText('Nothing here.')).toBeVisible();
     expect(transCalls).toBe(2);
   });
+
+  it('keeps an Accounts mutation error visible after the background list reload succeeds', async () => {
+    let listCalls = 0;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = new URL(String(input), 'http://x');
+        if (url.pathname === '/userserve/admin/users' && (init?.method ?? 'GET') === 'GET') {
+          listCalls++;
+          return Response.json({
+            results: [
+              {
+                id: 1,
+                username: 'boss',
+                email: null,
+                is_admin: true,
+                created_at: '2026-01-01T00:00:00Z',
+                collections: 0,
+                marks: 0,
+                ratings: 0,
+                sessions: 1,
+              },
+              {
+                id: 2,
+                username: 'alice',
+                email: null,
+                is_admin: false,
+                created_at: '2026-01-02T00:00:00Z',
+                collections: 0,
+                marks: 0,
+                ratings: 0,
+                sessions: 1,
+              },
+            ],
+          });
+        }
+        return new Response(JSON.stringify({ error: 'Cannot promote alice right now.' }), {
+          status: 500,
+        });
+      }),
+    );
+
+    render(<Accounts self={1} />);
+    await screen.findByText('alice');
+    fireEvent.click(screen.getByRole('button', { name: 'Make admin' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Cannot promote alice right now.');
+    // Let the post-action accounts() reload finish; the mutation alert must stay visible.
+    await waitFor(() => expect(listCalls).toBe(2));
+    expect(screen.getByRole('alert')).toHaveTextContent('Cannot promote alice right now.');
+  });
 });
