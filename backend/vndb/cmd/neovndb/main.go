@@ -177,7 +177,7 @@ func status(ctx context.Context, store *db.Store) error {
 			if g.Complete() {
 				state = "complete"
 			}
-			fmt.Fprintf(w, "%s\t%s\t%s\t%s\n", g.Schema, g.Code, state, g.DDLChecksum[:12])
+			fmt.Fprintf(w, "%s\t%s\t%s\t%s\n", g.Schema, g.Code, state, g.DDLChecksum[:min(12, len(g.DDLChecksum))])
 		}
 	}
 	if st.DDLStale {

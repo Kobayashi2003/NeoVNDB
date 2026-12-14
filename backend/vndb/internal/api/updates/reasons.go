@@ -22,6 +22,7 @@ type rawReason struct {
 func (r *Resolver) loadReasons(ctx context.Context, spec *Spec, sourceIDs, pageIDs []int32, masked bool) (map[int32][]Reason, map[int32]int, error) {
 	visR := func(col string) string { return visCond(masked, vndb.TypeRelease, col) }
 	visV := func(col string) string { return visCond(masked, vndb.TypeVN, col) }
+	visC := func(col string) string { return visCond(masked, vndb.TypeCharacter, col) }
 
 	var (
 		sql  string
@@ -55,9 +56,9 @@ func (r *Resolver) loadReasons(ctx context.Context, spec *Spec, sourceIDs, pageI
 		        ORDER BY rp.id, p.name, p.id`
 
 	case "s:v":
-		sql = staffReasonsSQL("v", spec.Role, "")
+		sql = staffReasonsSQL("v", spec.Role, "", visC("vs.cid"))
 	case "s:r":
-		sql = staffReasonsSQL("r", spec.Role, visV("rv.vid"))
+		sql = staffReasonsSQL("r", spec.Role, visV("rv.vid"), visC("vs.cid"))
 	case "s:c":
 		sql = `SELECT vs.cid, s.id, m.name, m.latin, 'seiyuu'::text
 		         FROM vn_seiyuu vs
@@ -183,7 +184,7 @@ func (r *Resolver) loadReasons(ctx context.Context, spec *Spec, sourceIDs, pageI
 	return reasons, totals, nil
 }
 
-func staffReasonsSQL(target, role, visV string) string {
+func staffReasonsSQL(target, role, visV, visC string) string {
 	var parts []string
 	if role == RoleAll || role == RoleStaff {
 		if target == "v" {
@@ -207,14 +208,14 @@ func staffReasonsSQL(target, role, visV string) string {
 				SELECT vs.id AS target_id, sa.id AS sid, 'seiyuu'::text AS detail
 				  FROM vn_seiyuu vs
 				  JOIN staff_alias sa ON sa.aid = vs.aid
-				 WHERE vs.id = ANY($1::int[]) AND sa.id = ANY($2::int[])`)
+				 WHERE vs.id = ANY($1::int[]) AND sa.id = ANY($2::int[])`+visC)
 		} else {
 			parts = append(parts, `
 				SELECT rv.id AS target_id, sa.id AS sid, 'seiyuu'::text AS detail
 				  FROM releases_vn rv
 				  JOIN vn_seiyuu vs ON vs.id = rv.vid
 				  JOIN staff_alias sa ON sa.aid = vs.aid
-				 WHERE rv.id = ANY($1::int[]) AND sa.id = ANY($2::int[])`+visV)
+				 WHERE rv.id = ANY($1::int[]) AND sa.id = ANY($2::int[])`+visV+visC)
 		}
 	}
 	// Prefer a specific credit role over generic "staff" / "seiyuu" when someone

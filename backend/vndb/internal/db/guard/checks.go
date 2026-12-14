@@ -14,6 +14,9 @@ type Shrunk struct{ MaxLoss float64 }
 func (Shrunk) Name() string { return "shrunk" }
 
 func (c Shrunk) Inspect(live, next Snapshot) []Finding {
+	if c.MaxLoss <= 0 {
+		return nil
+	}
 	var found []Finding
 	for _, table := range sorted(live.Tables) {
 		before := live.Tables[table]

@@ -23,6 +23,7 @@ func NewRedis(ctx context.Context, url string, ttl time.Duration) (*Redis, error
 	}
 	client := redis.NewClient(opt)
 	if err := client.Ping(ctx).Err(); err != nil {
+		_ = client.Close()
 		return nil, fmt.Errorf("redis: %w", err)
 	}
 	return &Redis{client: client, ttl: ttl}, nil

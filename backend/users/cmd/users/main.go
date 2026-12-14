@@ -17,6 +17,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"sync"
 	"syscall"
 	"time"
 
@@ -64,21 +65,33 @@ func run(ctx context.Context) error {
 	}
 	defer st.Close()
 
-	go schedule.Every(ctx, cfg.SweepFirstAfter, cfg.SweepEvery, 0, func(ctx context.Context) error {
-		sweep(ctx, st, log)
-		return nil
-	})
-	if cfg.BackupEvery > 0 {
-		go schedule.Every(ctx, cfg.BackupFirstAfter, cfg.BackupCheckEvery, 0, func(ctx context.Context) error {
-			backUpIfDue(ctx, dumps, cfg.BackupEvery, log)
+	bgCtx, stopBG := context.WithCancel(ctx)
+	var bg sync.WaitGroup
+	bg.Add(1)
+	go func() {
+		defer bg.Done()
+		schedule.Every(bgCtx, cfg.SweepFirstAfter, cfg.SweepEvery, 0, func(ctx context.Context) error {
+			sweep(ctx, st, log)
 			return nil
 		})
+	}()
+	if cfg.BackupEvery > 0 {
+		bg.Add(1)
+		go func() {
+			defer bg.Done()
+			schedule.Every(bgCtx, cfg.BackupFirstAfter, cfg.BackupCheckEvery, 0, func(ctx context.Context) error {
+				backUpIfDue(ctx, dumps, cfg.BackupEvery, log)
+				return nil
+			})
+		}()
 	}
 
 	srv := &http.Server{
 		Addr:              cfg.Addr(),
-		Handler:           api.NewServer(st, cfg, log).Routes(),
+		Handler:           api.NewServerWithContext(bgCtx, st, cfg, log).Routes(),
 		ReadHeaderTimeout: cfg.ReadHeaderTimeout,
+		ReadTimeout:       30 * time.Second,
+		IdleTimeout:       60 * time.Second,
 	}
 
 	done := make(chan error, 1)
@@ -87,13 +100,15 @@ func run(ctx context.Context) error {
 		done <- srv.ListenAndServe()
 	}()
 
+	var serveErr error
 	select {
 	case err := <-done:
-		if errors.Is(err, http.ErrServerClosed) {
-			return nil
+		stopBG()
+		if !errors.Is(err, http.ErrServerClosed) {
+			serveErr = err
 		}
-		return err
 	case <-ctx.Done():
+		stopBG()
 		// 0 waits for in-flight requests however long they take, as the
 		// mirror's processes do, rather than cutting them off at once.
 		shutdown := context.Background()
@@ -102,7 +117,27 @@ func run(ctx context.Context) error {
 			shutdown, cancel = context.WithTimeout(shutdown, cfg.ShutdownTimeout)
 			defer cancel()
 		}
-		return srv.Shutdown(shutdown)
+		serveErr = srv.Shutdown(shutdown)
+	}
+	waitGroup(&bg, cfg.ShutdownTimeout)
+	return serveErr
+}
+
+func waitGroup(wg *sync.WaitGroup, limit time.Duration) {
+	done := make(chan struct{})
+	go func() {
+		wg.Wait()
+		close(done)
+	}()
+	if limit <= 0 {
+		<-done
+		return
+	}
+	timer := time.NewTimer(limit)
+	defer timer.Stop()
+	select {
+	case <-done:
+	case <-timer.C:
 	}
 }
 

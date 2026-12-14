@@ -223,6 +223,21 @@ func Load() (*Config, error) {
 	if c.DatabaseURL == "" {
 		e.errs = append(e.errs, fmt.Errorf("NEOVNDB_DB_URL is not set"))
 	}
+	if c.PageSize < 1 {
+		e.errs = append(e.errs, fmt.Errorf("NEOVNDB_PAGE_SIZE=%d: at least 1", c.PageSize))
+	}
+	if c.MaxPageSize < 0 {
+		e.errs = append(e.errs, fmt.Errorf("NEOVNDB_MAX_PAGE_SIZE=%d: must not be negative", c.MaxPageSize))
+	}
+	if c.DumpKeep < 0 {
+		e.errs = append(e.errs, fmt.Errorf("NEOVNDB_DUMP_KEEP=%d: must not be negative", c.DumpKeep))
+	}
+	if c.GuardMaxLoss < 0 || c.GuardMaxLoss > 1 {
+		e.errs = append(e.errs, fmt.Errorf("NEOVNDB_GUARD_MAX_LOSS=%v: must be between 0 and 1", c.GuardMaxLoss))
+	}
+	if c.ImageMaxBytes <= 0 {
+		e.errs = append(e.errs, fmt.Errorf("NEOVNDB_IMAGE_MAX_BYTES=%d: must be positive", c.ImageMaxBytes))
+	}
 	// Not one of the 0-is-unlimited settings: no fetch slot at all would leave
 	// every image waiting for one, and a negative count cannot be made.
 	if c.ImageFetchParallel < 1 {

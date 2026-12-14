@@ -4,6 +4,7 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -22,6 +23,7 @@ import (
 )
 
 type Server struct {
+	base  context.Context
 	store *store.Store
 	cfg   *config.Config
 	log   *slog.Logger
@@ -37,11 +39,19 @@ type Server struct {
 }
 
 func NewServer(s *store.Store, cfg *config.Config, log *slog.Logger) *Server {
+	return NewServerWithContext(context.Background(), s, cfg, log)
+}
+
+func NewServerWithContext(ctx context.Context, s *store.Store, cfg *config.Config, log *slog.Logger) *Server {
+	if ctx == nil {
+		ctx = context.Background()
+	}
 	decoy, err := auth.Hash("not anyone's password", cfg.BcryptCost)
 	if err != nil {
 		log.Error("making the sign-in decoy hash; unknown usernames will answer faster", "err", err)
 	}
 	return &Server{
+		base:  ctx,
 		store: s, cfg: cfg, log: log,
 		signInFrom: newTries(cfg.SignInTries, cfg.SignInWindow),
 		signInFor:  newTries(cfg.SignInTries, cfg.SignInWindow),
@@ -109,7 +119,24 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("GET /admin/backups", s.adminOnly(s.backups))
 	mux.HandleFunc("POST /admin/backups", s.adminOnly(s.backUp))
 
-	return s.logging(s.recovering(mux))
+	csrf := http.NewCrossOriginProtection()
+	return s.logging(s.recovering(s.bounded(csrf.Handler(mux))))
+}
+
+const defaultRequestTimeout = 15 * time.Second
+
+// bounded caps DB/handler work on ordinary requests so a stalled query cannot
+// pin a goroutine forever; admin backups run under their own 2-minute timeout.
+func (s *Server) bounded(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPost && r.URL.Path == "/admin/backups" {
+			next.ServeHTTP(w, r)
+			return
+		}
+		ctx, cancel := context.WithTimeout(r.Context(), defaultRequestTimeout)
+		defer cancel()
+		next.ServeHTTP(w, r.WithContext(ctx))
+	})
 }
 
 func (s *Server) recovering(next http.Handler) http.Handler {

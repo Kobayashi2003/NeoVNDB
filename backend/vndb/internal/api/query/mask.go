@@ -51,12 +51,24 @@ func Withholdable(entity string) (string, bool) {
 // VisibleSQL is the condition keeping withheld rows of entity, aliased alias,
 // out of a query; TRUE for a type nothing of which is withheld.
 func VisibleSQL(entity, alias string) string {
+	return VisibleColSQL(entity, alias+".id")
+}
+
+// VisibleColSQL is VisibleSQL for an arbitrary id column expression (e.g.
+// "cv.vid" or "cv.rid").
+func VisibleColSQL(entity, colExpr string) string {
 	letter, ok := Withholdable(entity)
 	if !ok {
 		return "TRUE"
 	}
-	return fmt.Sprintf("NOT EXISTS (SELECT 1 FROM withheld w WHERE w.entity_type = '%s' AND w.id = %s.id)",
-		letter, alias)
+	return fmt.Sprintf("NOT EXISTS (SELECT 1 FROM withheld w WHERE w.entity_type = '%s' AND w.id = %s)",
+		letter, colExpr)
+}
+
+// ImageShownSQL is the SQL predicate matching ImageShown for an images row
+// aliased alias.
+func ImageShownSQL(alias string) string {
+	return fmt.Sprintf("%[1]s.c_votecount > 0 AND %[1]s.c_sexual_avg <= 50 AND %[1]s.c_violence_avg <= 50", alias)
 }
 
 // WithheldOf is which of ids ctx's mask withholds; empty when nothing is

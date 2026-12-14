@@ -69,17 +69,20 @@ func (c *Crawler) Run(ctx context.Context) (Report, error) {
 
 	held := map[string]map[int32]bool{}
 	var missing []Ref
+	onDisk := 0
 	for _, r := range want {
 		if held[r.Kind] == nil {
 			if held[r.Kind], err = c.store.held(r.Kind); err != nil {
 				return Report{}, err
 			}
 		}
-		if !held[r.Kind][r.Num] && !c.gone[r] {
+		if held[r.Kind][r.Num] {
+			onDisk++
+		} else if !c.gone[r] {
 			missing = append(missing, r)
 		}
 	}
-	report := Report{Known: len(want), Held: len(want) - len(missing)}
+	report := Report{Known: len(want), Held: onDisk}
 	// The newest are the likeliest to be asked for next.
 	sort.SliceStable(missing, func(i, j int) bool { return missing[i].Num > missing[j].Num })
 

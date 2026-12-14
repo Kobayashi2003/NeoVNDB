@@ -40,12 +40,22 @@ func (s *Source) URL(ref Ref) string {
 // every waiter, so one reader leaving must not cancel it. The client timeout
 // bounds it instead.
 func (s *Source) Fetch(store *Store, ref Ref) ([]byte, error) {
-	s.slots <- struct{}{}
+	return s.FetchContext(context.Background(), store, ref)
+}
+
+// FetchContext is Fetch bounded by a process-level lifecycle context so
+// shutdown can abort waiting for a fetch slot or an in-flight download.
+func (s *Source) FetchContext(ctx context.Context, store *Store, ref Ref) ([]byte, error) {
+	select {
+	case s.slots <- struct{}{}:
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
 	defer func() { <-s.slots }()
 
 	url := s.URL(ref)
 
-	req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, url, nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		return nil, err
 	}

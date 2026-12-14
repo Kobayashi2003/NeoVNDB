@@ -37,30 +37,33 @@ var errUpstream = errors.New("upstream")
 
 // updateOnce imports and promotes upstream's latest archive when it is newer
 // than the live generation, and does nothing otherwise. The scheduled update
-// in `serve` calls the same thing.
+// in `serve` calls the same thing. Runs entirely under ImportLock so a
+// concurrent promote cannot cause a duplicate re-import or double-check upstream.
 func updateOnce(ctx context.Context, out io.Writer, cfg *config.Config, store *db.Store, force bool) error {
-	rel, err := dump.Latest(ctx, cfg.DumpURL)
-	if err != nil {
-		return fmt.Errorf("check %w: %w", errUpstream, err)
-	}
+	return store.Exclusive(ctx, db.ImportLock, func() error {
+		rel, err := dump.Latest(ctx, cfg.DumpURL)
+		if err != nil {
+			return fmt.Errorf("check %w: %w", errUpstream, err)
+		}
 
-	live, err := store.Describe(ctx, db.SchemaLive)
-	if err != nil {
-		return err
-	}
-	switch {
-	case live == nil:
-		fmt.Fprintf(out, "upstream  %s; nothing is live yet\n", rel.Code)
-	case live.Code == rel.Code:
-		fmt.Fprintf(out, "upstream  %s; already live, nothing to do\n", rel.Code)
-		return nil
-	case live.Code > rel.Code:
-		// Upstream republishing an older archive is the shape a mirror
-		// problem takes, and importing it would lose a week of edits.
-		return fmt.Errorf("upstream offers %s but %s is live; refusing to go backwards",
-			rel.Code, live.Code)
-	default:
-		fmt.Fprintf(out, "upstream  %s, live %s\n", rel.Code, live.Code)
-	}
-	return importArchive(ctx, out, cfg, store, "", true, force)
+		live, err := store.Describe(ctx, db.SchemaLive)
+		if err != nil {
+			return err
+		}
+		switch {
+		case live == nil:
+			fmt.Fprintf(out, "upstream  %s; nothing is live yet\n", rel.Code)
+		case live.Code == rel.Code:
+			fmt.Fprintf(out, "upstream  %s; already live, nothing to do\n", rel.Code)
+			return nil
+		case live.Code > rel.Code:
+			// Upstream republishing an older archive is the shape a mirror
+			// problem takes, and importing it would lose a week of edits.
+			return fmt.Errorf("upstream offers %s but %s is live; refusing to go backwards",
+				rel.Code, live.Code)
+		default:
+			fmt.Fprintf(out, "upstream  %s, live %s\n", rel.Code, live.Code)
+		}
+		return importLocked(ctx, out, cfg, store, "", rel, true, force)
+	})
 }

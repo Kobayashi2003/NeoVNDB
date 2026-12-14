@@ -221,6 +221,9 @@ func List(dir string) ([]Copy, error) {
 	out := make([]Copy, 0, len(files))
 	for i := len(files) - 1; i >= 0; i-- {
 		info, err := os.Stat(filepath.Join(dir, files[i]))
+		if os.IsNotExist(err) {
+			continue
+		}
 		if err != nil {
 			return nil, err
 		}

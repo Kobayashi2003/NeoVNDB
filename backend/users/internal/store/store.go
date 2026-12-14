@@ -80,6 +80,13 @@ func unique(err error) bool {
 	return errors.As(err, &pg) && pg.Code == "23505"
 }
 
+// foreignKey reports whether an error is Postgres refusing a missing parent row
+// (e.g. a collection deleted concurrently between ownership check and write).
+func foreignKey(err error) bool {
+	var pg *pgconn.PgError
+	return errors.As(err, &pg) && pg.Code == "23503"
+}
+
 /* ─── Accounts ─────────────────────────────────────────────────────────────── */
 
 type User struct {

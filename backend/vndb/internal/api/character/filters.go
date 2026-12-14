@@ -9,9 +9,19 @@ import (
 )
 
 var filters = map[string]query.FilterFunc{
-	"has_image": query.BoolFilter("c.image IS NOT NULL", "c.image IS NULL"),
+	"has_image": query.Masked(
+		query.BoolFilter("c.image IS NOT NULL", "c.image IS NULL"),
+		query.BoolFilter(
+			`EXISTS (SELECT 1 FROM images im WHERE im.kind = 'ch' AND im.num = c.image AND `+query.ImageShownSQL("im")+`)`,
+			`NOT EXISTS (SELECT 1 FROM images im WHERE im.kind = 'ch' AND im.num = c.image AND `+query.ImageShownSQL("im")+`)`),
+	),
 	// Variants: vndb files a character's other forms under one main entry.
-	"is_variant": query.BoolFilter("c.main IS NOT NULL", "c.main IS NULL"),
+	"is_variant": query.Masked(
+		query.BoolFilter("c.main IS NOT NULL", "c.main IS NULL"),
+		query.BoolFilter(
+			"c.main IS NOT NULL AND "+query.VisibleColSQL(vndb.TypeCharacter, "c.main"),
+			"c.main IS NULL OR NOT ("+query.VisibleColSQL(vndb.TypeCharacter, "c.main")+")"),
+	),
 	"variant_of": query.Relation{Type: vndb.TypeCharacter,
 		From: "chars cm", Owner: "cm.id = c.main", ID: "cm.id",
 		Join: "chars c ON c.id = cm.id"}.Filter(),
@@ -58,21 +68,45 @@ var filters = map[string]query.FilterFunc{
 		Owner: "ct.id = c.id", ID: "ct.tid", Spoiler: "ct.spoil",
 		Join: "traits i ON i.id = ct.tid"}.Filter(),
 
-	"vn": query.Relation{Type: vndb.TypeVN,
-		From: "chars_vns cv", Owner: "cv.id = c.id", ID: "cv.vid",
-		Join: "vn ON vn.id = cv.vid"}.Filter(),
+	"vn": query.Masked(
+		query.Relation{Type: vndb.TypeVN,
+			From: "chars_vns cv", Owner: "cv.id = c.id", ID: "cv.vid",
+			Join: "vn ON vn.id = cv.vid"}.Filter(),
+		query.Relation{Type: vndb.TypeVN,
+			From:  "chars_vns cv",
+			Owner: "cv.id = c.id AND (cv.rid IS NULL OR " + query.VisibleColSQL(vndb.TypeRelease, "cv.rid") + ")",
+			ID:    "cv.vid",
+			Join:  "vn ON vn.id = cv.vid"}.Filter(),
+	),
 	// Voiced under an alias, so the person is reached through staff_alias.
-	"seiyuu": query.Relation{Type: vndb.TypeStaff,
-		From: "vn_seiyuu vs JOIN staff_alias sa ON sa.aid = vs.aid", Owner: "vs.cid = c.id", ID: "sa.id",
-		Join: "staff s ON s.id = sa.id"}.Filter(),
+	"seiyuu": query.Masked(
+		query.Relation{Type: vndb.TypeStaff,
+			From: "vn_seiyuu vs JOIN staff_alias sa ON sa.aid = vs.aid", Owner: "vs.cid = c.id", ID: "sa.id",
+			Join: "staff s ON s.id = sa.id"}.Filter(),
+		query.Relation{Type: vndb.TypeStaff,
+			From:  "vn_seiyuu vs JOIN staff_alias sa ON sa.aid = vs.aid",
+			Owner: "vs.cid = c.id AND " + query.VisibleColSQL(vndb.TypeVN, "vs.id"),
+			ID:    "sa.id",
+			Join:  "staff s ON s.id = sa.id"}.Filter(),
+	),
 
 	// A role belongs to an appearance, not to the character, so it only makes
 	// sense as a condition on some VN.
-	"role": query.Match(func(b *query.Builder, v string) error {
-		b.Where(`EXISTS (
-			SELECT 1 FROM chars_vns cv WHERE cv.id = c.id AND cv.role = %s)`, v)
-		return nil
-	}),
+	"role": query.Masked(
+		query.Match(func(b *query.Builder, v string) error {
+			b.Where(`EXISTS (
+				SELECT 1 FROM chars_vns cv WHERE cv.id = c.id AND cv.role = %s)`, v)
+			return nil
+		}),
+		query.Match(func(b *query.Builder, v string) error {
+			b.Where(`EXISTS (
+				SELECT 1 FROM chars_vns cv
+				 WHERE cv.id = c.id AND cv.role = %s
+				   AND `+query.VisibleColSQL(vndb.TypeVN, "cv.vid")+`
+				   AND (cv.rid IS NULL OR `+query.VisibleColSQL(vndb.TypeRelease, "cv.rid")+`))`, v)
+			return nil
+		}),
+	),
 }
 
 var sorts = map[string]query.Sort{

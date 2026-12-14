@@ -48,6 +48,11 @@ func TestShrunkCatchesLoss(t *testing.T) {
 		snap("b", map[string]int64{"vn": 0})); len(found) != 0 {
 		t.Errorf("empty to empty should pass, got %v", found)
 	}
+	// MaxLoss <= 0 disables the shrink check (as documented by NEOVNDB_GUARD_MAX_LOSS=0).
+	if found := (Shrunk{MaxLoss: 0}).Inspect(snap("a", map[string]int64{"vn": 1000}),
+		snap("b", map[string]int64{"vn": 1})); len(found) != 0 {
+		t.Errorf("MaxLoss=0 should disable shrink check, got %v", found)
+	}
 }
 
 func TestMissingCatchesAnImportThatStoppedEarly(t *testing.T) {

@@ -391,21 +391,16 @@ func (q *Queries) ReleaseTitleList(ctx context.Context, ids []int32) ([]Releases
 }
 
 const releaseVNs = `-- name: ReleaseVNs :many
-SELECT rv.id AS release_id, rv.vid, rv.rtype, v.olang, t.title, t.latin
+SELECT rv.id AS release_id, rv.vid, rv.rtype
   FROM releases_vn rv
-  JOIN vn v ON v.id = rv.vid
-  LEFT JOIN vn_titles t ON t.id = v.id AND t.lang = v.olang
  WHERE rv.id = ANY($1::int[])
  ORDER BY rv.id, rv.vid
 `
 
 type ReleaseVNsRow struct {
-	ReleaseID int32   `db:"release_id" json:"release_id"`
-	Vid       int32   `db:"vid" json:"vid"`
-	Rtype     string  `db:"rtype" json:"rtype"`
-	Olang     string  `db:"olang" json:"olang"`
-	Title     *string `db:"title" json:"title"`
-	Latin     *string `db:"latin" json:"latin"`
+	ReleaseID int32  `db:"release_id" json:"release_id"`
+	Vid       int32  `db:"vid" json:"vid"`
+	Rtype     string `db:"rtype" json:"rtype"`
 }
 
 func (q *Queries) ReleaseVNs(ctx context.Context, ids []int32) ([]ReleaseVNsRow, error) {
@@ -417,14 +412,7 @@ func (q *Queries) ReleaseVNs(ctx context.Context, ids []int32) ([]ReleaseVNsRow,
 	items := []ReleaseVNsRow{}
 	for rows.Next() {
 		var i ReleaseVNsRow
-		if err := rows.Scan(
-			&i.ReleaseID,
-			&i.Vid,
-			&i.Rtype,
-			&i.Olang,
-			&i.Title,
-			&i.Latin,
-		); err != nil {
+		if err := rows.Scan(&i.ReleaseID, &i.Vid, &i.Rtype); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

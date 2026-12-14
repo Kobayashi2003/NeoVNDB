@@ -12,13 +12,10 @@ import (
 // combine with AND in any order.
 var filters = map[string]query.FilterFunc{
 	"length_minutes": query.IntColumn("vn.c_length", 1),
-	"relation": query.Match(func(b *query.Builder, v string) error {
-		if !relationKinds[v] {
-			return query.BadRequest("%q is not a relation; one of seq, preq, set, alt, char, side, par, ser, fan, orig", v)
-		}
-		b.Where(`EXISTS (SELECT 1 FROM vn_relations vr WHERE vr.id = vn.id AND vr.relation = %s)`, v)
-		return nil
-	}),
+	"relation": query.Masked(
+		relationFilter(""),
+		relationFilter(" AND "+query.VisibleColSQL(vndb.TypeVN, "vr.vid")),
+	),
 	"credit": creditFilter,
 
 	// The levels the site blurs by: averages of vndb's 0-2 votes, stored x100.
@@ -44,9 +41,18 @@ var filters = map[string]query.FilterFunc{
 	"description": query.TextFilter("v", "vn"),
 
 	"has_description": query.BoolFilter("vn.description <> ''", "vn.description = ''"),
-	"has_screenshot": query.BoolFilter(
-		"EXISTS (SELECT 1 FROM vn_screenshots s WHERE s.id = vn.id)",
-		"NOT EXISTS (SELECT 1 FROM vn_screenshots s WHERE s.id = vn.id)"),
+	"has_screenshot": query.Masked(
+		query.BoolFilter(
+			"EXISTS (SELECT 1 FROM vn_screenshots s WHERE s.id = vn.id)",
+			"NOT EXISTS (SELECT 1 FROM vn_screenshots s WHERE s.id = vn.id)"),
+		query.BoolFilter(
+			`EXISTS (SELECT 1 FROM vn_screenshots s JOIN images im ON im.kind = 'sf' AND im.num = s.scr
+			          WHERE s.id = vn.id AND (s.rid IS NULL OR `+query.VisibleColSQL(vndb.TypeRelease, "s.rid")+`)
+			            AND `+query.ImageShownSQL("im")+`)`,
+			`NOT EXISTS (SELECT 1 FROM vn_screenshots s JOIN images im ON im.kind = 'sf' AND im.num = s.scr
+			          WHERE s.id = vn.id AND (s.rid IS NULL OR `+query.VisibleColSQL(vndb.TypeRelease, "s.rid")+`)
+			            AND `+query.ImageShownSQL("im")+`)`),
+	),
 	"has_anime": query.BoolFilter(
 		"EXISTS (SELECT 1 FROM vn_anime a WHERE a.id = vn.id)",
 		"NOT EXISTS (SELECT 1 FROM vn_anime a WHERE a.id = vn.id)"),
@@ -88,13 +94,27 @@ var filters = map[string]query.FilterFunc{
 	"staff": query.Relation{Type: vndb.TypeStaff,
 		From: "vn_staff vs JOIN staff_alias sa ON sa.aid = vs.aid", Owner: "vs.id = vn.id", ID: "sa.id",
 		Join: "staff s ON s.id = sa.id"}.Filter(),
-	"seiyuu": query.Relation{Type: vndb.TypeStaff,
-		From: "vn_seiyuu vs JOIN staff_alias sa ON sa.aid = vs.aid", Owner: "vs.id = vn.id", ID: "sa.id",
-		Join: "staff s ON s.id = sa.id"}.Filter(),
+	"seiyuu": query.Masked(
+		query.Relation{Type: vndb.TypeStaff,
+			From: "vn_seiyuu vs JOIN staff_alias sa ON sa.aid = vs.aid", Owner: "vs.id = vn.id", ID: "sa.id",
+			Join: "staff s ON s.id = sa.id"}.Filter(),
+		query.Relation{Type: vndb.TypeStaff,
+			From:  "vn_seiyuu vs JOIN staff_alias sa ON sa.aid = vs.aid",
+			Owner: "vs.id = vn.id AND " + query.VisibleColSQL(vndb.TypeCharacter, "vs.cid"),
+			ID:    "sa.id",
+			Join:  "staff s ON s.id = sa.id"}.Filter(),
+	),
 
-	"character": query.Relation{Type: vndb.TypeCharacter,
-		From: "chars_vns cv", Owner: "cv.vid = vn.id", ID: "cv.id",
-		Join: "chars c ON c.id = cv.id"}.Filter(),
+	"character": query.Masked(
+		query.Relation{Type: vndb.TypeCharacter,
+			From: "chars_vns cv", Owner: "cv.vid = vn.id", ID: "cv.id",
+			Join: "chars c ON c.id = cv.id"}.Filter(),
+		query.Relation{Type: vndb.TypeCharacter,
+			From:  "chars_vns cv",
+			Owner: "cv.vid = vn.id AND (cv.rid IS NULL OR " + query.VisibleColSQL(vndb.TypeRelease, "cv.rid") + ")",
+			ID:    "cv.id",
+			Join:  "chars c ON c.id = cv.id"}.Filter(),
+	),
 
 	"release": query.Relation{Type: vndb.TypeRelease,
 		From: "releases_vn rv", Owner: "rv.vid = vn.id", ID: "rv.id",
@@ -178,21 +198,35 @@ var creditFilter = query.Match(func(b *query.Builder, v string) error {
 	return nil
 })
 
-// coverLevel matches the cover's voted level on one axis; the SQL fragments
-// come from the table above, never from the request.
-func coverLevel(column string, levels map[string]string) query.FilterFunc {
+func relationFilter(extra string) query.FilterFunc {
 	return query.Match(func(b *query.Builder, v string) error {
-		cond, ok := levels[v]
-		if !ok {
-			names := make([]string, 0, len(levels))
-			for name := range levels {
-				names = append(names, name)
-			}
-			sort.Strings(names)
-			return query.BadRequest("%q is not a level; one of %s", v, strings.Join(names, ", "))
+		if !relationKinds[v] {
+			return query.BadRequest("%q is not a relation; one of seq, preq, set, alt, char, side, par, ser, fan, orig", v)
 		}
-		b.Where(`EXISTS (SELECT 1 FROM images im WHERE im.kind = 'cv' AND im.num = vn.c_image
-		          AND im.c_votecount > 0 AND im.` + column + " " + cond + ")")
+		b.Where(`EXISTS (SELECT 1 FROM vn_relations vr WHERE vr.id = vn.id AND vr.relation = %s`+extra+`)`, v)
 		return nil
 	})
+}
+
+// coverLevel matches the cover's voted level on one axis; the SQL fragments
+// come from the table above, never from the request. Under the all-ages mask,
+// withheld covers (unvoted or above safe/tame) match nothing.
+func coverLevel(column string, levels map[string]string) query.FilterFunc {
+	build := func(extra string) query.FilterFunc {
+		return query.Match(func(b *query.Builder, v string) error {
+			cond, ok := levels[v]
+			if !ok {
+				names := make([]string, 0, len(levels))
+				for name := range levels {
+					names = append(names, name)
+				}
+				sort.Strings(names)
+				return query.BadRequest("%q is not a level; one of %s", v, strings.Join(names, ", "))
+			}
+			b.Where(`EXISTS (SELECT 1 FROM images im WHERE im.kind = 'cv' AND im.num = vn.c_image
+			          AND im.c_votecount > 0 AND im.` + column + " " + cond + extra + ")")
+			return nil
+		})
+	}
+	return query.Masked(build(""), build(" AND "+query.ImageShownSQL("im")))
 }

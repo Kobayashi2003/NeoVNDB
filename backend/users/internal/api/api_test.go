@@ -1,6 +1,38 @@
 package api
 
-import "testing"
+import (
+	"io"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+
+	"github.com/kobayashi/neovndb-users/internal/config"
+)
+
+func TestCrossOriginProtectionRejectsForeignWrites(t *testing.T) {
+	cfg := &config.Config{BcryptCost: 4, PageSize: 24}
+	h := NewServer(nil, cfg, slog.New(slog.NewTextHandler(io.Discard, nil))).Routes()
+
+	for _, site := range []string{"cross-site", "same-site"} {
+		req := httptest.NewRequest(http.MethodPost, "/logout-everywhere", nil)
+		req.Header.Set("Sec-Fetch-Site", site)
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		if rec.Code != http.StatusForbidden {
+			t.Fatalf("Sec-Fetch-Site=%s: got %d, want 403", site, rec.Code)
+		}
+	}
+
+	// Same-origin POST proceeds past CSRF to session auth (401 without cookie).
+	req := httptest.NewRequest(http.MethodPost, "/logout-everywhere", nil)
+	req.Header.Set("Sec-Fetch-Site", "same-origin")
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusUnauthorized {
+		t.Fatalf("Sec-Fetch-Site=same-origin: got %d, want 401", rec.Code)
+	}
+}
 
 func TestParseID(t *testing.T) {
 	cases := []struct {

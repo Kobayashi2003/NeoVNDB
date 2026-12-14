@@ -2,8 +2,7 @@ package vn
 
 import (
 	"context"
-
-	"github.com/jackc/pgx/v5"
+	"sort"
 
 	"github.com/kobayashi/neovndb/internal/api/query"
 	"github.com/kobayashi/neovndb/internal/db/gen"
@@ -224,39 +223,62 @@ func loadSimilar(ctx context.Context, r *Resolver, page []gen.Vn,
 	return query.Relate(ctx, r.cat, vndb.TypeVN, "similar", edges, sel, byID)
 }
 
-// c_developers is a cached array on the row, so the producers come back
-// without going through the releases. Under the mask the array is the one
-// the mask leaves, so none is credited only through a withheld release.
+// c_developers is a cached array on the row, already narrowed to vn_allages by
+// asShown() when masked. Reading producer names once by PK keeps the name
+// ordering without re-running correlated vn_allages subqueries.
 func loadDevelopers(ctx context.Context, r *Resolver, page []gen.Vn,
 	sel query.Selection, byID map[int32]map[string]any) error {
 
+	var pids []int32
+	seen := map[int32]bool{}
+	for _, v := range page {
+		for _, pid := range v.CDevelopers {
+			if !seen[pid] {
+				seen[pid] = true
+				pids = append(pids, pid)
+			}
+		}
+	}
+	if len(pids) == 0 {
+		return query.Relate(ctx, r.cat, vndb.TypeVN, "developers", nil, sel, byID)
+	}
+	names := make(map[int32]string, len(pids))
+	rows, err := r.store.Pool().Query(ctx, `SELECT id, name FROM producers WHERE id = ANY($1::int[])`, pids)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id int32
+		var name string
+		if err := rows.Scan(&id, &name); err != nil {
+			return err
+		}
+		names[id] = name
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+
 	var edges []query.Edge
-	if query.MaskOf(ctx) != nil {
-		rows, err := r.store.Pool().Query(ctx, `
-			SELECT vn.id, p.id
-			  FROM vn
-			  JOIN producers p ON p.id = ANY(`+allAges("c_developers")+`)
-			 WHERE vn.id = ANY($1)
-			 ORDER BY vn.id, p.name`, idsOf(page))
-		if err != nil {
-			return err
+	for _, v := range page {
+		if len(v.CDevelopers) == 0 {
+			continue
 		}
-		edges, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (query.Edge, error) {
-			var e query.Edge
-			err := row.Scan(&e.Parent, &e.Child)
-			return e, err
+		ids := make([]int32, 0, len(v.CDevelopers))
+		for _, pid := range v.CDevelopers {
+			if _, ok := names[pid]; ok {
+				ids = append(ids, pid)
+			}
+		}
+		sort.Slice(ids, func(i, j int) bool {
+			if names[ids[i]] != names[ids[j]] {
+				return names[ids[i]] < names[ids[j]]
+			}
+			return ids[i] < ids[j]
 		})
-		if err != nil {
-			return err
-		}
-	} else {
-		rows, err := r.q.VNDevelopers(ctx, idsOf(page))
-		if err != nil {
-			return err
-		}
-		edges = make([]query.Edge, len(rows))
-		for i, p := range rows {
-			edges[i] = query.Edge{Parent: p.VnID, Child: p.ID}
+		for _, pid := range ids {
+			edges = append(edges, query.Edge{Parent: v.ID, Child: pid})
 		}
 	}
 	return query.Relate(ctx, r.cat, vndb.TypeVN, "developers", edges, sel, byID)

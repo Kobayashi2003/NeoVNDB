@@ -47,7 +47,7 @@ func transStatus(ctx context.Context) error {
 	}
 	defer store.Close()
 
-	counts, err := store.TranslationCounts(ctx)
+	counts, err := store.TranslationCounts(ctx, store.TransLang())
 	if err != nil {
 		return err
 	}

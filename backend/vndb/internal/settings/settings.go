@@ -121,6 +121,9 @@ func (l *Live[T]) merge(from T, patch []byte) (T, error) {
 	if err := json.Unmarshal(patch, &changes); err != nil {
 		return out, fmt.Errorf("not a JSON object: %w", err)
 	}
+	if changes == nil {
+		return out, fmt.Errorf("not a JSON object")
+	}
 	for name, value := range changes {
 		if _, ok := fields[name]; !ok {
 			return out, fmt.Errorf("no setting %q", name)
@@ -185,7 +188,11 @@ func (l *Live[T]) save(next T) error {
 	if err := os.WriteFile(tmp, append(data, '\n'), 0o644); err != nil {
 		return err
 	}
-	return os.Rename(tmp, l.path)
+	if err := os.Rename(tmp, l.path); err != nil {
+		_ = os.Remove(tmp)
+		return err
+	}
+	return nil
 }
 
 // Changed names the fields that differ from .env, in order.

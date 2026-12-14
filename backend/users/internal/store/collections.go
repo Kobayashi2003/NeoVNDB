@@ -177,6 +177,9 @@ func (s *Store) AddMark(ctx context.Context, userID, id int32, kind string, item
 	_, err := s.pool.Exec(ctx, `
 		INSERT INTO marks (collection_id, item) VALUES ($1, $2)
 		ON CONFLICT (collection_id, item) DO NOTHING`, id, item)
+	if foreignKey(err) {
+		return ErrNotFound
+	}
 	return err
 }
 
@@ -200,6 +203,9 @@ func (s *Store) AddMarks(ctx context.Context, userID, id int32, kind string, ite
 		INSERT INTO marks (collection_id, item)
 		SELECT $1, unnest($2::int[])
 		ON CONFLICT (collection_id, item) DO NOTHING`, id, items)
+	if foreignKey(err) {
+		return 0, ErrNotFound
+	}
 	if err != nil {
 		return 0, err
 	}
@@ -219,37 +225,54 @@ func (s *Store) RemoveMarks(ctx context.Context, userID, id int32, kind string, 
 }
 
 // MoveMarks needs both lists owned by the reader and of the same type.
+// Uses a single DELETE ... RETURNING + INSERT CTE inside a transaction so a
+// concurrent AddMark into `from` can never be deleted without being copied to `to`.
 func (s *Store) MoveMarks(ctx context.Context, userID, from, to int32, kind string, items []int32) (int64, error) {
-	if err := s.holds(ctx, userID, from, kind); err != nil {
-		return 0, err
-	}
-	if err := s.holds(ctx, userID, to, kind); err != nil {
-		return 0, err
-	}
-	if from == to {
-		return 0, nil
-	}
-
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
 		return 0, err
 	}
 	defer tx.Rollback(ctx)
 
-	// Already on the target is fine, as with AddMark.
-	if _, err := tx.Exec(ctx, `
-		INSERT INTO marks (collection_id, item, marked_at)
-		SELECT $1, item, marked_at FROM marks
-		 WHERE collection_id = $2 AND item = ANY($3)
-		ON CONFLICT (collection_id, item) DO NOTHING`, to, from, items); err != nil {
+	if err := holdsTx(ctx, tx, userID, from, kind); err != nil {
 		return 0, err
 	}
-	tag, err := tx.Exec(ctx,
-		`DELETE FROM marks WHERE collection_id = $1 AND item = ANY($2)`, from, items)
+	if err := holdsTx(ctx, tx, userID, to, kind); err != nil {
+		return 0, err
+	}
+	if from == to {
+		return 0, nil
+	}
+
+	var moved int64
+	err = tx.QueryRow(ctx, `
+		WITH moved AS (
+			DELETE FROM marks
+			 WHERE collection_id = $2 AND item = ANY($3)
+			RETURNING item, marked_at
+		), inserted AS (
+			INSERT INTO marks (collection_id, item, marked_at)
+			SELECT $1, item, marked_at FROM moved
+			ON CONFLICT (collection_id, item) DO NOTHING
+		)
+		SELECT count(*) FROM moved`, to, from, items).Scan(&moved)
+	if foreignKey(err) {
+		return 0, ErrNotFound
+	}
 	if err != nil {
 		return 0, err
 	}
-	return tag.RowsAffected(), tx.Commit(ctx)
+	return moved, tx.Commit(ctx)
+}
+
+func holdsTx(ctx context.Context, tx pgx.Tx, userID, id int32, kind string) error {
+	var mine string
+	err := tx.QueryRow(ctx,
+		`SELECT type FROM collections WHERE id = $1 AND user_id = $2`, id, userID).Scan(&mine)
+	if errors.Is(err, pgx.ErrNoRows) || (err == nil && mine != kind) {
+		return ErrNotFound
+	}
+	return err
 }
 
 // holds is owned plus the type check; a wrong type reads as no such list.

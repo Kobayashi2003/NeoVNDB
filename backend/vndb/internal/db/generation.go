@@ -393,6 +393,7 @@ var Derived = []string{
 // not hit Postgres repeatedly.
 type LiveState struct {
 	Code          string
+	LiveOID       uint32
 	TransRevision int64
 	WithheldOID   uint32
 	WithheldReady bool
@@ -414,12 +415,14 @@ func queryLiveState(ctx context.Context, q rowQuerier) (LiveState, error) {
 	var st LiveState
 	err := q.QueryRow(ctx, `
 		SELECT COALESCE((SELECT code FROM vndb.import_info LIMIT 1), ''),
+		       COALESCE(to_regclass($3)::oid, 0),
 		       COALESCE((SELECT n FROM trans.revision LIMIT 1), 0),
 		       COALESCE(to_regclass($1)::oid, 0),
 		       to_regclass($1) IS NOT NULL AND to_regclass($2) IS NOT NULL`,
 		pgx.Identifier{SchemaLive, "withheld"}.Sanitize(),
 		pgx.Identifier{SchemaLive, "vn_allages"}.Sanitize(),
-	).Scan(&st.Code, &st.TransRevision, &st.WithheldOID, &st.WithheldReady)
+		pgx.Identifier{SchemaLive, "vn"}.Sanitize(),
+	).Scan(&st.Code, &st.LiveOID, &st.TransRevision, &st.WithheldOID, &st.WithheldReady)
 	if err != nil {
 		var pgErr *pgconn.PgError
 		if errors.As(err, &pgErr) && (pgErr.Code == "42P01" || pgErr.Code == "3F000") {

@@ -70,7 +70,7 @@ func (m *Mirror) status(w http.ResponseWriter, r *http.Request) {
 		m.oops(w, "listing archives", err)
 		return
 	}
-	counts, err := m.store.TranslationCounts(r.Context())
+	counts, err := m.store.TranslationCounts(r.Context(), m.store.TransLang())
 	if err != nil {
 		m.oops(w, "counting translations", err)
 		return

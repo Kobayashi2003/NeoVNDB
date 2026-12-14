@@ -16,10 +16,8 @@ SELECT id, platform FROM releases_platforms WHERE id = ANY(@ids::int[]) ORDER BY
 SELECT id, medium, qty FROM releases_media WHERE id = ANY(@ids::int[]) ORDER BY id, medium;
 
 -- name: ReleaseVNs :many
-SELECT rv.id AS release_id, rv.vid, rv.rtype, v.olang, t.title, t.latin
+SELECT rv.id AS release_id, rv.vid, rv.rtype
   FROM releases_vn rv
-  JOIN vn v ON v.id = rv.vid
-  LEFT JOIN vn_titles t ON t.id = v.id AND t.lang = v.olang
  WHERE rv.id = ANY(@ids::int[])
  ORDER BY rv.id, rv.vid;
 

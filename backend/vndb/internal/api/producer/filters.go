@@ -19,9 +19,16 @@ var filters = map[string]query.FilterFunc{
 		From: "releases_producers rp", Owner: "rp.pid = p.id", ID: "rp.id",
 		Join: "releases r ON r.id = rp.id"}.Filter(),
 	// A producer is on a VN through any of that VN's releases.
-	"vn": query.Relation{Type: vndb.TypeVN,
-		From: "releases_vn rv JOIN releases_producers rp ON rp.id = rv.id", Owner: "rp.pid = p.id", ID: "rv.vid",
-		Join: "vn ON vn.id = rv.vid"}.Filter(),
+	"vn": query.Masked(
+		query.Relation{Type: vndb.TypeVN,
+			From: "releases_vn rv JOIN releases_producers rp ON rp.id = rv.id", Owner: "rp.pid = p.id", ID: "rv.vid",
+			Join: "vn ON vn.id = rv.vid"}.Filter(),
+		query.Relation{Type: vndb.TypeVN,
+			From:  "releases_vn rv JOIN releases_producers rp ON rp.id = rv.id",
+			Owner: "rp.pid = p.id AND " + query.VisibleColSQL(vndb.TypeRelease, "rv.id"),
+			ID:    "rv.vid",
+			Join:  "vn ON vn.id = rv.vid"}.Filter(),
+	),
 }
 
 var sorts = map[string]query.Sort{

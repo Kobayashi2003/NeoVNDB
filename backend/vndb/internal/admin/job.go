@@ -8,8 +8,10 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"os"
+	"runtime/debug"
 	"sync"
 	"time"
 
@@ -53,13 +55,11 @@ func NewJob(run func(ctx context.Context, out io.Writer) (any, error)) *Job {
 }
 
 // Run runs the job now and waits for it, or returns ErrRunning.
-func (j *Job) Run(ctx context.Context) error {
+func (j *Job) Run(ctx context.Context) (err error) {
 	if !j.begin() {
 		return ErrRunning
 	}
-	result, err := j.run(ctx, io.MultiWriter(os.Stdout, &lines{job: j}))
-	j.end(result, err)
-	return err
+	return j.exec(ctx)
 }
 
 // Start runs the job in the background under ctx, which should outlive the
@@ -69,10 +69,24 @@ func (j *Job) Start(ctx context.Context) bool {
 		return false
 	}
 	go func() {
-		result, err := j.run(ctx, io.MultiWriter(os.Stdout, &lines{job: j}))
-		j.end(result, err)
+		_ = j.exec(ctx)
 	}()
 	return true
+}
+
+func (j *Job) exec(ctx context.Context) (err error) {
+	buf := &lines{job: j}
+	var result any
+	defer func() {
+		if v := recover(); v != nil {
+			err = fmt.Errorf("panic: %v", v)
+			_, _ = fmt.Fprintf(os.Stderr, "admin job panic: %v\n%s\n", v, debug.Stack())
+		}
+		buf.flush()
+		j.end(result, err)
+	}()
+	result, err = j.run(ctx, io.MultiWriter(os.Stdout, buf))
+	return err
 }
 
 func (j *Job) begin() bool {
@@ -146,19 +160,33 @@ type lines struct {
 }
 
 func (l *lines) Write(p []byte) (int, error) {
-	l.partial = append(l.partial, p...)
 	l.job.mu.Lock()
 	defer l.job.mu.Unlock()
+	l.partial = append(l.partial, p...)
 	for {
 		i := bytes.IndexByte(l.partial, '\n')
 		if i < 0 {
 			return len(p), nil
 		}
-		out := append(l.job.state.Output, string(bytes.TrimRight(l.partial[:i], "\r")))
-		if len(out) > tailLines {
-			out = out[len(out)-tailLines:]
-		}
-		l.job.state.Output = out
+		l.appendLocked(string(bytes.TrimRight(l.partial[:i], "\r")))
 		l.partial = l.partial[i+1:]
 	}
+}
+
+func (l *lines) flush() {
+	l.job.mu.Lock()
+	defer l.job.mu.Unlock()
+	if len(l.partial) == 0 {
+		return
+	}
+	l.appendLocked(string(bytes.TrimRight(l.partial, "\r")))
+	l.partial = nil
+}
+
+func (l *lines) appendLocked(line string) {
+	out := append(l.job.state.Output, line)
+	if len(out) > tailLines {
+		out = out[len(out)-tailLines:]
+	}
+	l.job.state.Output = out
 }

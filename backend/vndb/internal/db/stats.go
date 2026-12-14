@@ -168,6 +168,13 @@ func (s *Store) SiteStats(ctx context.Context, masked bool) (*SiteStats, LiveSta
 	if err != nil {
 		return nil, LiveState{}, err
 	}
+	// Read translations inside the same REPEATABLE READ snapshot as snap.TransRevision
+	// so a concurrent translation edit never lands under the prior revision's cache key.
+	found, err := s.translationsWith(ctx, s.Queries.WithTx(tx), stats.TagNames(), nil)
+	if err != nil {
+		return nil, LiveState{}, err
+	}
+	stats.Translate(found.Name)
 	return stats, snap, nil
 }
 

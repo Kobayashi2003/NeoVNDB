@@ -264,8 +264,8 @@ func (q *Queries) TranslatableTraits(ctx context.Context) ([]TranslatableTraitsR
 }
 
 const translationCounts = `-- name: TranslationCounts :one
-SELECT (SELECT count(*) FROM trans.terms)    AS terms,
-       (SELECT count(*) FROM trans.passages) AS passages
+SELECT (SELECT count(*) FROM trans.terms    t WHERE t.target_lang = $1) AS terms,
+       (SELECT count(*) FROM trans.passages p WHERE p.target_lang = $1) AS passages
 `
 
 type TranslationCountsRow struct {
@@ -273,8 +273,8 @@ type TranslationCountsRow struct {
 	Passages int64 `db:"passages" json:"passages"`
 }
 
-func (q *Queries) TranslationCounts(ctx context.Context) (TranslationCountsRow, error) {
-	row := q.db.QueryRow(ctx, translationCounts)
+func (q *Queries) TranslationCounts(ctx context.Context, targetLang string) (TranslationCountsRow, error) {
+	row := q.db.QueryRow(ctx, translationCounts, targetLang)
 	var i TranslationCountsRow
 	err := row.Scan(&i.Terms, &i.Passages)
 	return i, err

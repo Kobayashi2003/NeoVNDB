@@ -118,3 +118,35 @@ func TestJobSchedule(t *testing.T) {
 	cancel()
 	<-done
 }
+
+func TestJobRecoversPanicsAndFlushesTrailingLine(t *testing.T) {
+	j := NewJob(func(ctx context.Context, out io.Writer) (any, error) {
+		fmt.Fprint(out, "last line without newline")
+		panic("boom")
+	})
+
+	// Run recovers cleanly without wedging the job.
+	if err := j.Run(context.Background()); err == nil {
+		t.Fatal("expected error from panic")
+	}
+	s := j.State()
+	if s.Running || s.FinishedAt == nil || s.Error != "panic: boom" {
+		t.Fatalf("after Run panic: %+v", s)
+	}
+	if len(s.Output) != 1 || s.Output[0] != "last line without newline" {
+		t.Fatalf("expected flushed partial line, got %q", s.Output)
+	}
+
+	// Start also recovers in its background goroutine and finishes cleanly.
+	if !j.Start(context.Background()) {
+		t.Fatal("Start refused after Run panic")
+	}
+	for deadline := time.Now().Add(5 * time.Second); j.State().Running; time.Sleep(time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("background job remained wedged after panic")
+		}
+	}
+	if got := j.State().Error; got != "panic: boom" {
+		t.Fatalf("after Start panic: error=%q", got)
+	}
+}

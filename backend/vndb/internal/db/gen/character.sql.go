@@ -205,25 +205,19 @@ func (q *Queries) CharTraitList(ctx context.Context, ids []int32) ([]CharTraitLi
 }
 
 const charVNList = `-- name: CharVNList :many
-SELECT cv.id AS char_id, cv.vid, cv.rid, cv.role, cv.spoil,
-       v.olang, v.c_released, t.title, t.latin
+SELECT cv.id AS char_id, cv.vid, cv.rid, cv.role, cv.spoil
   FROM chars_vns cv
   JOIN vn v ON v.id = cv.vid
-  LEFT JOIN vn_titles t ON t.id = v.id AND t.lang = v.olang
  WHERE cv.id = ANY($1::int[])
  ORDER BY cv.id, v.c_released
 `
 
 type CharVNListRow struct {
-	CharID    int32   `db:"char_id" json:"char_id"`
-	Vid       int32   `db:"vid" json:"vid"`
-	Rid       *int32  `db:"rid" json:"rid"`
-	Role      string  `db:"role" json:"role"`
-	Spoil     int16   `db:"spoil" json:"spoil"`
-	Olang     string  `db:"olang" json:"olang"`
-	CReleased int32   `db:"c_released" json:"c_released"`
-	Title     *string `db:"title" json:"title"`
-	Latin     *string `db:"latin" json:"latin"`
+	CharID int32  `db:"char_id" json:"char_id"`
+	Vid    int32  `db:"vid" json:"vid"`
+	Rid    *int32 `db:"rid" json:"rid"`
+	Role   string `db:"role" json:"role"`
+	Spoil  int16  `db:"spoil" json:"spoil"`
 }
 
 func (q *Queries) CharVNList(ctx context.Context, ids []int32) ([]CharVNListRow, error) {
@@ -241,10 +235,6 @@ func (q *Queries) CharVNList(ctx context.Context, ids []int32) ([]CharVNListRow,
 			&i.Rid,
 			&i.Role,
 			&i.Spoil,
-			&i.Olang,
-			&i.CReleased,
-			&i.Title,
-			&i.Latin,
 		); err != nil {
 			return nil, err
 		}

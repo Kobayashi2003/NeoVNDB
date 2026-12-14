@@ -23,11 +23,9 @@ SELECT ct.id AS char_id, ct.tid, ct.spoil, ct.lie,
  ORDER BY ct.id, t.name;
 
 -- name: CharVNList :many
-SELECT cv.id AS char_id, cv.vid, cv.rid, cv.role, cv.spoil,
-       v.olang, v.c_released, t.title, t.latin
+SELECT cv.id AS char_id, cv.vid, cv.rid, cv.role, cv.spoil
   FROM chars_vns cv
   JOIN vn v ON v.id = cv.vid
-  LEFT JOIN vn_titles t ON t.id = v.id AND t.lang = v.olang
  WHERE cv.id = ANY(@ids::int[])
  ORDER BY cv.id, v.c_released;
 

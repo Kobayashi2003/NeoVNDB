@@ -108,10 +108,11 @@ func (s *Server) backups(w http.ResponseWriter, r *http.Request, _ int32) {
 	})
 }
 
-// backUp dumps now. Uses a bounded server-side context so a browser disconnect
-// does not kill pg_dump mid-run.
+// backUp dumps now. Uses a bounded server-side context derived from the server
+// base context so a browser disconnect does not kill pg_dump mid-run, while
+// graceful shutdown still cancels it cleanly.
 func (s *Server) backUp(w http.ResponseWriter, r *http.Request, _ int32) {
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	ctx, cancel := context.WithTimeout(s.base, 2*time.Minute)
 	defer cancel()
 	path, err := backup.Run(ctx, backup.OptionsFrom(s.cfg), time.Now())
 	if errors.Is(err, backup.ErrBusy) {

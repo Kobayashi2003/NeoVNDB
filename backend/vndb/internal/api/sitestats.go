@@ -106,11 +106,6 @@ func (s *Server) siteStatsBody(ctx context.Context) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	found, err := s.store.Translations(count, stats.TagNames(), nil)
-	if err != nil {
-		return nil, err
-	}
-	stats.Translate(found.Name)
 	s.gen.record(snap)
 	snapKey := s.gen.format(snap, masked)
 	body, err := json.Marshal(map[string]any{
@@ -144,6 +139,11 @@ func (s *Server) siteStatsHandler(w http.ResponseWriter, r *http.Request) {
 	if errors.Is(err, context.Canceled) {
 		s.log.Info("request abandoned", "what", "site statistics")
 		w.WriteHeader(statusClientClosed)
+		return
+	}
+	if errors.Is(err, context.DeadlineExceeded) {
+		s.log.Warn("site statistics timed out", "err", err)
+		fail(w, http.StatusGatewayTimeout, "query timed out")
 		return
 	}
 	if err != nil {

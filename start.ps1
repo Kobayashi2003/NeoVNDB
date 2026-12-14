@@ -84,9 +84,17 @@ function Get-EnvValue {
     if ($fromEnv) { return $fromEnv }
     $file = Join-Path $Dir '.env'
     if (Test-Path $file) {
-        $line = Select-String -Path $file -Pattern "^\s*$Key\s*=\s*(.+?)\s*$" -ErrorAction SilentlyContinue |
+        $line = Select-String -Path $file -Pattern "^\s*(?:export\s+)?$Key\s*=\s*(.*)$" -ErrorAction SilentlyContinue |
             Select-Object -First 1
-        if ($line) { return $line.Matches[0].Groups[1].Value }
+        if ($line) {
+            $raw = $line.Matches[0].Groups[1].Value.Trim()
+            if ($raw.Length -ge 2 -and (($raw.StartsWith('"') -and $raw.EndsWith('"')) -or ($raw.StartsWith("'") -and $raw.EndsWith("'")))) {
+                return $raw.Substring(1, $raw.Length - 2)
+            }
+            # Unquoted values may carry an inline comment after whitespace.
+            $raw = ($raw -replace '\s+#.*$', '').Trim()
+            if ($raw -ne '') { return $raw }
+        }
     }
     return $Fallback
 }
@@ -173,9 +181,21 @@ function Stop-Tree {
 }
 
 function Stop-Everything {
+    param([switch]$IncludeListeners)
     $stopped = 0
-    if (Test-Path $pidFile) {
-        foreach ($entry in (Get-Content $pidFile -Raw | ConvertFrom-Json)) {
+    $hadRun = Test-Path $pidFile
+    if ($hadRun) {
+        $entries = @()
+        try {
+            $raw = Get-Content $pidFile -Raw -ErrorAction Stop
+            if ($raw -and $raw.Trim()) {
+                $entries = @($raw | ConvertFrom-Json -ErrorAction Stop)
+            }
+        } catch {
+            Write-Step "ignoring unreadable $pidFile"
+        }
+        foreach ($entry in $entries) {
+            if (-not $entry.ProcessId) { continue }
             $p = Get-Process -Id $entry.ProcessId -ErrorAction SilentlyContinue
             # A pid is reused freely once its process is gone, so the recorded
             # start time is what says this is still the process we launched.
@@ -187,16 +207,19 @@ function Stop-Everything {
         }
         Remove-Item $pidFile -Force -ErrorAction SilentlyContinue
     }
-    # Next spawns a worker of its own that outlives the parent.
-    foreach ($port in $ports.Values) {
-        $owner = Get-Listener $port
-        if ($owner) { Stop-Tree $owner; $stopped++ }
+    # Next spawns a child worker that outlives its launcher process, so when a
+    # run was recorded (or explicitly forced) also clear any lingering listener.
+    if ($hadRun -or $IncludeListeners) {
+        foreach ($port in $ports.Values) {
+            $owner = Get-Listener $port
+            if ($owner) { Stop-Tree $owner; $stopped++ }
+        }
     }
     return $stopped
 }
 
 if ($Stop) {
-    $n = Stop-Everything
+    $n = Stop-Everything -IncludeListeners:$Force
     if ($n -gt 0) { Write-Good "stopped $n process(es)" } else { Write-Step 'nothing was running' }
     return
 }
@@ -385,6 +408,10 @@ if ($failed) {
         $tail = Get-Content $entry.Log -Tail 3 -ErrorAction SilentlyContinue
         foreach ($line in $tail) { Write-Host "    $line" -ForegroundColor DarkGray }
     }
+    Write-Host ''
+    $n = Stop-Everything -IncludeListeners
+    Write-Step "stopped $n process(es)"
+    return
 }
 
 Write-Host ''

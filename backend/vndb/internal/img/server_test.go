@@ -267,3 +267,27 @@ func TestMissingIsNotAskedForAgain(t *testing.T) {
 		t.Errorf("vndb was asked %d times, want 1", n)
 	}
 }
+
+// Once a narrow cover (<= 256px) is mirrored on disk, redirect mode serves it
+// directly for cv.t even if `gone` expired, instead of looping 302 -> 404.
+func TestNarrowCoverServedLocallyOnThumbnailRequestInRedirectMode(t *testing.T) {
+	var upstreamHits atomic.Int32
+	srv, _ := newTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		upstreamHits.Add(1)
+		http.NotFound(w, nil)
+	}))
+	srv.SetRedirect(true)
+
+	small := jpegOf(t, 200, 280)
+	if err := srv.mirror.Write(Ref{"cv", 10039}, small); err != nil {
+		t.Fatal(err)
+	}
+	rec := httptest.NewRecorder()
+	srv.Routes().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/img/cv.t/39/10039.jpg", nil))
+	if rec.Code != http.StatusOK || rec.Body.Len() != len(small) {
+		t.Fatalf("narrow cover cv.t: got %d (%d bytes), want 200 (%d bytes)", rec.Code, rec.Body.Len(), len(small))
+	}
+	if upstreamHits.Load() != 0 {
+		t.Fatalf("unexpected upstream hits: %d", upstreamHits.Load())
+	}
+}

@@ -20,7 +20,9 @@ func loadTranslation(ctx context.Context, r *Resolver, page []gen.Tag,
 	names := make([]string, 0, len(page))
 	texts := make([]string, 0, len(page))
 	for _, t := range page {
-		names = append(names, t.Name)
+		if wantName {
+			names = append(names, t.Name)
+		}
 		if wantText {
 			texts = append(texts, t.Description)
 		}

@@ -68,6 +68,7 @@ func TestLiveRefusesBadValues(t *testing.T) {
 		`{"crawl_delay":"soon"}`,
 		`{"nonsense":1}`,
 		`[1]`,
+		`null`,
 		`{"crawl_per_run":5,"miss":"proxy"}`,
 		// Would read as 0, which turns the crawl off.
 		`{"crawl_every":null}`,

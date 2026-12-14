@@ -28,8 +28,8 @@ ON CONFLICT (target_lang, source_hash) DO UPDATE
        entity_type = EXCLUDED.entity_type;
 
 -- name: TranslationCounts :one
-SELECT (SELECT count(*) FROM trans.terms)    AS terms,
-       (SELECT count(*) FROM trans.passages) AS passages;
+SELECT (SELECT count(*) FROM trans.terms    t WHERE t.target_lang = sqlc.arg(target_lang)) AS terms,
+       (SELECT count(*) FROM trans.passages p WHERE p.target_lang = sqlc.arg(target_lang)) AS passages;
 
 -- name: BumpTransRevision :exec
 UPDATE trans.revision SET n = n + 1;

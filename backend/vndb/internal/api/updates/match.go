@@ -54,6 +54,7 @@ func producerRoleCond(role string, officialForDev bool) string {
 func matchCTE(spec *Spec, masked bool, srcArg string, a *argList) string {
 	visR := func(col string) string { return visCond(masked, vndb.TypeRelease, col) }
 	visV := func(col string) string { return visCond(masked, vndb.TypeVN, col) }
+	visC := func(col string) string { return visCond(masked, vndb.TypeCharacter, col) }
 
 	switch spec.Source + ":" + spec.Target {
 	case "p:v":
@@ -70,10 +71,10 @@ func matchCTE(spec *Spec, masked bool, srcArg string, a *argList) string {
 		          FROM releases_producers rp
 		         WHERE rp.pid = ANY(` + srcArg + `::int[])` + producerRoleCond(spec.Role, false)
 	case "s:v":
-		return staffVNsSQL(spec.Role, srcArg)
+		return staffVNsSQL(spec.Role, srcArg, visC("vs.cid"))
 	case "s:r":
 		return `SELECT DISTINCT rv.id AS id
-		          FROM (` + staffVNsSQL(spec.Role, srcArg) + `) sv
+		          FROM (` + staffVNsSQL(spec.Role, srcArg, visC("vs.cid")) + `) sv
 		          JOIN releases_vn rv ON rv.vid = sv.id
 		         WHERE TRUE` + visV("rv.vid")
 	case "s:c":
@@ -120,7 +121,7 @@ func matchCTE(spec *Spec, masked bool, srcArg string, a *argList) string {
 	}
 }
 
-func staffVNsSQL(role, srcArg string) string {
+func staffVNsSQL(role, srcArg, visC string) string {
 	switch role {
 	case RoleStaff:
 		return `SELECT DISTINCT vs.id AS id
@@ -131,7 +132,7 @@ func staffVNsSQL(role, srcArg string) string {
 		return `SELECT DISTINCT vs.id AS id
 		          FROM staff_alias sa
 		          JOIN vn_seiyuu vs ON vs.aid = sa.aid
-		         WHERE sa.id = ANY(` + srcArg + `::int[])`
+		         WHERE sa.id = ANY(` + srcArg + `::int[])` + visC
 	default:
 		return `SELECT vs.id AS id
 		          FROM staff_alias sa
@@ -141,6 +142,6 @@ func staffVNsSQL(role, srcArg string) string {
 		        SELECT vs.id AS id
 		          FROM staff_alias sa
 		          JOIN vn_seiyuu vs ON vs.aid = sa.aid
-		         WHERE sa.id = ANY(` + srcArg + `::int[])`
+		         WHERE sa.id = ANY(` + srcArg + `::int[])` + visC
 	}
 }

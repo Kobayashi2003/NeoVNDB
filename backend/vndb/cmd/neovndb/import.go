@@ -44,12 +44,12 @@ func runImport(ctx context.Context, args []string) error {
 // latest) and, if asked, promotes it.
 func importArchive(ctx context.Context, out io.Writer, cfg *config.Config, store *db.Store, file string, promote, force bool) error {
 	return store.Exclusive(ctx, db.ImportLock, func() error {
-		return importLocked(ctx, out, cfg, store, file, promote, force)
+		return importLocked(ctx, out, cfg, store, file, nil, promote, force)
 	})
 }
 
-func importLocked(ctx context.Context, out io.Writer, cfg *config.Config, store *db.Store, file string, promote, force bool) error {
-	path, code, sum, published, err := resolve(ctx, out, cfg, file)
+func importLocked(ctx context.Context, out io.Writer, cfg *config.Config, store *db.Store, file string, rel *dump.Release, promote, force bool) error {
+	path, code, sum, published, err := resolve(ctx, out, cfg, file, rel)
 	if err != nil {
 		return err
 	}
@@ -147,10 +147,10 @@ func load(ctx context.Context, out io.Writer, store *db.Store, path string) (map
 	return im.Load(ctx, path)
 }
 
-// resolve settles on an archive: a local file if given, otherwise whatever
-// dl.vndb.org currently redirects `latest` to, downloading it only when the
-// dump directory does not already hold it.
-func resolve(ctx context.Context, out io.Writer, cfg *config.Config, file string) (path, code, sum string, published *time.Time, err error) {
+// resolve settles on an archive: a local file if given, otherwise rel (or
+// whatever dl.vndb.org currently redirects `latest` to), downloading it only
+// when the dump directory does not already hold it.
+func resolve(ctx context.Context, out io.Writer, cfg *config.Config, file string, rel *dump.Release) (path, code, sum string, published *time.Time, err error) {
 	if file != "" {
 		m := localCode.FindStringSubmatch(filepath.Base(file))
 		if m == nil {
@@ -168,9 +168,11 @@ func resolve(ctx context.Context, out io.Writer, cfg *config.Config, file string
 		return file, m[1] + m[2] + m[3], "", &day, nil
 	}
 
-	rel, err := dump.Latest(ctx, cfg.DumpURL)
-	if err != nil {
-		return "", "", "", nil, fmt.Errorf("check %w: %w", errUpstream, err)
+	if rel == nil {
+		rel, err = dump.Latest(ctx, cfg.DumpURL)
+		if err != nil {
+			return "", "", "", nil, fmt.Errorf("check %w: %w", errUpstream, err)
+		}
 	}
 	fmt.Fprintf(out, "upstream  %s (%.0f MB, published %s)\n",
 		rel.Code, float64(rel.Size)/(1<<20), rel.PublishedAt.Format(time.DateOnly))

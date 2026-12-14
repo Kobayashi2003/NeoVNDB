@@ -147,6 +147,39 @@ func Load() (*Config, error) {
 	if c.PageSize < 1 {
 		e.errs = append(e.errs, fmt.Errorf("NEOVNDB_USERS_PAGE_SIZE must be at least 1"))
 	}
+	if c.MaxPageSize < 0 {
+		e.errs = append(e.errs, fmt.Errorf("NEOVNDB_USERS_MAX_PAGE_SIZE must not be negative"))
+	}
+	if c.MaxItems < 0 {
+		e.errs = append(e.errs, fmt.Errorf("NEOVNDB_USERS_MAX_ITEMS must not be negative"))
+	}
+	if c.MaxSearches < 0 {
+		e.errs = append(e.errs, fmt.Errorf("NEOVNDB_USERS_MAX_SEARCHES must not be negative"))
+	}
+	if c.SessionLife <= 0 {
+		e.errs = append(e.errs, fmt.Errorf("NEOVNDB_USERS_SESSION_LIFE must be positive"))
+	}
+	if c.SignInTries < 0 {
+		e.errs = append(e.errs, fmt.Errorf("NEOVNDB_USERS_SIGNIN_TRIES must not be negative"))
+	}
+	if c.SignInTries > 0 && c.SignInWindow <= 0 {
+		e.errs = append(e.errs, fmt.Errorf("NEOVNDB_USERS_SIGNIN_WINDOW must be positive when NEOVNDB_USERS_SIGNIN_TRIES > 0"))
+	}
+	if c.SignUpTries < 0 {
+		e.errs = append(e.errs, fmt.Errorf("NEOVNDB_USERS_SIGNUP_TRIES must not be negative"))
+	}
+	if c.SignUpTries > 0 && c.SignUpWindow <= 0 {
+		e.errs = append(e.errs, fmt.Errorf("NEOVNDB_USERS_SIGNUP_WINDOW must be positive when NEOVNDB_USERS_SIGNUP_TRIES > 0"))
+	}
+	if c.BackupEvery < 0 {
+		e.errs = append(e.errs, fmt.Errorf("NEOVNDB_USERS_BACKUP_EVERY must not be negative"))
+	}
+	if c.BackupEvery > 0 && c.BackupCheckEvery <= 0 {
+		e.errs = append(e.errs, fmt.Errorf("NEOVNDB_USERS_BACKUP_CHECK_EVERY must be positive when NEOVNDB_USERS_BACKUP_EVERY > 0"))
+	}
+	if c.BackupKeep < 0 {
+		e.errs = append(e.errs, fmt.Errorf("NEOVNDB_USERS_BACKUP_KEEP must not be negative"))
+	}
 	if c.BcryptCost < 4 || c.BcryptCost > 31 {
 		e.errs = append(e.errs, fmt.Errorf("NEOVNDB_USERS_BCRYPT_COST must be between 4 and 31"))
 	}

@@ -37,11 +37,15 @@ func (t *Translations) Passage(source string) string {
 // Translations looks up a page of names and long texts in one round trip each.
 // Either list may be empty; duplicates and blanks are dropped before asking.
 func (s *Store) Translations(ctx context.Context, names, texts []string) (*Translations, error) {
+	return s.translationsWith(ctx, s.Queries, names, texts)
+}
+
+func (s *Store) translationsWith(ctx context.Context, q *gen.Queries, names, texts []string) (*Translations, error) {
 	out := &Translations{Lang: s.transLang,
 		names: map[string]string{}, passages: map[string]string{}}
 
 	if keys := distinct(names, trans.Key); len(keys) > 0 {
-		rows, err := s.TermTranslations(ctx,
+		rows, err := q.TermTranslations(ctx,
 			gen.TermTranslationsParams{TargetLang: s.transLang, Keys: keys})
 		if err != nil {
 			return nil, err
@@ -52,7 +56,7 @@ func (s *Store) Translations(ctx context.Context, names, texts []string) (*Trans
 	}
 
 	if hashes := digests(texts); len(hashes) > 0 {
-		rows, err := s.PassageTranslations(ctx,
+		rows, err := q.PassageTranslations(ctx,
 			gen.PassageTranslationsParams{TargetLang: s.transLang, Hashes: hashes})
 		if err != nil {
 			return nil, err

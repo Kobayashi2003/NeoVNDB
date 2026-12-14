@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"runtime/debug"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/kobayashi/neovndb/internal/admin"
@@ -37,7 +38,9 @@ func runImages(ctx context.Context, args []string) error {
 		return err
 	}
 	if *addr != "" {
-		cfg.Host, cfg.ImagePort = splitAddr(*addr, cfg.Host, cfg.ImagePort)
+		if cfg.Host, cfg.ImagePort, err = splitAddr(*addr, cfg.Host, cfg.ImagePort); err != nil {
+			return err
+		}
 	}
 
 	live, err := settings.OpenImages(cfg)
@@ -49,8 +52,20 @@ func runImages(ctx context.Context, args []string) error {
 	log := newLog()
 	log.Info("mirroring images", "store", cfg.ImageDir, "miss", cfg.ImageMiss)
 
+	bgCtx, stopBG := context.WithCancel(ctx)
+	var bg sync.WaitGroup
+	defer func() {
+		stopBG()
+		waitGroup(&bg, cfg.ShutdownTimeout)
+	}()
+
 	mirror := img.NewServer(cfg, log)
-	go mirror.Behind(ctx)
+	mirror.Behind(bgCtx)
+	bg.Add(1)
+	go func() {
+		defer bg.Done()
+		mirror.Wait()
+	}()
 	crawler := mirror.Crawler(cfg.ImageCrawlPerRun, cfg.ImageCrawlDelay)
 	// The schedule and the admin page's button share one job. Each run takes
 	// the settings in force when it starts.
@@ -71,19 +86,26 @@ func runImages(ctx context.Context, args []string) error {
 		crawl.Replan()
 	})
 	// crawlOnce logs its own failures; the next run comes on the interval.
-	go crawl.Schedule(ctx, func() schedule.Plan {
-		return schedule.Plan{First: cfg.ImageCrawlFirstAfter, Every: time.Duration(live.Get().CrawlEvery)}
-	}, nil)
+	bg.Add(1)
+	go func() {
+		defer bg.Done()
+		crawl.Schedule(bgCtx, func() schedule.Plan {
+			return schedule.Plan{First: cfg.ImageCrawlFirstAfter, Every: time.Duration(live.Get().CrawlEvery)}
+		}, nil)
+	}()
 
 	routes := http.NewServeMux()
 	routes.Handle("/", mirror.Routes())
 	// Only the edge's administrator check lets anyone reach this.
-	routes.Handle("/admin/", admin.NewImages(ctx, live, log, crawl).Routes())
+	routes.Handle("/admin/", http.NewCrossOriginProtection().Handler(
+		admin.NewImages(bgCtx, live, log, crawl).Routes(),
+	))
 
 	return listen.Serve(ctx, &http.Server{
 		Addr:              cfg.ImageAddr(),
 		Handler:           loggingImages(log, recoveringImages(log, routes)),
 		ReadHeaderTimeout: cfg.ReadHeaderTimeout,
+		IdleTimeout:       60 * time.Second,
 	}, cfg.ShutdownTimeout, log)
 }
 

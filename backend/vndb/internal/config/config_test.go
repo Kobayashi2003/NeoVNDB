@@ -43,3 +43,24 @@ func TestLoadFallsBackOnlyWhenUnset(t *testing.T) {
 		t.Errorf("port %d, max cost %d; want %d and 0", c.Port, c.MaxCost, defaultPort)
 	}
 }
+
+func TestLoadValidatesBounds(t *testing.T) {
+	cases := []struct {
+		key, val string
+	}{
+		{"NEOVNDB_PAGE_SIZE", "0"},
+		{"NEOVNDB_MAX_PAGE_SIZE", "-1"},
+		{"NEOVNDB_IMAGE_MAX_BYTES", "0"},
+		{"NEOVNDB_GUARD_MAX_LOSS", "-0.1"},
+		{"NEOVNDB_GUARD_MAX_LOSS", "1.5"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.key+"="+tc.val, func(t *testing.T) {
+			t.Setenv("NEOVNDB_DB_URL", "postgres://localhost/x")
+			t.Setenv(tc.key, tc.val)
+			if _, err := Load(); err == nil || !strings.Contains(err.Error(), tc.key) {
+				t.Fatalf("%s=%s: want error naming %s, got %v", tc.key, tc.val, tc.key, err)
+			}
+		})
+	}
+}

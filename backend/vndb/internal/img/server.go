@@ -9,9 +9,11 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"image/jpeg"
 	"log/slog"
 	"net/http"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -34,6 +36,7 @@ type Server struct {
 	// asked for again. Bounded, since anyone can name a number vndb never had,
 	// and forgotten after a while, since it may yet have it.
 	gone *cache.Memory
+	bg   sync.WaitGroup
 }
 
 const (
@@ -59,17 +62,20 @@ func NewServer(cfg *config.Config, log *slog.Logger) *Server {
 // SetRedirect switches what a miss gets while the server runs.
 func (s *Server) SetRedirect(on bool) { s.redirect.Store(on) }
 
-// Behind fetches what redirected readers were sent to vndb for, until ctx
-// ends. As many at once as the source allows; the flight drops a duplicate.
+// Behind starts workers that fetch what redirected readers were sent to vndb
+// for, until ctx ends. Call Wait() after cancelling ctx to drain in-flight
+// workers during graceful shutdown.
 func (s *Server) Behind(ctx context.Context) {
 	for range cap(s.source.slots) {
+		s.bg.Add(1)
 		go func() {
+			defer s.bg.Done()
 			for {
 				select {
 				case <-ctx.Done():
 					return
 				case ref := <-s.behind:
-					if _, err := s.fetch(ref); err != nil && !errors.Is(err, ErrMissing) {
+					if _, err := s.fetchContext(ctx, ref); err != nil && !errors.Is(err, ErrMissing) && ctx.Err() == nil {
 						s.log.Warn("fetching behind a redirect", "ref", ref, "err", err)
 					}
 				}
@@ -77,6 +83,9 @@ func (s *Server) Behind(ctx context.Context) {
 		}()
 	}
 }
+
+// Wait blocks until all workers started by Behind have exited.
+func (s *Server) Wait() { s.bg.Wait() }
 
 // Crawler fetches ahead of readers into this server's store, the way a
 // reader's miss does: through the same flight, so the two never fetch one
@@ -111,6 +120,19 @@ func (s *Server) handle(w http.ResponseWriter, r *http.Request) {
 			// Stored since the edge looked, or the edge does not serve files.
 			serve(w, r, data)
 			return
+		}
+		// Narrow covers (<= 256px) never have a cv.t thumbnail upstream: once
+		// the original cv is on disk, serve it directly rather than repeating
+		// a 302 -> 404 every hour after `gone` expires.
+		if ref.Kind == "cv.t" {
+			if base, ok := baseOf(ref); ok {
+				if data, err := s.mirror.Read(base); err == nil {
+					if cfg, err := jpeg.DecodeConfig(bytes.NewReader(data)); err == nil && cfg.Width <= coverThumbnailWidth {
+						serve(w, r, data)
+						return
+					}
+				}
+			}
 		}
 		select {
 		case s.behind <- ref:
@@ -151,10 +173,14 @@ func serve(w http.ResponseWriter, r *http.Request, data []byte) {
 
 // fetch is original, short of asking vndb again for what it lately did not have.
 func (s *Server) fetch(ref Ref) ([]byte, error) {
+	return s.fetchContext(context.Background(), ref)
+}
+
+func (s *Server) fetchContext(ctx context.Context, ref Ref) ([]byte, error) {
 	if s.isGone(ref) {
 		return nil, ErrMissing
 	}
-	data, err := s.original(ref)
+	data, err := s.originalContext(ctx, ref)
 	if errors.Is(err, ErrMissing) {
 		s.gone.Set(context.Background(), ref.String(), nil)
 	}
@@ -168,6 +194,10 @@ func (s *Server) isGone(ref Ref) bool {
 
 // original returns the mirrored bytes, fetching them if this is the first ask.
 func (s *Server) original(ref Ref) ([]byte, error) {
+	return s.originalContext(context.Background(), ref)
+}
+
+func (s *Server) originalContext(ctx context.Context, ref Ref) ([]byte, error) {
 	if data, err := s.mirror.Read(ref); err == nil {
 		return data, nil
 	}
@@ -176,6 +206,6 @@ func (s *Server) original(ref Ref) ([]byte, error) {
 		if data, err := s.mirror.Read(ref); err == nil {
 			return data, nil
 		}
-		return s.source.Fetch(s.mirror, ref)
+		return s.source.FetchContext(ctx, s.mirror, ref)
 	})
 }

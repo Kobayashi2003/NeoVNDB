@@ -6,6 +6,7 @@ import (
 	"context"
 	"log/slog"
 	"net/http"
+	"sync"
 
 	"github.com/kobayashi/neovndb/internal/api/character"
 	"github.com/kobayashi/neovndb/internal/api/producer"
@@ -36,7 +37,9 @@ type Server struct {
 	site  *siteStats
 	mask  *masking
 	// The process's context, for work that outlives a request.
-	base context.Context
+	base   context.Context
+	cancel context.CancelFunc
+	bg     sync.WaitGroup
 }
 
 // allAges reports the administrator's switch that masks every reader, not
@@ -51,9 +54,11 @@ func NewServer(ctx context.Context, store *db.Store, log *slog.Logger, cfg *conf
 
 	cat, resolvers, err := newCatalog(store)
 	if err != nil {
+		_ = responses.Close()
 		return nil, err
 	}
 
+	base, cancel := context.WithCancel(ctx)
 	s := &Server{
 		store: store, log: log, cfg: cfg,
 		limits: query.Limits{
@@ -73,9 +78,14 @@ func NewServer(ctx context.Context, store *db.Store, log *slog.Logger, cfg *conf
 		gen:     &generations{store: store},
 		site:    &siteStats{bodies: map[string][]byte{}},
 		mask:    &masking{store: store, allAges: allAges},
-		base:    ctx,
+		base:    base,
+		cancel:  cancel,
 	}
-	go s.keepSiteStats(ctx)
+	s.bg.Add(1)
+	go func() {
+		defer s.bg.Done()
+		s.keepSiteStats(base)
+	}()
 	return s, nil
 }
 
@@ -127,5 +137,11 @@ func (s *Server) Routes(admin http.Handler) http.Handler {
 	return logging(s.log, recovering(s.log, s.masked(mux)))
 }
 
-// Close releases what the server owns; the store is the caller's.
-func (s *Server) Close() error { return s.cache.Close() }
+// Close stops background tasks and releases what the server owns; the store is the caller's.
+func (s *Server) Close() error {
+	if s.cancel != nil {
+		s.cancel()
+	}
+	s.bg.Wait()
+	return s.cache.Close()
+}

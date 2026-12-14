@@ -77,11 +77,18 @@ var filters = map[string]query.FilterFunc{
 			SELECT 1 FROM engines e WHERE e.id = r.engine AND e.name = %s)`, v)
 		return nil
 	}),
-	"rtype": query.Match(func(b *query.Builder, v string) error {
-		b.Where(`EXISTS (
-			SELECT 1 FROM releases_vn rv WHERE rv.id = r.id AND rv.rtype = %s)`, v)
-		return nil
-	}),
+	"rtype": query.Masked(
+		query.Match(func(b *query.Builder, v string) error {
+			b.Where(`EXISTS (
+				SELECT 1 FROM releases_vn rv WHERE rv.id = r.id AND rv.rtype = %s)`, v)
+			return nil
+		}),
+		query.Match(func(b *query.Builder, v string) error {
+			b.Where(`EXISTS (
+				SELECT 1 FROM releases_vn rv WHERE rv.id = r.id AND rv.rtype = %s AND `+query.VisibleColSQL(vndb.TypeVN, "rv.vid")+`)`, v)
+			return nil
+		}),
+	),
 
 	"vn": query.Relation{Type: vndb.TypeVN,
 		From: "releases_vn rv", Owner: "rv.id = r.id", ID: "rv.vid",

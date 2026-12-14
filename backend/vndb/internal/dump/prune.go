@@ -32,6 +32,9 @@ func Archives(dir string) ([]Stored, error) {
 			continue
 		}
 		info, err := e.Info()
+		if os.IsNotExist(err) {
+			continue
+		}
 		if err != nil {
 			return nil, err
 		}
