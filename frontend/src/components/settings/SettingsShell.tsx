@@ -1,6 +1,6 @@
 /** Single-page user settings hub: renders Preferences, Cloud sync, and Account
  *  as one continuous scrollable document inside a centred max-w-5xl frame.
- *  The sticky left sidebar (and compact pill strip below lg) tracks scroll
+ *  The sticky left sidebar (and frosted pill strip below lg) tracks scroll
  *  position and jumps smoothly to each section without triggering page routes
  *  or re-rendering unrelated sections. */
 'use client';
@@ -8,13 +8,13 @@
 import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { Cloud, Shield, SlidersHorizontal, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { still } from '@/lib/viewTransitions';
-import { parseSettingsSection, type SettingsSection } from '@/lib/settings';
+import { parseSettingsSection, settingsSectionHref, type SettingsSection } from '@/lib/settings';
 import { usePrefsSync } from '@/hooks/accountPrefs';
 import { useSession } from '@/hooks/useSession';
 import { menuItem } from '@/components/ui/Menu';
 import { pill } from '@/components/ui/Pill';
 import { StatusPill } from '@/components/ui/StatusPill';
+import { FROSTED } from '@/components/ui/Surface';
 import { PreferencesSection } from './PreferencesSection';
 import { SyncSection } from './SyncSection';
 import { AccountSection } from './AccountSection';
@@ -26,7 +26,7 @@ interface SectionSpec {
   icon: LucideIcon;
 }
 
-export const SETTINGS_SECTIONS: readonly SectionSpec[] = [
+const SETTINGS_SECTIONS: readonly SectionSpec[] = [
   {
     id: 'preferences',
     label: 'Preferences',
@@ -37,14 +37,31 @@ export const SETTINGS_SECTIONS: readonly SectionSpec[] = [
   { id: 'account', label: 'Account', hint: 'Password & danger zone', icon: Shield },
 ];
 
-/** Reading line offset below the sticky site header (px) for scroll-spy. */
-const SPY_OFFSET_PX = 128;
+/** Extra slack (px) below each section's computed `scroll-margin-top` so the
+ *  heading counts as active the moment it settles under the sticky bar. */
+const READING_SLACK_PX = 24;
 /** Holds the clicked anchor active while smooth-scrolling so intermediate
- *  sections do not flash on the way past. */
+ *  sections (or `atBottom` on short pages) do not steal the highlight. */
 const JUMP_LOCK_MS = 650;
 
 function isPlainClick(e: React.MouseEvent): boolean {
   return e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey;
+}
+
+/** Updates the browser hash silently without invoking Next's patched
+ *  history.replaceState (which would start a router transition). */
+function syncHash(id: SettingsSection): void {
+  if (typeof window === 'undefined') return;
+  const next = settingsSectionHref(id);
+  if (window.location.pathname + window.location.search + window.location.hash === next) return;
+  History.prototype.replaceState.call(window.history, window.history.state, '', next);
+}
+
+/** Reads the section's CSS `scroll-margin-top` so scroll-spy adapts cleanly
+ *  to viewport breakpoints, browser zoom, and root font-size changes. */
+function readingLineFor(el: HTMLElement): number {
+  const margin = Number.parseFloat(window.getComputedStyle(el).scrollMarginTop);
+  return (Number.isFinite(margin) && margin > 0 ? margin : 96) + READING_SLACK_PX;
 }
 
 const SyncStatusPill = memo(function SyncStatusPill({
@@ -65,7 +82,7 @@ const SyncStatusPill = memo(function SyncStatusPill({
 
   if (sync.status === 'conflict') {
     return (
-      <StatusPill tone="warning" href="#sync" onClick={onJumpSync} inertNav>
+      <StatusPill tone="warning" href="#sync" onClick={onJumpSync}>
         Choose sync copy
       </StatusPill>
     );
@@ -73,7 +90,7 @@ const SyncStatusPill = memo(function SyncStatusPill({
 
   if (sync.status === 'error') {
     return (
-      <StatusPill tone="danger" href="#sync" onClick={onJumpSync} inertNav>
+      <StatusPill tone="danger" href="#sync" onClick={onJumpSync}>
         Sync error
       </StatusPill>
     );
@@ -81,14 +98,14 @@ const SyncStatusPill = memo(function SyncStatusPill({
 
   if (sync.enabled) {
     return (
-      <StatusPill tone="active" href="#sync" onClick={onJumpSync} inertNav>
+      <StatusPill tone="active" href="#sync" onClick={onJumpSync}>
         Cloud sync on
       </StatusPill>
     );
   }
 
   return (
-    <StatusPill tone="muted" href="#sync" onClick={onJumpSync} inertNav>
+    <StatusPill tone="muted" href="#sync" onClick={onJumpSync}>
       Cloud sync off
     </StatusPill>
   );
@@ -100,10 +117,7 @@ const SettingsHeader = memo(function SettingsHeader({
   onJumpSync: (e: React.MouseEvent<HTMLAnchorElement>) => void;
 }) {
   return (
-    <header
-      style={still('head/settings')}
-      className="flex flex-wrap items-center justify-between gap-3"
-    >
+    <header className="flex flex-wrap items-center justify-between gap-3">
       <div>
         <h1 className="text-xl font-bold sm:text-2xl">Settings</h1>
         <p className="mt-0.5 text-xs text-muted">
@@ -124,34 +138,38 @@ export function SettingsShell({
   /** Optional target from legacy `?tab=` links; `#hash` is also read on mount. */
   initialSection?: SettingsSection | null;
 } = {}) {
+  const sessionStatus = useSession().status;
   const [active, setActive] = useState<SettingsSection>(initialSection ?? 'preferences');
   const jumpLock = useRef<{ id: SettingsSection; until: number } | null>(null);
+  const initialTarget = useRef<SettingsSection | null>(initialSection);
+  const userInteracted = useRef(false);
 
   const scrollToSection = useCallback((id: SettingsSection, instant = false) => {
     if (typeof window === 'undefined') return;
     const target = document.getElementById(id);
     if (!target) return;
     const reduced = instant || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    jumpLock.current = reduced ? null : { id, until: Date.now() + JUMP_LOCK_MS };
+    // Always hold a short lock (cleared immediately on wheel/touch/keyboard)
+    // so an instant or reduced-motion jump to `#sync` isn't stolen by `atBottom`.
+    jumpLock.current = { id, until: Date.now() + JUMP_LOCK_MS };
     target.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
   }, []);
 
   const jumpTo = useCallback(
     (id: SettingsSection) => {
+      userInteracted.current = true;
       setActive(id);
+      syncHash(id);
       scrollToSection(id, false);
     },
     [scrollToSection],
   );
 
-  const handleJumpClick = useCallback(
-    (id: SettingsSection) => (e: React.MouseEvent<HTMLAnchorElement>) => {
-      if (!isPlainClick(e)) return;
-      e.preventDefault();
-      jumpTo(id);
-    },
-    [jumpTo],
-  );
+  function onJump(id: SettingsSection, e: React.MouseEvent<HTMLAnchorElement>) {
+    if (!isPlainClick(e)) return;
+    e.preventDefault();
+    jumpTo(id);
+  }
 
   const handleJumpSync = useCallback(
     (e: React.MouseEvent<HTMLAnchorElement>) => {
@@ -162,8 +180,7 @@ export function SettingsShell({
     [jumpTo],
   );
 
-  // Scroll-spy: highlights whichever section sits under the reading line, and
-  // locks onto the bottom section when scrolled to the very end of the page.
+  // Scroll-spy + initial `#hash` / legacy `?tab=` positioning + `hashchange`.
   useEffect(() => {
     const read = () => {
       const lock = jumpLock.current;
@@ -176,7 +193,7 @@ export function SettingsShell({
       let current: SettingsSection = SETTINGS_SECTIONS[0].id;
       for (const spec of SETTINGS_SECTIONS) {
         const el = document.getElementById(spec.id);
-        if (el && el.getBoundingClientRect().top <= SPY_OFFSET_PX) {
+        if (el && el.getBoundingClientRect().top <= readingLineFor(el)) {
           current = spec.id;
         }
       }
@@ -188,12 +205,21 @@ export function SettingsShell({
     };
 
     const releaseLock = () => {
+      userInteracted.current = true;
       jumpLock.current = null;
     };
 
-    // Honour `#sync` / `#account` (including `/account` redirect) or legacy `?tab=` on arrival.
+    const onHashChange = () => {
+      const target = parseSettingsSection(window.location.hash.replace(/^#/, ''));
+      if (target) {
+        setActive(target);
+        scrollToSection(target, false);
+      }
+    };
+
     const hashTarget = parseSettingsSection(window.location.hash.replace(/^#/, ''));
     const target = hashTarget ?? initialSection;
+    initialTarget.current = target;
     if (target && target !== 'preferences') {
       scrollToSection(target, true);
     }
@@ -201,16 +227,30 @@ export function SettingsShell({
 
     window.addEventListener('scroll', read, { passive: true });
     window.addEventListener('resize', read, { passive: true });
+    window.addEventListener('hashchange', onHashChange);
     window.addEventListener('wheel', releaseLock, { passive: true });
     window.addEventListener('touchstart', releaseLock, { passive: true });
+    window.addEventListener('keydown', releaseLock, { passive: true });
     return () => {
       window.cancelAnimationFrame(raf);
       window.removeEventListener('scroll', read);
       window.removeEventListener('resize', read);
+      window.removeEventListener('hashchange', onHashChange);
       window.removeEventListener('wheel', releaseLock);
       window.removeEventListener('touchstart', releaseLock);
+      window.removeEventListener('keydown', releaseLock);
     };
   }, [initialSection, scrollToSection]);
+
+  // Once session resolves (replacing taller waiting skeletons with real cards
+  // or compact guest prompts), re-align an untouched initial deep-link target.
+  useEffect(() => {
+    if (sessionStatus === 'unknown' || userInteracted.current) return;
+    const target = initialTarget.current;
+    if (target && target !== 'preferences') {
+      scrollToSection(target, true);
+    }
+  }, [sessionStatus, scrollToSection]);
 
   return (
     // Keep `<main>` at `max-w-page` so view transitions to/from full-width
@@ -220,22 +260,24 @@ export function SettingsShell({
       <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-6 pb-12">
         <SettingsHeader onJumpSync={handleJumpSync} />
 
-        {/* Below lg the left jump column folds into a sticky horizontal pill strip. */}
+        {/* Below lg the left jump column folds into a sticky frosted pill strip. */}
         <nav
           aria-label="Settings sections"
-          style={still('tabs/settings')}
-          className="sticky top-[calc(var(--header-h)+0.5rem)] z-[25] -mx-1 flex flex-wrap gap-1 rounded-full bg-surface-solid/90 p-1 backdrop-blur-md lg:hidden"
+          className={cn(
+            'sticky top-[calc(var(--header-h)+0.5rem)] z-[25] flex w-fit max-w-full gap-1 overflow-x-auto rounded-full border p-0.5 [scrollbar-width:none] lg:hidden',
+            FROSTED,
+          )}
         >
           {SETTINGS_SECTIONS.map(item => (
             <a
               key={item.id}
               href={`#${item.id}`}
-              onClick={handleJumpClick(item.id)}
+              onClick={e => onJump(item.id, e)}
               data-inert=""
               aria-current={item.id === active ? 'location' : undefined}
               className={pill({
                 tone: item.id === active ? 'on' : 'quiet',
-                className: 'px-3',
+                className: 'shrink-0 px-3',
               })}
             >
               {item.label}
@@ -246,7 +288,6 @@ export function SettingsShell({
         <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:gap-8">
           <nav
             aria-label="Settings"
-            style={still('settings-nav')}
             className="hidden w-56 shrink-0 flex-col gap-1 lg:sticky lg:top-[calc(var(--header-h)+1.5rem)] lg:flex"
           >
             {SETTINGS_SECTIONS.map(item => {
@@ -256,7 +297,7 @@ export function SettingsShell({
                 <a
                   key={item.id}
                   href={`#${item.id}`}
-                  onClick={handleJumpClick(item.id)}
+                  onClick={e => onJump(item.id, e)}
                   data-inert=""
                   aria-current={current ? 'location' : undefined}
                   className={menuItem({ current, className: 'items-start py-2' })}

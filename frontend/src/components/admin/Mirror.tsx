@@ -233,13 +233,20 @@ export function Mirror() {
         <Card
           title="Update"
           aside={
-            m && (
-              <Button disabled={busy || m.update.running} onClick={() => act(startUpdate)}>
-                {m.update.running ? 'Updating…' : 'Check now'}
-              </Button>
+            mirror.error ? (
+              <StatusPill tone="danger" size="sm">
+                Unreachable
+              </StatusPill>
+            ) : (
+              m && (
+                <Button disabled={busy || m.update.running} onClick={() => act(startUpdate)}>
+                  {m.update.running ? 'Updating…' : 'Check now'}
+                </Button>
+              )
             )
           }
         >
+          <Failure text={mirror.error} onRetry={refresh} />
           {m && (
             <>
               <JobFacts

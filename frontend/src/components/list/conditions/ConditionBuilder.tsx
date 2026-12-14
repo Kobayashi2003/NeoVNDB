@@ -7,7 +7,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from '@/hooks/useNavigate';
 import { Code2, Wand2 } from 'lucide-react';
 import { ApiError, list } from '@/lib/api';
-import { FIELD_ERROR } from '@/lib/feedback';
+import { ALERT_STYLES, FIELD_ERROR } from '@/lib/feedback';
 import { commas } from '@/lib/format';
 import { NOUN, TIDY_RULES } from '@/lib/conditions';
 import { group, type Group, outline, parse, print, tidy } from '@/lib/expr';
@@ -118,7 +118,10 @@ export function ConditionBuilder({
 
         <div className="flex flex-wrap items-center justify-end gap-1 border-t border-white/5 px-3 py-2 text-xs">
           <span
-            className={cn('mr-auto tabular-nums', preview.failed ? 'text-red-400' : 'text-muted')}
+            className={cn(
+              'mr-auto tabular-nums',
+              preview.failed ? ALERT_STYLES.danger.text : 'text-muted',
+            )}
             aria-live="polite"
           >
             {preview.text}

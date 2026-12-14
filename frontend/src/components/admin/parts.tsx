@@ -1,6 +1,7 @@
 /** Pieces the admin tabs share. */
 'use client';
 
+import { ALERT_STYLES } from '@/lib/feedback';
 import { cn } from '@/lib/utils';
 import type { Job } from '@/lib/admin';
 import { Callout } from '@/components/ui/Callout';
@@ -93,7 +94,7 @@ export function JobFacts({ job, extra = [] }: { job: Job; extra?: [string, React
                   <StatusPill tone="danger" size="sm">
                     Failed
                   </StatusPill>
-                  <span className="text-red-300">{job.error}</span>
+                  <span className={ALERT_STYLES.danger.text}>{job.error}</span>
                 </>
               ) : (
                 <span className="text-muted">ok</span>

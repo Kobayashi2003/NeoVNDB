@@ -38,7 +38,7 @@ export const PREFS_STORAGE = 'neovndb:prefs';
  *  this browser without affecting other devices; absent or `'on'` syncs). */
 export const PREFS_SYNC_STORAGE = 'neovndb:prefs-sync';
 
-export const PREF_KEYS = [
+const PREF_KEYS = [
   'original',
   'sexual',
   'violence',

@@ -3,9 +3,10 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SettingsShell } from '@/components/settings/SettingsShell';
+import { ViewMenu } from '@/components/layout/ViewMenu';
 import { ViewerContext } from '@/hooks/viewerContext';
-import { disablePrefsSync, linkPrefs } from '@/hooks/accountPrefs';
-import { currentPrefs } from '@/hooks/usePrefs';
+import { disablePrefsSync, enablePrefsSync, linkPrefs } from '@/hooks/accountPrefs';
+import { adoptPrefs, currentPrefs } from '@/hooks/usePrefs';
 import { DEFAULTS } from '@/lib/prefs';
 import { parseSettingsSection, settingsSectionHref } from '@/lib/settings';
 import type { SessionControl } from '@/hooks/useSession';
@@ -73,6 +74,7 @@ beforeEach(() => {
   window.localStorage.clear();
   window.history.replaceState(null, '', '/settings');
   document.cookie = 'neovndb.prefs=; path=/; max-age=0';
+  adoptPrefs(DEFAULTS);
   mockSession = signedInSession();
   mockAccountPrefs.mockResolvedValue({ ...DEFAULTS });
   linkPrefs(false);
@@ -222,5 +224,85 @@ describe('SettingsShell', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Delete my account' }));
     await waitFor(() => expect(deleteAccount).toHaveBeenCalledWith('new-secret-123'));
     expect(router.push).toHaveBeenCalledWith('/');
+  });
+
+  it('scrolls to legacy initialSection or URL hash on mount and jumps via the header status pill', async () => {
+    const scrollSpy = vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(() => {});
+    const { unmount } = render(
+      <ViewerContext value={{ masked: false, reason: null }}>
+        <SettingsShell initialSection="account" />
+      </ViewerContext>,
+    );
+
+    await waitFor(() => expect(scrollSpy).toHaveBeenCalled());
+    expect(scrollSpy.mock.instances[0]).toBe(document.getElementById('account'));
+    const nav = screen.getByRole('navigation', { name: 'Settings' });
+    expect(nav.querySelector('a[href="#account"]')).toHaveAttribute('aria-current', 'location');
+
+    // Clicking the header sync status pill jumps cleanly to #sync without a route transition.
+    scrollSpy.mockClear();
+    await userEvent.click(screen.getByRole('link', { name: 'Cloud sync on' }));
+    expect(scrollSpy).toHaveBeenCalled();
+    expect(scrollSpy.mock.instances[0]).toBe(document.getElementById('sync'));
+    expect(nav.querySelector('a[href="#sync"]')).toHaveAttribute('aria-current', 'location');
+    expect(router.push).not.toHaveBeenCalled();
+    unmount();
+
+    // Direct #sync hash also scrolls to #sync on mount.
+    scrollSpy.mockClear();
+    window.history.replaceState(null, '', '/settings#sync');
+    render(
+      <ViewerContext value={{ masked: false, reason: null }}>
+        <SettingsShell />
+      </ViewerContext>,
+    );
+    await waitFor(() => expect(scrollSpy).toHaveBeenCalled());
+    expect(scrollSpy.mock.instances[0]).toBe(document.getElementById('sync'));
+    scrollSpy.mockRestore();
+  });
+
+  it('diffs unmasked stored content preferences during sync conflicts under site-wide all-ages masking', async () => {
+    mockAccountPrefs.mockResolvedValue({ ...DEFAULTS, sexual: 'safe' });
+    linkPrefs(true);
+    await waitFor(() => expect(mockAccountPrefs).toHaveBeenCalled());
+
+    disablePrefsSync();
+    adoptPrefs({ ...DEFAULTS, sexual: 'explicit' });
+
+    render(
+      <ViewerContext value={{ masked: true, reason: 'site' }}>
+        <SettingsShell />
+      </ViewerContext>,
+    );
+
+    await userEvent.click(screen.getByRole('switch', { name: 'Sync preferences to my account' }));
+    expect(await screen.findByText('This device differs from your cloud copy')).toBeVisible();
+    expect(screen.getByText(/Sexual content:/)).toBeVisible();
+    expect(screen.getByText('this device Explicit vs cloud Safe')).toBeVisible();
+  });
+
+  it('surfaces Sync error and Conflict states in ViewMenu All settings row', async () => {
+    mockAccountPrefs.mockRejectedValueOnce(new Error('user service down'));
+    linkPrefs(true);
+
+    const { rerender } = render(
+      <ViewerContext value={{ masked: false, reason: null }}>
+        <ViewMenu />
+      </ViewerContext>,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'What to show' }));
+    expect(await screen.findByText('Sync error')).toBeVisible();
+
+    // Switch to conflict state and verify the warning label.
+    mockAccountPrefs.mockResolvedValue({ ...DEFAULTS, original: false });
+    disablePrefsSync();
+    adoptPrefs({ ...DEFAULTS, original: true });
+    await enablePrefsSync();
+    rerender(
+      <ViewerContext value={{ masked: false, reason: null }}>
+        <ViewMenu />
+      </ViewerContext>,
+    );
+    expect(await screen.findByText('Conflict')).toBeVisible();
   });
 });

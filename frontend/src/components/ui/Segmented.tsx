@@ -4,16 +4,10 @@
 
 import { cn } from '@/lib/utils';
 import { rowKeys } from '@/lib/rowKeys';
+import type { Option } from '@/lib/prefOptions';
 import { CONTROL_H } from './Pill';
 
-export interface Option<T extends string> {
-  value: T;
-  label: string;
-  /** Shown below sm, where the full label will not fit. */
-  short?: string;
-  /** Active-state classes; the neutral fill is used when absent. */
-  activeClass?: string;
-}
+export type { Option };
 
 export function Segmented<T extends string>({
   value,

@@ -164,4 +164,77 @@ describe('preferences on the account', () => {
     expect(sync.current.status).toBe('synced');
     expect(sync.current.lastSyncedAt).not.toBeNull();
   });
+
+  it('detaches the background writer when another tab turns sync off without usePrefsSync mounted', async () => {
+    read.mockResolvedValue({ ...DEFAULTS });
+    const { result: prefs } = renderHook(() => usePrefs());
+    linkPrefs(true);
+    await settle();
+    save.mockClear();
+
+    window.localStorage.setItem(PREFS_SYNC_STORAGE, 'off');
+    act(() => {
+      window.dispatchEvent(new StorageEvent('storage', { key: PREFS_SYNC_STORAGE }));
+    });
+
+    act(() => prefs.current.set({ original: true }));
+    await settle();
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it('handles conflict cancellation and local-upload failure cleanly', async () => {
+    read.mockResolvedValue({ ...DEFAULTS, original: false });
+    const { result: prefs } = renderHook(() => usePrefs());
+    const { result: sync } = renderHook(() => usePrefsSync());
+
+    linkPrefs(true);
+    await settle();
+    act(() => disablePrefsSync());
+    act(() => prefs.current.set({ original: true }));
+
+    await act(async () => {
+      await enablePrefsSync();
+    });
+    expect(sync.current.status).toBe('conflict');
+    expect(sync.current.cloud).not.toBeNull();
+
+    await act(async () => {
+      await resolvePrefsConflict('cancel');
+    });
+    expect(sync.current).toMatchObject({ enabled: false, status: 'idle', cloud: null });
+
+    await act(async () => {
+      await enablePrefsSync();
+    });
+    save.mockRejectedValueOnce(new Error('upload failed'));
+    await act(async () => {
+      await resolvePrefsConflict('local');
+    });
+    expect(sync.current).toMatchObject({
+      enabled: false,
+      status: 'error',
+      cloud: null,
+      error: 'upload failed',
+    });
+  });
+
+  it('retries linking on syncPrefsNow when the initial sign-in read failed', async () => {
+    read.mockRejectedValueOnce(new Error('temporarily down'));
+    const { result: sync } = renderHook(() => usePrefsSync());
+    linkPrefs(true);
+    await settle();
+    expect(sync.current).toMatchObject({
+      enabled: true,
+      status: 'error',
+      error: 'temporarily down',
+    });
+
+    read.mockResolvedValueOnce({ ...DEFAULTS, spoiler: 2 });
+    await act(async () => {
+      await syncPrefsNow();
+    });
+    await settle();
+    expect(sync.current.status).toBe('synced');
+    expect(currentPrefs().spoiler).toBe(2);
+  });
 });

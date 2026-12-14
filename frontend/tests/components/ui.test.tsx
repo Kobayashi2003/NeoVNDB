@@ -319,14 +319,14 @@ describe('small pieces', () => {
     render(
       <Trouble
         icon={TriangleAlert}
-        title="That did not work"
+        title="Something went wrong"
         tone="trouble"
         action={<button type="button">Try again</button>}
       >
         Broken.
       </Trouble>,
     );
-    expect(screen.getByRole('alert')).toHaveTextContent('That did not work');
+    expect(screen.getByRole('alert')).toHaveTextContent('Something went wrong');
     const ways = [...screen.getByRole('alert').querySelectorAll('a, button')];
     expect(ways.map(w => w.textContent)).toEqual([
       'Try again',
@@ -376,6 +376,46 @@ describe('small pieces', () => {
     expect(screen.getByRole('button', { name: 'Copied' })).toBeInTheDocument();
   });
 
+  it('does not claim Copied when clipboard API is absent or rejects', async () => {
+    Object.defineProperty(navigator, 'clipboard', {
+      value: undefined,
+      configurable: true,
+    });
+    const { rerender } = render(
+      <Notice
+        icon={TriangleAlert}
+        title="Something went wrong"
+        tone="trouble"
+        code="Ref · 7"
+        copyCode="7"
+      >
+        Broken.
+      </Notice>,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Copy' }));
+    expect(screen.getByRole('button', { name: 'Copy' })).toBeInTheDocument();
+
+    const failingWrite = vi.fn().mockRejectedValue(new Error('denied'));
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText: failingWrite },
+      configurable: true,
+    });
+    rerender(
+      <Notice
+        icon={TriangleAlert}
+        title="Something went wrong"
+        tone="trouble"
+        code="Ref · 8"
+        copyCode="8"
+      >
+        Broken.
+      </Notice>,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Copy' }));
+    expect(failingWrite).toHaveBeenCalledWith('8');
+    expect(screen.getByRole('button', { name: 'Copy' })).toBeInTheDocument();
+  });
+
   it('renders unified Callout banners and panels with Try again recovery', async () => {
     const retry = vi.fn();
     const { rerender } = render(
@@ -396,17 +436,30 @@ describe('small pieces', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('Upstream returned 503.');
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(retry).toHaveBeenCalledTimes(2);
+
+    rerender(
+      <Callout layout="panel" tone="warning">
+        Check your settings.
+      </Callout>,
+    );
+    const panel = screen.getByRole('status');
+    expect(panel).toHaveTextContent('Check your settings.');
+    expect(panel.querySelector('svg')).not.toBeNull();
   });
 
-  it('renders InlineAlert box and compact variants plus StatusPill links', () => {
+  it('renders InlineAlert box/compact/warning variants plus StatusPill route and hash links', () => {
     render(
       <>
         <InlineAlert>Invalid password.</InlineAlert>
         <InlineAlert variant="compact" as="span">
           Could not save rating.
         </InlineAlert>
-        <StatusPill tone="danger" href="/settings?tab=sync">
+        <InlineAlert tone="warning">Schema is older.</InlineAlert>
+        <StatusPill tone="danger" href="/settings#sync">
           Sync error
+        </StatusPill>
+        <StatusPill tone="warning" href="#sync">
+          Choose sync copy
         </StatusPill>
         <StatusPill tone="active" size="sm">
           Active
@@ -417,10 +470,16 @@ describe('small pieces', () => {
     expect(alerts).toHaveLength(2);
     expect(alerts[0]).toHaveTextContent('Invalid password.');
     expect(alerts[1]).toHaveTextContent('Could not save rating.');
-    expect(screen.getByRole('link', { name: 'Sync error' })).toHaveAttribute(
-      'href',
-      '/settings?tab=sync',
-    );
+    expect(screen.getByRole('status')).toHaveTextContent('Schema is older.');
+
+    const routeLink = screen.getByRole('link', { name: 'Sync error' });
+    expect(routeLink).toHaveAttribute('href', '/settings#sync');
+    expect(routeLink).not.toHaveAttribute('data-inert');
+
+    const hashLink = screen.getByRole('link', { name: 'Choose sync copy' });
+    expect(hashLink).toHaveAttribute('href', '#sync');
+    expect(hashLink).toHaveAttribute('data-inert', '');
+
     expect(screen.getByText('Active')).toBeInTheDocument();
   });
 });

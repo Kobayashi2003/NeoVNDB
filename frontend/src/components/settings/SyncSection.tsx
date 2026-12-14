@@ -13,7 +13,7 @@ import {
   syncPrefsNow,
   usePrefsSync,
 } from '@/hooks/accountPrefs';
-import { usePrefs } from '@/hooks/usePrefs';
+import { useStoredPrefs } from '@/hooks/usePrefs';
 import { useSession } from '@/hooks/useSession';
 import { Callout } from '@/components/ui/Callout';
 import { actionButton } from '@/components/ui/Field';
@@ -56,7 +56,7 @@ function formatSyncedAt(ts: number | null): string {
 
 export function SyncSection() {
   const session = useSession();
-  const prefs = usePrefs();
+  const prefs = useStoredPrefs();
   const sync = usePrefsSync();
 
   if (session.status === 'unknown') return <SyncWaiting />;

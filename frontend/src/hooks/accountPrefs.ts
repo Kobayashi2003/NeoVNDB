@@ -8,6 +8,7 @@
  *  account has none yet), and later changes upload in order. Turning sync back
  *  on when local and cloud differ pauses in a `conflict` state so the reader
  *  chooses which copy wins instead of silently overwriting either. */
+'use client';
 
 import { useSyncExternalStore } from 'react';
 import { PREFS_SYNC_STORAGE, prefsEqual, prefsFrom, type Prefs } from '@/lib/prefs';
@@ -57,6 +58,7 @@ function writeSyncEnabled(on: boolean): void {
 /** Monotonic generation invalidating late async answers from prior sessions or toggles. */
 let generation = 0;
 let linkedSignedIn = false;
+let storageListening = false;
 let enqueueWrite: ((prefs: Prefs) => Promise<void>) | null = null;
 let state: PrefsSyncState | null = null;
 const listeners = new Set<() => void>();
@@ -124,16 +126,36 @@ function onStorage(e: StorageEvent): void {
   }
 }
 
-function subscribe(notify: () => void): () => void {
-  if (listeners.size === 0 && typeof window !== 'undefined') {
+/** Keep cross-tab storage listening active whenever the reader is signed in
+ *  (even on tabs without a mounted usePrefsSync subscriber) OR a component is
+ *  subscribed, so disabling sync in one tab immediately detaches writers in
+ *  every other tab instead of silently overwriting the cloud copy. */
+function syncStorageListener(): void {
+  if (typeof window === 'undefined') return;
+  const need = linkedSignedIn || listeners.size > 0;
+  if (need && !storageListening) {
     window.addEventListener('storage', onStorage);
+    storageListening = true;
+  } else if (!need && storageListening) {
+    window.removeEventListener('storage', onStorage);
+    storageListening = false;
   }
+}
+
+function subscribe(notify: () => void): () => void {
+  const wasListening = storageListening;
   listeners.add(notify);
+  syncStorageListener();
+  // Reconcile localStorage if we just resumed listening from an idle state.
+  if (!wasListening) {
+    const enabled = readSyncEnabled();
+    if (enabled !== ensureState().enabled) {
+      state = { ...ensureState(), enabled };
+    }
+  }
   return () => {
     listeners.delete(notify);
-    if (listeners.size === 0 && typeof window !== 'undefined') {
-      window.removeEventListener('storage', onStorage);
-    }
+    syncStorageListener();
   };
 }
 
@@ -148,6 +170,7 @@ function serverSnapshot(): PrefsSyncState {
 /** Hooks up or tears down preference sync as the reader's session changes. */
 export function linkPrefs(signedIn: boolean): void {
   linkedSignedIn = signedIn;
+  syncStorageListener();
   const mine = ++generation;
   detachWriter();
 
@@ -282,7 +305,7 @@ export async function resolvePrefsConflict(choice: 'cloud' | 'local' | 'cancel')
     });
   } catch (err) {
     if (mine !== generation) return;
-    setState({ enabled: false, status: 'error', error: errorText(err) });
+    setState({ enabled: false, status: 'error', cloud: null, error: errorText(err) });
   }
 }
 

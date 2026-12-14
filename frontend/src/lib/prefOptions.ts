@@ -1,9 +1,19 @@
 /** Shared option tables for reading preferences, kept in one place so the
  *  header's ViewMenu and /settings never drift in labels or severity colours. */
 
-import type { Option } from '@/components/ui/Segmented';
 import type { SexualLevel, ViolenceLevel } from './content';
 import type { Prefs } from './prefs';
+
+/** One selectable option inside a Segmented control. Kept in `lib/` so shared
+ *  option tables stay strictly below `components/ui/`. */
+export interface Option<T extends string> {
+  value: T;
+  label: string;
+  /** Shown below sm, where the full label will not fit. */
+  short?: string;
+  /** Active-state classes; the neutral fill is used when absent. */
+  activeClass?: string;
+}
 
 export const SEXUAL_OPTIONS: Option<SexualLevel>[] = [
   { value: 'safe', label: 'Safe' },

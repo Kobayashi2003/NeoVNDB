@@ -452,7 +452,9 @@ function Canvas({
                 className={floating(
                   cn(
                     'flex max-w-[min(32rem,calc(100vw-2rem))] items-center gap-2 rounded-full py-1.5 pl-4 pr-1.5 text-xs animate-slide-up-fade',
-                    layoutFailed ? 'border-red-500/25 text-red-300' : 'text-white',
+                    layoutFailed
+                      ? cn(ALERT_STYLES.danger.border, ALERT_STYLES.danger.text)
+                      : 'text-white',
                   ),
                 )}
               >

@@ -17,20 +17,26 @@ export function RefChip({
 }) {
   const [copied, setCopied] = useState(false);
   const timer = useRef<number | null>(null);
+  const mounted = useRef(true);
 
   useEffect(() => {
+    mounted.current = true;
     return () => {
+      mounted.current = false;
       if (timer.current !== null) window.clearTimeout(timer.current);
     };
   }, []);
 
   async function copy() {
-    if (!copyValue) return;
+    if (!copyValue || typeof navigator === 'undefined' || !navigator.clipboard?.writeText) return;
     try {
-      await navigator.clipboard?.writeText(copyValue);
+      await navigator.clipboard.writeText(copyValue);
+      if (!mounted.current) return;
       setCopied(true);
       if (timer.current !== null) window.clearTimeout(timer.current);
-      timer.current = window.setTimeout(() => setCopied(false), 1400);
+      timer.current = window.setTimeout(() => {
+        if (mounted.current) setCopied(false);
+      }, 1400);
     } catch {
       // Clipboard may be unavailable in restricted contexts; fail quietly.
     }

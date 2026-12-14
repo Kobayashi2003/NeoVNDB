@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AdminPanel } from '@/components/admin/AdminPanel';
 import { Accounts } from '@/components/admin/Accounts';
+import { Mirror } from '@/components/admin/Mirror';
 import { ALL_AGES_FIELDS, SERVE_FIELDS, SettingsCard } from '@/components/admin/Settings';
 import { Translations } from '@/components/admin/Translations';
 import type { Account, ServeSettings } from '@/lib/admin';
@@ -52,6 +53,36 @@ describe('AdminPanel', () => {
     ]);
     // The services' admin routes would refuse most readers: not asked yet.
     expect(paths(fetch).every(p => !p.includes('/admin'))).toBe(true);
+  });
+});
+
+describe('Mirror', () => {
+  it('marks both Generations and Update cards Unreachable with Try again when the read API fails', async () => {
+    const fetch = vi.fn(async (input: RequestInfo | URL) => {
+      const path = new URL(String(input), 'http://x').pathname;
+      if (path === '/vndbserve/admin/status') {
+        return new Response(JSON.stringify({ error: 'Read API offline.' }), { status: 503 });
+      }
+      if (path === '/imgserve/admin/status') {
+        return Response.json({
+          crawl: { running: false, output: [] },
+          schedule: { every: '0s', per_run: 0, delay: '0s' },
+          miss: 'redirect',
+        });
+      }
+      if (path === '/userserve/admin/backups') {
+        return Response.json({ every: '0s', check_every: '0s', keep: 0, results: [] });
+      }
+      return Response.json({ values: {}, env: {}, changed: [] });
+    });
+    vi.stubGlobal('fetch', fetch);
+
+    render(<Mirror />);
+    const unreachable = await screen.findAllByText('Unreachable');
+    expect(unreachable).toHaveLength(2);
+    const alerts = screen.getAllByText('Read API offline.');
+    expect(alerts).toHaveLength(2);
+    expect(screen.getAllByRole('button', { name: 'Try again' })).toHaveLength(2);
   });
 });
 

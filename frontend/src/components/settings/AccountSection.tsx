@@ -4,7 +4,9 @@
 
 import { useRef, useState } from 'react';
 import { UserRound } from 'lucide-react';
+import { ALERT_STYLES } from '@/lib/feedback';
 import { errorText, RULES, UserError } from '@/lib/user';
+import { cn } from '@/lib/utils';
 import { useNavigate } from '@/hooks/useNavigate';
 import { useSession } from '@/hooks/useSession';
 import { actionButton, field } from '@/components/ui/Field';
@@ -152,7 +154,11 @@ function PasswordForm() {
       <p className="-mt-2 text-2xs text-muted">{RULES.password}</p>
 
       {error && <InlineAlert>{error}</InlineAlert>}
-      {done && <p className="text-xs text-accent">Changed.</p>}
+      {done && (
+        <p role="status" className="text-xs text-accent">
+          Changed.
+        </p>
+      )}
 
       <button
         type="submit"
@@ -254,10 +260,10 @@ function DeleteForm() {
   return (
     <form
       onSubmit={submit}
-      className="flex flex-col gap-4 rounded-lg border border-red-500/25 bg-red-500/[0.04] p-5"
+      className={cn('flex flex-col gap-4 rounded-lg border p-5', ALERT_STYLES.danger.panel)}
     >
       <div>
-        <h3 className="text-sm font-semibold text-red-300">Delete account</h3>
+        <h3 className={cn('text-sm font-semibold', ALERT_STYLES.danger.text)}>Delete account</h3>
         <p className="mt-1 text-xs text-muted">
           Your lists, everything on them and your ratings go with it, and every browser is signed
           out. This cannot be undone.

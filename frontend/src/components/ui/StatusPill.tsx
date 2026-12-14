@@ -10,7 +10,6 @@ export function StatusPill({
   size = 'md',
   href,
   onClick,
-  inertNav = false,
   className,
   children,
 }: {
@@ -18,8 +17,6 @@ export function StatusPill({
   size?: 'sm' | 'md';
   href?: string;
   onClick?: (e: React.MouseEvent<HTMLAnchorElement>) => void;
-  /** Marks the link `data-inert` for Navigation.tsx when handled in-place. */
-  inertNav?: boolean;
   className?: string;
   children: React.ReactNode;
 }) {
@@ -36,19 +33,14 @@ export function StatusPill({
   if (href) {
     if (href.startsWith('#')) {
       return (
-        <a href={href} onClick={onClick} data-inert={inertNav ? '' : undefined} className={classes}>
+        <a href={href} onClick={onClick} data-inert="" className={classes}>
           {dot}
           {children}
         </a>
       );
     }
     return (
-      <Link
-        href={href}
-        onClick={onClick}
-        data-inert={inertNav ? '' : undefined}
-        className={classes}
-      >
+      <Link href={href} onClick={onClick} className={classes}>
         {dot}
         {children}
       </Link>

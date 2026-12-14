@@ -76,20 +76,23 @@ export function Callout({
         {centered ? (
           <>
             <Icon className={cn('size-[18px] shrink-0', styles.icon)} aria-hidden />
-            {title && <p className={cn('text-sm font-semibold', styles.title)}>{title}</p>}
+            {title && <p className={cn('text-sm font-semibold', styles.text)}>{title}</p>}
             {children && (
               <div className={cn('text-xs', title ? 'text-muted' : styles.text)}>{children}</div>
             )}
           </>
-        ) : (
+        ) : title ? (
           <div className="flex w-full flex-col gap-2">
-            {title && (
-              <div className="flex items-center gap-2">
-                <Icon className={cn('size-4 shrink-0', styles.icon)} aria-hidden />
-                <p className={cn('text-xs font-semibold', styles.title)}>{title}</p>
-              </div>
-            )}
+            <div className="flex items-center gap-2">
+              <Icon className={cn('size-4 shrink-0', styles.icon)} aria-hidden />
+              <p className={cn('text-xs font-semibold', styles.text)}>{title}</p>
+            </div>
             {children && <div className="text-xs text-body">{children}</div>}
+          </div>
+        ) : (
+          <div className={cn('flex w-full items-start gap-2 text-xs', styles.text)}>
+            <Icon className={cn('mt-0.5 size-4 shrink-0', styles.icon)} aria-hidden />
+            {children && <div className="min-w-0 flex-1">{children}</div>}
           </div>
         )}
         {controls && (

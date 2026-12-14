@@ -114,11 +114,16 @@ export function PrefsRendered({ value, children }: { value: Prefs; children: Rea
   return <Rendered value={value}>{children}</Rendered>;
 }
 
-export function usePrefs(): PrefsControl {
+/** Unmasked reading preferences as stored in the cookie (used by sync conflict
+ *  comparison so site-wide all-ages masking never hides real stored diffs). */
+export function useStoredPrefs(): Prefs {
   const rendered = useContext(Rendered);
+  return useSyncExternalStore(subscribe, snapshot, () => rendered);
+}
+
+export function usePrefs(): PrefsControl {
   const { masked } = useViewer();
-  // The server snapshot is used on the server and during hydration.
-  const saved = useSyncExternalStore(subscribe, snapshot, () => rendered);
+  const saved = useStoredPrefs();
   // Masked, the strictest levels are the ones in force, whatever was chosen:
   // the reader's choice is kept for when the mask comes off.
   const prefs = masked ? { ...saved, sexual: 'safe' as const, violence: 'tame' as const } : saved;

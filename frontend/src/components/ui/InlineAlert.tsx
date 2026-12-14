@@ -13,6 +13,7 @@ export function InlineAlert({
   variant = 'box',
   tone = 'danger',
   as = variant === 'box' ? 'div' : 'p',
+  role,
   icon = true,
   className,
   children,
@@ -20,6 +21,8 @@ export function InlineAlert({
   variant?: 'box' | 'compact';
   tone?: AlertTone;
   as?: 'div' | 'p' | 'span';
+  /** Defaults to assertive `alert` for danger and polite `status` for warnings. */
+  role?: 'alert' | 'status';
   /** Set false only for ultra-narrow micro slots where an icon would crowd. */
   icon?: boolean;
   className?: string;
@@ -31,12 +34,12 @@ export function InlineAlert({
 
   return (
     <Tag
-      role="alert"
+      role={role ?? (tone === 'danger' ? 'alert' : 'status')}
       className={cn(
         variant === 'box'
           ? cn(
               'flex items-start gap-2 rounded-lg border px-3 py-2 text-xs leading-relaxed',
-              styles.box,
+              styles.surface,
             )
           : cn(
               as === 'span' ? 'inline-flex' : 'flex',

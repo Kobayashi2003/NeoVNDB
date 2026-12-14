@@ -1,6 +1,8 @@
 /** @vitest-environment jsdom */
-import { act, renderHook } from '@testing-library/react';
+import { act, render, renderHook, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { CollectionsPanel } from '@/components/user/CollectionsPanel';
 import { forgetCollections, refreshCollections, useCollections } from '@/hooks/useCollections';
 
 afterEach(() => {
@@ -133,5 +135,53 @@ describe('useCollections', () => {
       await newQueued;
     });
     expect(result.current.lists?.[0].name).toBe('NewFresh');
+  });
+});
+
+describe('CollectionsPanel', () => {
+  it('shows a blocking Notice with Try again when initial collections load fails, then recovers', async () => {
+    forgetCollections();
+    let listCalls = 0;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string | URL | Request) => {
+        const path = new URL(String(input), 'http://x').pathname;
+        if (path === '/userserve/session') {
+          return new Response(
+            JSON.stringify({ user: { id: 1, username: 'reader', is_admin: false } }),
+            { status: 200 },
+          );
+        }
+        if (path === '/userserve/collections') {
+          listCalls++;
+          if (listCalls === 1) {
+            return new Response(JSON.stringify({ error: 'Collections store unavailable.' }), {
+              status: 503,
+            });
+          }
+          return new Response(
+            JSON.stringify({
+              results: [{ id: 10, type: 'v', name: 'Playing', count: 4, created_at: '' }],
+            }),
+            { status: 200 },
+          );
+        }
+        return new Response(JSON.stringify({ preferences: null }), { status: 200 });
+      }),
+    );
+
+    render(<CollectionsPanel />);
+
+    expect(
+      await screen.findByRole('heading', {
+        level: 2,
+        name: 'Your collections could not be loaded',
+      }),
+    ).toBeVisible();
+    expect(screen.getByText('Collections store unavailable.')).toBeVisible();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByRole('link', { name: 'Playing' })).toBeVisible();
+    expect(listCalls).toBe(2);
   });
 });

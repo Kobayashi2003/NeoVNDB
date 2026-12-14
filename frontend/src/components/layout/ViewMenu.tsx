@@ -15,6 +15,7 @@ import {
   ShieldCheck,
   Swords,
 } from 'lucide-react';
+import { ALERT_STYLES } from '@/lib/feedback';
 import { cn } from '@/lib/utils';
 import { usePrefsSync } from '@/hooks/accountPrefs';
 import { usePrefs } from '@/hooks/usePrefs';
@@ -156,12 +157,20 @@ export function ViewMenu() {
 function AllSettingsRow({ onClose }: { onClose: () => void }) {
   const session = useSession();
   const sync = usePrefsSync();
+  const status =
+    sync.status === 'error'
+      ? { label: 'Sync error', tone: ALERT_STYLES.danger.text }
+      : sync.status === 'conflict'
+        ? { label: 'Conflict', tone: ALERT_STYLES.warning.text }
+        : sync.enabled
+          ? { label: 'Synced', tone: 'text-subtle' }
+          : { label: 'Local', tone: 'text-subtle' };
   return (
     <Link href="/settings" onClick={onClose} className={menuItem()}>
       <Settings className="size-3.5 shrink-0 text-muted" aria-hidden />
       <span className="flex-1">All settings</span>
       {session.status === 'in' && (
-        <span className="text-2xs text-subtle">{sync.enabled ? 'Synced' : 'Local'}</span>
+        <span className={cn('text-2xs', status.tone)}>{status.label}</span>
       )}
     </Link>
   );

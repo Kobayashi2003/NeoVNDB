@@ -4,7 +4,7 @@
 
 import { useRef, useState } from 'react';
 import Link from 'next/link';
-import { Check, ListChecks, Pencil, Plus, Rss, Trash2, X } from 'lucide-react';
+import { Check, ListChecks, Pencil, Plus, Rss, Trash2, TriangleAlert, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { LIST, TYPES } from '@/lib/list';
 import { isTrackableType } from '@/lib/updates';
@@ -18,6 +18,7 @@ import {
 } from '@/lib/user';
 import { actionButton, field } from '@/components/ui/Field';
 import { InlineAlert } from '@/components/ui/InlineAlert';
+import { Notice, noticeAction } from '@/components/ui/Notice';
 import { useSession } from '@/hooks/useSession';
 import { refreshCollections, useCollections } from '@/hooks/useCollections';
 import { SignInFirst } from './SignInFirst';
@@ -47,6 +48,27 @@ export function CollectionsPanel() {
     // Keyed apart from the panel, so the panel is a new element rather than
     // this one grown: one that grows and moves counts as a shift.
     return <ShelvesWaiting key="waiting" />;
+  }
+
+  if (held.error && !lists) {
+    return (
+      <Notice
+        icon={TriangleAlert}
+        title="Your collections could not be loaded"
+        tone="trouble"
+        actions={
+          <button
+            type="button"
+            onClick={() => void refreshCollections()}
+            className={noticeAction(true)}
+          >
+            Try again
+          </button>
+        }
+      >
+        {held.error}
+      </Notice>
+    );
   }
 
   const changed = () => void refreshCollections();

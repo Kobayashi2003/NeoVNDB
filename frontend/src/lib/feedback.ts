@@ -7,32 +7,29 @@ export type AlertTone = 'danger' | 'warning';
 export type NoticeTone = 'plain' | 'trouble';
 export type StatusTone = 'active' | 'warning' | 'danger' | 'muted';
 
-/** Shared surface, border, icon, and foreground styles for alert primitives. */
+/** Shared surface, panel, border, text, and icon styles for alert primitives. */
 export const ALERT_STYLES: Record<
   AlertTone,
   {
     surface: string;
     panel: string;
-    box: string;
+    border: string;
     text: string;
-    title: string;
     icon: string;
   }
 > = {
   danger: {
     surface: 'border-red-500/25 bg-red-500/[0.08] text-red-300',
     panel: 'border-red-500/25 bg-red-500/[0.06]',
-    box: 'border-red-500/25 bg-red-500/[0.08] text-red-300',
+    border: 'border-red-500/25',
     text: 'text-red-300',
-    title: 'text-red-300',
     icon: 'text-red-400',
   },
   warning: {
     surface: 'border-amber-500/30 bg-amber-500/[0.08] text-amber-200',
     panel: 'border-amber-500/30 bg-amber-500/[0.08]',
-    box: 'border-amber-500/30 bg-amber-500/[0.08] text-amber-200',
+    border: 'border-amber-500/30',
     text: 'text-amber-200',
-    title: 'text-amber-200',
     icon: 'text-amber-400',
   },
 };

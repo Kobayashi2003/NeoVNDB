@@ -368,12 +368,6 @@ html[data-selecting] [data-scroll-top] {
    that change nothing, the first after hydration among them, and this
    crossfade blanked a page that stayed put for a frame. Those get the
    browser's own crossfade, invisible between equal pictures. */
-:root:not([data-moving])::view-transition-group(*),
-:root:not([data-moving])::view-transition-old(*),
-:root:not([data-moving])::view-transition-new(*) {
-  animation-duration: 0s;
-  animation-delay: 0s;
-}
 :root[data-moving]::view-transition-group(.page) {
   animation-duration: 110ms;
   animation-timing-function: step-end;
