@@ -253,7 +253,7 @@ pnpm --dir frontend test       # unit and component tests
 pnpm --dir frontend test:e2e   # end to end, against the running site
 ```
 
-The user service's storage and API tests, and the end-to-end tests that sign
+The user service's storage, API, and backup tests, and the end-to-end tests that sign
 in, need `NEOVNDB_USERS_TEST_DB_URL` pointing at a database whose name ends in
 `_test`. The Go tests empty its tables before each test; the end-to-end tests
 leave the `e2e_…` accounts they register. Without it they skip. The read API's
