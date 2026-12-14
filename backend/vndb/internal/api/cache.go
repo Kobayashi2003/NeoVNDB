@@ -69,18 +69,30 @@ func (g *generations) fetch(ctx context.Context) (db.LiveState, error) {
 	return st, nil
 }
 
-func liveBaseKey(st db.LiveState) string {
+func liveBaseKey(st db.LiveState, lang string) string {
 	key := st.Code
 	if st.LiveOID != 0 {
 		key += "#" + strconv.FormatUint(uint64(st.LiveOID), 10)
 	}
-	return key + "+t" + strconv.FormatInt(st.TransRevision, 10)
+	key += "+t" + strconv.FormatInt(st.TransRevision, 10)
+	if lang != "" {
+		key += "@" + lang
+	}
+	return key
+}
+
+func (g *generations) baseKey(st db.LiveState) string {
+	var lang string
+	if g.store != nil {
+		lang = g.store.TransLang()
+	}
+	return liveBaseKey(st, lang)
 }
 
 func (g *generations) record(st db.LiveState) {
 	g.mu.Lock()
 	if st.Code != "" {
-		g.last = liveBaseKey(st)
+		g.last = g.baseKey(st)
 	}
 	g.lastList = st.WithheldOID
 	g.mu.Unlock()
@@ -112,7 +124,7 @@ func (g *generations) currentExact(ctx context.Context) (string, error) {
 func (g *generations) format(st db.LiveState, masked bool) string {
 	var key string
 	if st.Code != "" {
-		key = liveBaseKey(st)
+		key = g.baseKey(st)
 	} else {
 		g.mu.Lock()
 		key = g.last

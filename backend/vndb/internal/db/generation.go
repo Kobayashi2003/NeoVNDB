@@ -153,7 +153,10 @@ func (s *Store) Promote(ctx context.Context) error {
 	}
 	stmts = append(stmts, renameSchema(SchemaNext, SchemaLive))
 
-	return s.atomically(ctx, stmts)
+	if err := s.atomically(ctx, stmts); err != nil {
+		return err
+	}
+	return s.EnsureSearchLabels(ctx)
 }
 
 // Rollback swaps the previous generation back into place.
@@ -176,7 +179,10 @@ func (s *Store) Rollback(ctx context.Context) error {
 	}
 	stmts = append(stmts, renameSchema(SchemaPrev, SchemaLive))
 
-	return s.atomically(ctx, stmts)
+	if err := s.atomically(ctx, stmts); err != nil {
+		return err
+	}
+	return s.EnsureSearchLabels(ctx)
 }
 
 // Drop removes one staging or backup generation schema. Restricted to

@@ -655,6 +655,16 @@ func TestAllAges(t *testing.T) {
 	if len(ids(otherLang)) != 0 {
 		t.Errorf("another target_lang must not match: %v", ids(otherLang))
 	}
+	// Requesting only translation.lang still reports the language for translated tags.
+	var langOnly struct {
+		Results []struct {
+			Translation *struct{ Lang string } `json:"translation"`
+		} `json:"results"`
+	}
+	ask("member", "/tag?id=g2&fields=translation.lang", &langOnly)
+	if len(langOnly.Results) != 1 || langOnly.Results[0].Translation == nil || langOnly.Results[0].Translation.Lang != "ja" {
+		t.Errorf("fields=translation.lang: %+v", langOnly)
+	}
 
 	// An older 5-column search_labels view is upgraded in place on start.
 	exec(`DROP VIEW vndb.search_labels`)

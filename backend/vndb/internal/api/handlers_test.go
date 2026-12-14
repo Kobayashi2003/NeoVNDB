@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgconn"
@@ -16,6 +17,7 @@ import (
 	"github.com/kobayashi/neovndb/internal/api/vn"
 	"github.com/kobayashi/neovndb/internal/cache"
 	"github.com/kobayashi/neovndb/internal/config"
+	"github.com/kobayashi/neovndb/internal/db"
 	"github.com/kobayashi/neovndb/internal/vndb"
 )
 
@@ -106,4 +108,19 @@ func TestRecovering(t *testing.T) {
 		}()
 		h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/", nil))
 	})
+}
+
+func TestLiveBaseKeyIncludesTransLangAndNeverCollidesWithMaskedSuffix(t *testing.T) {
+	st := db.LiveState{Code: "20261214", LiveOID: 42, TransRevision: 7, WithheldOID: 99}
+	ja := liveBaseKey(st, "ja")
+	zh := liveBaseKey(st, "zh")
+	if ja == zh {
+		t.Fatalf("different target languages collided: %q", ja)
+	}
+	// A language starting with 'm' (e.g. "ms") must not split on maskedSuffix ("+m").
+	msMasked := liveBaseKey(st, "ms") + maskedSuffix + "99"
+	live, oid, ok := strings.Cut(msMasked, maskedSuffix)
+	if !ok || live != "20261214#42+t7@ms" || oid != "99" {
+		t.Fatalf("strings.Cut(%q, %q) = (%q, %q, %v)", msMasked, maskedSuffix, live, oid, ok)
+	}
 }

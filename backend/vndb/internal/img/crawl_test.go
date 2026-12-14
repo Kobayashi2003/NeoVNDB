@@ -154,3 +154,24 @@ func TestCrawlCancelsInFlightFetchOnContextDone(t *testing.T) {
 		t.Fatal("expected context cancellation error")
 	}
 }
+
+func TestCrawlCountsCompletedFetchRacingWithCancel(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	srv, _ := newTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte("jpeg bytes"))
+	}))
+	c := NewCrawler(srv.mirror, func(fetchCtx context.Context, r Ref) ([]byte, error) {
+		b, err := srv.fetchContext(fetchCtx, r)
+		cancel()
+		return b, err
+	}, srv.log)
+	c.Known = func(context.Context) ([]Known, error) { return []Known{{Ref{"ch", 12}, 0}}, nil }
+
+	report, err := c.Run(ctx)
+	if err == nil {
+		t.Fatal("expected context.Canceled after post-fetch cancellation")
+	}
+	if report.Fetched != 1 || report.Left != 0 {
+		t.Fatalf("report = %+v, want Fetched=1 Left=0", report)
+	}
+}

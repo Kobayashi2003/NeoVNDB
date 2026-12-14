@@ -98,16 +98,20 @@ func (c *Crawler) Run(ctx context.Context) (Report, error) {
 			return report, ctx.Err()
 		}
 		switch _, err := c.fetch(ctx, r); {
+		case err == nil:
+			report.Fetched++
 		case errors.Is(err, ErrMissing):
 			c.gone[r] = true
 			gone++
 		case ctx.Err() != nil:
 			report.Left = len(missing) - report.Fetched - gone
 			return report, ctx.Err()
-		case err != nil:
-			c.log.Warn("crawling", "image", r.String(), "err", err)
 		default:
-			report.Fetched++
+			c.log.Warn("crawling", "image", r.String(), "err", err)
+		}
+		if ctx.Err() != nil {
+			report.Left = len(missing) - report.Fetched - gone
+			return report, ctx.Err()
 		}
 		select {
 		case <-ctx.Done():

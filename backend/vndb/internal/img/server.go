@@ -83,8 +83,12 @@ func (s *Server) Behind(ctx context.Context) {
 	}
 }
 
-// Wait blocks until all workers started by Behind have exited.
-func (s *Server) Wait() { s.bg.Wait() }
+// Wait blocks until all workers started by Behind and any active single-flight
+// fetches have exited.
+func (s *Server) Wait() {
+	s.bg.Wait()
+	s.flight.Wait()
+}
 
 // Crawler fetches ahead of readers into this server's store, the way a
 // reader's miss does: through the same flight, so the two never fetch one
@@ -198,11 +202,11 @@ func (s *Server) originalContext(ctx context.Context, ref Ref) ([]byte, error) {
 	if data, err := s.mirror.Read(ref); err == nil {
 		return data, nil
 	}
-	return s.flight.Do(ref.String(), func() ([]byte, error) {
+	return s.flight.DoContext(ctx, ref.String(), func(workCtx context.Context) ([]byte, error) {
 		// Recheck: the previous key holder may have just fetched it.
 		if data, err := s.mirror.Read(ref); err == nil {
 			return data, nil
 		}
-		return s.source.FetchContext(ctx, s.mirror, ref)
+		return s.source.FetchContext(workCtx, s.mirror, ref)
 	})
 }

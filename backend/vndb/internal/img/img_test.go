@@ -2,6 +2,8 @@ package img
 
 import (
 	"bytes"
+	"context"
+	"errors"
 	"image"
 	"image/color"
 	"image/jpeg"
@@ -225,4 +227,150 @@ func TestFlightSurvivesAPanic(t *testing.T) {
 	case <-time.After(2 * time.Second):
 		t.Fatal("the key stayed held after a panic")
 	}
+}
+
+func TestFlightContextCancellationIsolation(t *testing.T) {
+	t.Run("leader cancelling does not abort shared work for remaining waiter", func(t *testing.T) {
+		f := newFlight()
+		started := make(chan struct{})
+		release := make(chan struct{})
+		workCancelled := make(chan struct{}, 1)
+
+		leaderCtx, cancelLeader := context.WithCancel(context.Background())
+		leaderDone := make(chan error, 1)
+		go func() {
+			_, err := f.DoContext(leaderCtx, "cv/10", func(workCtx context.Context) ([]byte, error) {
+				close(started)
+				select {
+				case <-release:
+					return []byte("ok"), nil
+				case <-workCtx.Done():
+					workCancelled <- struct{}{}
+					return nil, workCtx.Err()
+				}
+			})
+			leaderDone <- err
+		}()
+		<-started
+
+		waiterDone := make(chan struct {
+			data []byte
+			err  error
+		}, 1)
+		go func() {
+			b, err := f.DoContext(context.Background(), "cv/10", func(context.Context) ([]byte, error) {
+				t.Error("waiter must not start a duplicate fetch")
+				return nil, nil
+			})
+			waiterDone <- struct {
+				data []byte
+				err  error
+			}{b, err}
+		}()
+		for deadline := time.Now().Add(2 * time.Second); f.waiters("cv/10") != 1; time.Sleep(time.Millisecond) {
+			if time.Now().After(deadline) {
+				t.Fatal("waiter did not join flight")
+			}
+		}
+
+		// Cancel leader: leader exits immediately, shared work stays alive for waiter.
+		cancelLeader()
+		if err := <-leaderDone; !errors.Is(err, context.Canceled) {
+			t.Fatalf("leader err = %v, want context.Canceled", err)
+		}
+		close(release)
+		got := <-waiterDone
+		if got.err != nil || string(got.data) != "ok" {
+			t.Fatalf("waiter got (%q, %v), want (\"ok\", nil)", got.data, got.err)
+		}
+		select {
+		case <-workCancelled:
+			t.Fatal("shared work was cancelled while a waiter remained")
+		default:
+		}
+		f.Wait()
+	})
+
+	t.Run("waiter cancelling returns immediately without blocking on leader", func(t *testing.T) {
+		f := newFlight()
+		started := make(chan struct{})
+		release := make(chan struct{})
+
+		leaderDone := make(chan error, 1)
+		go func() {
+			_, err := f.DoContext(context.Background(), "cv/11", func(context.Context) ([]byte, error) {
+				close(started)
+				<-release
+				return []byte("ok"), nil
+			})
+			leaderDone <- err
+		}()
+		<-started
+
+		waiterCtx, cancelWaiter := context.WithCancel(context.Background())
+		waiterDone := make(chan error, 1)
+		go func() {
+			_, err := f.DoContext(waiterCtx, "cv/11", func(context.Context) ([]byte, error) {
+				return nil, nil
+			})
+			waiterDone <- err
+		}()
+		for deadline := time.Now().Add(2 * time.Second); f.waiters("cv/11") != 1; time.Sleep(time.Millisecond) {
+			if time.Now().After(deadline) {
+				t.Fatal("waiter did not join flight")
+			}
+		}
+
+		cancelWaiter()
+		select {
+		case err := <-waiterDone:
+			if !errors.Is(err, context.Canceled) {
+				t.Fatalf("waiter err = %v, want context.Canceled", err)
+			}
+		case <-time.After(2 * time.Second):
+			t.Fatal("waiter blocked after its context was cancelled")
+		}
+		close(release)
+		if err := <-leaderDone; err != nil {
+			t.Fatalf("leader err = %v", err)
+		}
+		f.Wait()
+	})
+
+	t.Run("sole caller cancelling aborts work and evicts key immediately", func(t *testing.T) {
+		f := newFlight()
+		started := make(chan struct{})
+		aborted := make(chan struct{})
+		unblockStale := make(chan struct{})
+
+		ctx, cancel := context.WithCancel(context.Background())
+		done := make(chan error, 1)
+		go func() {
+			_, err := f.DoContext(ctx, "cv/12", func(workCtx context.Context) ([]byte, error) {
+				close(started)
+				<-workCtx.Done()
+				close(aborted)
+				<-unblockStale
+				return nil, workCtx.Err()
+			})
+			done <- err
+		}()
+		<-started
+		cancel()
+		if err := <-done; !errors.Is(err, context.Canceled) {
+			t.Fatalf("sole caller err = %v, want context.Canceled", err)
+		}
+		<-aborted
+
+		// Even before the cancelled worker finishes unwinding, a fresh caller
+		// must get a new flight rather than joining the dead one.
+		b, err := f.DoContext(context.Background(), "cv/12", func(context.Context) ([]byte, error) {
+			return []byte("fresh"), nil
+		})
+		if err != nil || string(b) != "fresh" {
+			t.Fatalf("fresh caller got (%q, %v), want (\"fresh\", nil)", b, err)
+		}
+		close(unblockStale)
+		f.Wait()
+	})
 }

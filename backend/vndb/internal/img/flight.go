@@ -1,6 +1,7 @@
 package img
 
 import (
+	"context"
 	"fmt"
 	"sync"
 )
@@ -11,6 +12,7 @@ import (
 type flight struct {
 	mu    sync.Mutex
 	calls map[string]*call
+	wg    sync.WaitGroup
 }
 
 type call struct {
@@ -20,6 +22,11 @@ type call struct {
 	// Callers waiting on this one, so a test can tell one has joined rather
 	// than sleep and hope.
 	waiting int
+	// Active (non-cancelled) callers sharing this flight. The underlying work
+	// context is cancelled only when active drops to zero so one caller leaving
+	// never aborts a shared fetch for remaining waiters.
+	active int
+	cancel context.CancelFunc
 }
 
 func newFlight() *flight { return &flight{calls: map[string]*call{}} }
@@ -34,33 +41,72 @@ func (f *flight) waiters(key string) int {
 	return 0
 }
 
+// Wait blocks until all underlying work goroutines have exited.
+func (f *flight) Wait() { f.wg.Wait() }
+
 // Do runs fn for the first caller on key and makes every other caller that
 // arrives while it runs wait for the same answer.
-func (f *flight) Do(key string, fn func() ([]byte, error)) (data []byte, err error) {
-	f.mu.Lock()
-	if c, running := f.calls[key]; running {
-		c.waiting++
-		f.mu.Unlock()
-		<-c.done
-		return c.bytes, c.err
+func (f *flight) Do(key string, fn func() ([]byte, error)) ([]byte, error) {
+	return f.DoContext(context.Background(), key, func(context.Context) ([]byte, error) {
+		return fn()
+	})
+}
+
+// DoContext collapses concurrent callers on key while decoupling each caller's
+// cancellation from the shared work: a caller whose ctx is cancelled returns
+// ctx.Err() at once, and fn's context is cancelled only once every caller
+// sharing key has left (evicting key immediately so latecomers start fresh).
+func (f *flight) DoContext(ctx context.Context, key string, fn func(context.Context) ([]byte, error)) ([]byte, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
 	}
-	c := &call{done: make(chan struct{})}
-	f.calls[key] = c
-	f.mu.Unlock()
 
-	// Always release the waiters and free the key; a panic becomes an error so
-	// one bad file can't strand its waiters or poison the key for good.
-	defer func() {
-		if p := recover(); p != nil {
-			c.err = fmt.Errorf("recovered while working on %s: %v", key, p)
-		}
-		f.mu.Lock()
-		delete(f.calls, key)
+	f.mu.Lock()
+	c, running := f.calls[key]
+	if running {
+		c.waiting++
+		c.active++
 		f.mu.Unlock()
-		close(c.done)
-		data, err = c.bytes, c.err
-	}()
+	} else {
+		workCtx, cancel := context.WithCancel(context.Background())
+		c = &call{done: make(chan struct{}), active: 1, cancel: cancel}
+		f.calls[key] = c
+		f.wg.Add(1)
+		f.mu.Unlock()
 
-	c.bytes, c.err = fn()
-	return c.bytes, c.err
+		go func() {
+			defer f.wg.Done()
+			// Always release waiters and free key; a panic becomes an error so
+			// one bad file can't strand waiters or poison the key for good.
+			defer func() {
+				if p := recover(); p != nil {
+					c.err = fmt.Errorf("recovered while working on %s: %v", key, p)
+				}
+				cancel()
+				f.mu.Lock()
+				if f.calls[key] == c {
+					delete(f.calls, key)
+				}
+				f.mu.Unlock()
+				close(c.done)
+			}()
+			c.bytes, c.err = fn(workCtx)
+		}()
+	}
+
+	select {
+	case <-c.done:
+		return c.bytes, c.err
+	case <-ctx.Done():
+		f.mu.Lock()
+		c.active--
+		if c.active == 0 {
+			if f.calls[key] == c {
+				delete(f.calls, key)
+			}
+			c.cancel()
+		}
+		f.mu.Unlock()
+		return nil, ctx.Err()
+	}
 }

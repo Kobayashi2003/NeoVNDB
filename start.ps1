@@ -182,6 +182,22 @@ function Stop-Tree {
     try { Stop-Process -Id $ProcessId -Force -ErrorAction Stop } catch { }
 }
 
+function Parse-RecordedTime {
+    param($Value)
+    if ($null -eq $Value) { return $null }
+    if ($Value -is [DateTimeOffset]) { return $Value }
+    if ($Value -is [DateTime]) { return [DateTimeOffset]$Value }
+    $parsed = [DateTimeOffset]::MinValue
+    if ([DateTimeOffset]::TryParse(
+            [string]$Value,
+            [System.Globalization.CultureInfo]::InvariantCulture,
+            [System.Globalization.DateTimeStyles]::RoundtripKind,
+            [ref]$parsed)) {
+        return $parsed
+    }
+    return $null
+}
+
 function Stop-Everything {
     param([switch]$IncludeListeners)
     $stopped = 0
@@ -197,13 +213,21 @@ function Stop-Everything {
             Write-Step "ignoring unreadable $pidFile"
         }
         foreach ($entry in $entries) {
-            if (-not $entry.ProcessId) { continue }
-            $p = Get-Process -Id $entry.ProcessId -ErrorAction SilentlyContinue
+            if ($null -eq $entry) { continue }
+            $pidProp = $entry.PSObject.Properties['ProcessId']
+            if (-not $pidProp -or -not $pidProp.Value) { continue }
+            $entryPid = 0
+            try { $entryPid = [int]$pidProp.Value } catch { continue }
+            $p = Get-Process -Id $entryPid -ErrorAction SilentlyContinue
             # A pid is reused freely once its process is gone, so the recorded
             # start time is what says this is still the process we launched.
-            $when = if ($p) { try { $p.StartTime.ToString('o') } catch { '' } } else { '' }
-            if ($p -and $when -eq $entry.StartTime) {
-                Stop-Tree $entry.ProcessId
+            # Compare UTC ticks via DateTimeOffset because PowerShell 7's
+            # ConvertFrom-Json parses ISO-8601 strings directly into DateTime.
+            $startProp = $entry.PSObject.Properties['StartTime']
+            $recorded = if ($startProp) { Parse-RecordedTime $startProp.Value } else { $null }
+            $live = if ($p) { try { [DateTimeOffset]$p.StartTime } catch { $null } } else { $null }
+            if ($p -and $recorded -and $live -and $live.ToUniversalTime().Ticks -eq $recorded.ToUniversalTime().Ticks) {
+                Stop-Tree $entryPid
                 $stopped++
             }
         }

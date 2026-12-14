@@ -56,16 +56,18 @@ func loadTranslation(ctx context.Context, r *Resolver, page []gen.Trait,
 	sel query.Selection, byID map[int32]map[string]any) error {
 
 	// Descriptions only when asked for: most callers are chips that need the
-	// name alone.
+	// name alone. If only translation.lang was asked for, probe both halves so
+	// translated entries still report their language instead of null.
 	wantName := sel.Wants("translation", "name")
 	wantText := sel.Wants("translation", "description")
+	probeAll := !wantName && !wantText
 	names := make([]string, 0, len(page))
 	texts := make([]string, 0, len(page))
 	for _, t := range page {
-		if wantName {
+		if wantName || probeAll {
 			names = append(names, t.Name)
 		}
-		if wantText {
+		if wantText || probeAll {
 			texts = append(texts, t.Description)
 		}
 	}
