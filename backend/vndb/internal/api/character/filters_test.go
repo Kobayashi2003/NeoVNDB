@@ -2,6 +2,7 @@ package character
 
 import (
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/kobayashi/neovndb/internal/api/query"
@@ -29,5 +30,31 @@ func TestBirthdayFilter(t *testing.T) {
 		if err := filters["birthday"](&query.Builder{}, bad); err == nil {
 			t.Errorf("%q: want an error", bad)
 		}
+	}
+}
+
+func TestMaskedCharacterFilters(t *testing.T) {
+	b := &query.Builder{Masked: true}
+	if err := filters["is_variant"](b, "true"); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(b.SQL(), "w.entity_type = 'c'") {
+		t.Errorf("masked is_variant must exclude withheld main character: %s", b.SQL())
+	}
+
+	b = &query.Builder{Masked: true}
+	if err := filters["role"](b, "main"); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(b.SQL(), "w.entity_type = 'v'") || !strings.Contains(b.SQL(), "w.entity_type = 'r'") {
+		t.Errorf("masked role must exclude withheld VN and release: %s", b.SQL())
+	}
+
+	b = &query.Builder{Masked: true}
+	if err := filters["has_image"](b, "true"); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(b.SQL(), "im.c_votecount > 0") {
+		t.Errorf("masked has_image must check image votes: %s", b.SQL())
 	}
 }

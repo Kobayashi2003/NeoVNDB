@@ -44,6 +44,7 @@ func (s *Server) query(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, err.Error())
 		return
 	}
+	req.TransLang = s.store.TransLang()
 
 	// Bounds the whole request, which may run several queries.
 	ctx, cancel := s.withTimeout(r.Context())
@@ -109,6 +110,7 @@ func (s *Server) facet(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, err.Error())
 		return
 	}
+	req.TransLang = s.store.TransLang()
 	values := query.SplitValues(req.Filters["values"])
 	delete(req.Filters, "values")
 	// Enforce MaxFilterNodes on raw input before deduplicating so repeated
@@ -151,6 +153,7 @@ func (s *Server) vnStats(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, err.Error())
 		return
 	}
+	req.TransLang = s.store.TransLang()
 	top, ok := s.count(w, req.Filters, "top", 10)
 	if !ok {
 		return

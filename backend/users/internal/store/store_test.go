@@ -242,6 +242,22 @@ func TestMarks(t *testing.T) {
 		t.Errorf("holding v17: %v", held)
 	}
 
+	// Moving an item already in destination keeps destination's marked_at and
+	// removes it from source cleanly.
+	if err := s.AddMark(ctx, u.ID, from, "v", 17); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := s.MoveMarks(ctx, u.ID, from, to.ID, "v", []int32{17}); err != nil || n != 1 {
+		t.Fatalf("move already in dest: %d %v", n, err)
+	}
+	moved, _, _ = s.Marks(ctx, u.ID, to.ID, added, 10, 0)
+	if len(moved) != 1 || moved[0].ID != "v17" || !moved[0].MarkedAt.Equal(when["v17"]) {
+		t.Errorf("dest marked_at changed after overlap move: %+v, want %v", moved, when["v17"])
+	}
+	if held, _ := s.Holding(ctx, u.ID, "v", 17); !reflect.DeepEqual(held, []int32{to.ID}) {
+		t.Errorf("holding v17 after overlap move: %v", held)
+	}
+
 	if n, _ := s.RemoveMarks(ctx, u.ID, from, "v", []int32{4, 17}); n != 1 {
 		t.Errorf("remove with one gone: %d", n)
 	}

@@ -132,3 +132,25 @@ func TestCrawlSharesAFetchWithAReader(t *testing.T) {
 		t.Errorf("vndb was asked %d times, want 1", n)
 	}
 }
+
+func TestCrawlCancelsInFlightFetchOnContextDone(t *testing.T) {
+	started := make(chan struct{})
+	srv, _ := newTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		close(started)
+		<-r.Context().Done()
+	}))
+	c := srv.Crawler(0, 0)
+	c.Known = func(context.Context) ([]Known, error) { return []Known{{Ref{"ch", 9}, 0}}, nil }
+
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() {
+		_, err := c.Run(ctx)
+		done <- err
+	}()
+	<-started
+	cancel()
+	if err := <-done; err == nil {
+		t.Fatal("expected context cancellation error")
+	}
+}

@@ -207,6 +207,7 @@ func searchRank(spec PageSpec, req *Request, b *Builder, direction string) (stri
 	// Match bonuses count fully on a main title, less on an alias and least
 	// on an indirect hit such as a release title: an alias that happens to
 	// start with the query should not tie with a title that does.
+	langFilter := searchLangFilter(spec.SearchEntity, b)
 	rank := fmt.Sprintf(`(SELECT MAX(
 	      ( CASE WHEN sc.label = %[1]s THEN 100 WHEN sc.label LIKE %[1]s || '%%' ESCAPE '' THEN 50 ELSE 0 END
 	      + CASE WHEN `+every+` THEN 20 ELSE 0 END )
@@ -214,8 +215,8 @@ func searchRank(spec PageSpec, req *Request, b *Builder, direction string) (stri
 	    + sc.prio * 5
 	    + similarity(sc.label, %[1]s) * 10)
 	   FROM search_labels sc
-	  WHERE sc.entity_type = '%[2]s' AND sc.id = %[3]s.id)`,
-		q, spec.SearchEntity, spec.Alias)
+	  WHERE sc.entity_type = '%[2]s' AND sc.id = %[3]s.id%[4]s)`,
+		q, spec.SearchEntity, spec.Alias, langFilter)
 	if spec.Popularity != "" {
 		// About +20 for the most voted-on VNs, a few points for obscure ones:
 		// enough to order equal matches, never enough to beat a better one.
@@ -262,19 +263,27 @@ const idFilter = "id"
 // A backslash is no escape (an empty ESCAPE), and a term that normalises to nothing,
 // all punctuation, matches nothing rather than every label. Labels are
 // search_labels: the names, and a tag's or trait's translated name.
+func searchLangFilter(entity string, b *Builder) string {
+	if (entity != "g" && entity != "i") || b.TransLang == "" {
+		return ""
+	}
+	return fmt.Sprintf(" AND (sc.target_lang IS NULL OR sc.target_lang = %s)", b.Arg(b.TransLang))
+}
+
 func SearchFilter(entity, alias string) FilterFunc {
-	condition := fmt.Sprintf(`EXISTS (
-		SELECT 1 FROM search_labels sc
-		 WHERE sc.entity_type = '%s' AND sc.id = %s.id
-		   AND %s <> ''
-		   AND sc.label LIKE '%%%%' || %[3]s || '%%%%' ESCAPE '')`, entity, alias, normalised("%[1]s"))
 	return func(b *Builder, value string) error {
 		terms, err := searchTerms(b, value)
 		if err != nil {
 			return err
 		}
 		for _, term := range terms {
-			b.Where(condition, term)
+			norm := normalised(b.Arg(term))
+			langFilter := searchLangFilter(entity, b)
+			b.Conds = append(b.Conds, fmt.Sprintf(`EXISTS (
+		SELECT 1 FROM search_labels sc
+		 WHERE sc.entity_type = '%s' AND sc.id = %s.id%s
+		   AND %s <> ''
+		   AND sc.label LIKE '%%' || %[4]s || '%%' ESCAPE '')`, entity, alias, langFilter, norm))
 		}
 		return nil
 	}

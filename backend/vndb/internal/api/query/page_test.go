@@ -161,3 +161,36 @@ func TestSortBringsItsJoin(t *testing.T) {
 		t.Error("an unknown sort was accepted")
 	}
 }
+
+func TestSearchFilterTransLangIsolation(t *testing.T) {
+	// Tag/trait search and searchrank isolate search_labels by TransLang.
+	bg := &Builder{TransLang: "ja"}
+	if err := SearchFilter("g", "tags")(bg, "school"); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(bg.SQL(), "sc.target_lang IS NULL OR sc.target_lang = $2") || len(bg.Args) != 2 || bg.Args[1] != "ja" {
+		t.Fatalf("tag search SQL = %s, args = %v", bg.SQL(), bg.Args)
+	}
+	if !strings.Contains(bg.SQL(), "LIKE '%' ||") || strings.Contains(bg.SQL(), "LIKE '%%'") {
+		t.Fatalf("unexpected LIKE wildcards: %s", bg.SQL())
+	}
+
+	spec := PageSpec{Alias: "g", SearchEntity: "g", Sorts: map[string]Sort{"searchrank": {}}}
+	rb := &Builder{TransLang: "ja"}
+	sql, _, err := orderBy(spec, &Request{Sort: "searchrank", Filters: map[string]string{"search": "school"}}, rb)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(sql, "sc.target_lang IS NULL OR sc.target_lang = $2") {
+		t.Fatalf("tag searchrank missing target_lang filter:\n%s", sql)
+	}
+
+	// Non-tag/trait entities keep the simpler query without target_lang binding.
+	bv := &Builder{TransLang: "ja"}
+	if err := SearchFilter("v", "vn")(bv, "fate"); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(bv.SQL(), "target_lang") || len(bv.Args) != 1 {
+		t.Fatalf("vn search should not bind target_lang: %s %v", bv.SQL(), bv.Args)
+	}
+}

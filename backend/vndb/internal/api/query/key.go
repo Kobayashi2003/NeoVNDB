@@ -54,6 +54,10 @@ func (r *Request) Canonical(entity string) string {
 		b.WriteString(strconv.Itoa(n))
 		b.WriteByte(',')
 	}
+	if r.TransLang != "" {
+		b.WriteString("|tl=")
+		b.WriteString(strconv.Quote(r.TransLang))
+	}
 	return b.String()
 }
 

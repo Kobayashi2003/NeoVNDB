@@ -45,13 +45,14 @@ var filters = map[string]query.FilterFunc{
 		query.BoolFilter(
 			"EXISTS (SELECT 1 FROM vn_screenshots s WHERE s.id = vn.id)",
 			"NOT EXISTS (SELECT 1 FROM vn_screenshots s WHERE s.id = vn.id)"),
+		// Match loadScreenshots: a screenshot that passes on its own votes stays
+		// visible even when its linked release is withheld (the release link is
+		// cleared, not the screenshot itself).
 		query.BoolFilter(
 			`EXISTS (SELECT 1 FROM vn_screenshots s JOIN images im ON im.kind = 'sf' AND im.num = s.scr
-			          WHERE s.id = vn.id AND (s.rid IS NULL OR `+query.VisibleColSQL(vndb.TypeRelease, "s.rid")+`)
-			            AND `+query.ImageShownSQL("im")+`)`,
+			          WHERE s.id = vn.id AND `+query.ImageShownSQL("im")+`)`,
 			`NOT EXISTS (SELECT 1 FROM vn_screenshots s JOIN images im ON im.kind = 'sf' AND im.num = s.scr
-			          WHERE s.id = vn.id AND (s.rid IS NULL OR `+query.VisibleColSQL(vndb.TypeRelease, "s.rid")+`)
-			            AND `+query.ImageShownSQL("im")+`)`),
+			          WHERE s.id = vn.id AND `+query.ImageShownSQL("im")+`)`),
 	),
 	"has_anime": query.BoolFilter(
 		"EXISTS (SELECT 1 FROM vn_anime a WHERE a.id = vn.id)",

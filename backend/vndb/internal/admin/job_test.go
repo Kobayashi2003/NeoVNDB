@@ -141,12 +141,8 @@ func TestJobRecoversPanicsAndFlushesTrailingLine(t *testing.T) {
 	if !j.Start(context.Background()) {
 		t.Fatal("Start refused after Run panic")
 	}
-	for deadline := time.Now().Add(5 * time.Second); j.State().Running; time.Sleep(time.Millisecond) {
-		if time.Now().After(deadline) {
-			t.Fatal("background job remained wedged after panic")
-		}
-	}
-	if got := j.State().Error; got != "panic: boom" {
-		t.Fatalf("after Start panic: error=%q", got)
+	j.Wait()
+	if s := j.State(); s.Running || s.Error != "panic: boom" {
+		t.Fatalf("after Start panic and Wait: %+v", s)
 	}
 }

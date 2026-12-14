@@ -2,6 +2,7 @@ package updates
 
 import (
 	"math"
+	"strings"
 	"testing"
 	"time"
 
@@ -135,5 +136,23 @@ func TestParseRejections(t *testing.T) {
 				t.Errorf("got err=%v, want ClientError", err)
 			}
 		})
+	}
+}
+
+func TestNoMTLQueryAllowsMultilangAndTitlelessReleases(t *testing.T) {
+	now := time.Date(2026, 12, 3, 12, 0, 0, 0, time.UTC)
+	spec, err := Parse(Input{
+		Source: "p",
+		Target: "r",
+		IDs:    []string{"p1"},
+		NoMTL:  true,
+	}, query.DefaultLimits(), now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	q := buildTimelineQuery(spec, spec.IDs, false)
+	if !strings.Contains(q.where, "NOT EXISTS (SELECT 1 FROM releases_titles rt WHERE rt.id = t.id AND rt.mtl)") ||
+		!strings.Contains(q.where, "EXISTS (SELECT 1 FROM releases_titles rt WHERE rt.id = t.id AND NOT rt.mtl)") {
+		t.Fatalf("unexpected no_mtl predicate: %s", q.where)
 	}
 }

@@ -38,6 +38,9 @@ type Request struct {
 	Limits Limits
 	// Masked leaves out what the all-ages mask withholds (mask.go).
 	Masked bool
+	// TransLang isolates translated tag/trait labels in search_labels to the
+	// server's configured target language.
+	TransLang string
 }
 
 // Reserved parameter names; everything else in the query string is a filter.

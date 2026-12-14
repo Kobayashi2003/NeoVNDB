@@ -42,3 +42,24 @@ func TestCoverLevel(t *testing.T) {
 		}
 	}
 }
+
+func TestMaskedVNFilters(t *testing.T) {
+	// Masked has_screenshot gates by image votes only (matching loadScreenshots,
+	// which keeps safe screenshots whose linked release is withheld).
+	b := &query.Builder{Masked: true}
+	if err := filters["has_screenshot"](b, "true"); err != nil {
+		t.Fatal(err)
+	}
+	if sql := b.SQL(); !strings.Contains(sql, "im.c_votecount > 0") || strings.Contains(sql, "withheld") {
+		t.Errorf("masked has_screenshot SQL = %s", sql)
+	}
+
+	// Masked cover_sexual enforces both axes via ImageShownSQL.
+	b = &query.Builder{Masked: true}
+	if err := filters["cover_sexual"](b, "safe"); err != nil {
+		t.Fatal(err)
+	}
+	if sql := b.SQL(); !strings.Contains(sql, "c_violence_avg <= 50") || !strings.Contains(sql, "c_sexual_avg <= 50") {
+		t.Errorf("masked cover_sexual SQL = %s", sql)
+	}
+}

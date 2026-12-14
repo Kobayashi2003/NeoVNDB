@@ -489,6 +489,12 @@ func TestAllAges(t *testing.T) {
 			t.Errorf("as %q: screenshot's release %v, %d voiced parts", c.viewer, got, len(voiced.Results[0].Seiyuu))
 		}
 	}
+	// has_screenshot must agree with loadScreenshots: v101's safe shot sf/9 stays visible.
+	var withShot page
+	ask("", "/vn?fields=id&has_screenshot=true", &withShot)
+	if !slices.Equal(ids(withShot), []string{"v101"}) {
+		t.Errorf("guest has_screenshot=true: %v, want [v101]", ids(withShot))
+	}
 
 	// What is shown still matches.
 	for _, q := range []string{"tag=g2", "platform=swi", "developer=p2", "release=r202"} {
@@ -634,25 +640,31 @@ func TestAllAges(t *testing.T) {
 		}
 	}
 
-	// A tag is found by its translated name too, and from the moment the
-	// translation is there.
+	// A tag is found by its translated name too, and only in the configured target language.
 	exec(`INSERT INTO trans.terms (target_lang, source_key, source_text, target_text, category)
-	      VALUES ('ja', 'school', 'School', '学園', 'tag')
+	      VALUES ('ja', 'school', 'School', '学園', 'tag'),
+	             ('zh', 'school', 'School', '校园', 'tag')
 	      ON CONFLICT (target_lang, source_key) DO UPDATE SET target_text = EXCLUDED.target_text`)
 	var byTranslation page
 	ask("member", "/tag?fields=id&search="+neturl.QueryEscape("学園"), &byTranslation)
 	if !slices.Equal(ids(byTranslation), []string{"g2"}) {
 		t.Errorf("a tag by its translated name: %v", ids(byTranslation))
 	}
+	var otherLang page
+	ask("member", "/tag?fields=id&search="+neturl.QueryEscape("校园"), &otherLang)
+	if len(ids(otherLang)) != 0 {
+		t.Errorf("another target_lang must not match: %v", ids(otherLang))
+	}
 
-	// A generation from before the view gets it on start; searching works on.
+	// An older 5-column search_labels view is upgraded in place on start.
 	exec(`DROP VIEW vndb.search_labels`)
+	exec(`CREATE VIEW vndb.search_labels AS SELECT entity_type, id, subid, prio, label FROM vndb.search_cache`)
 	if err := store.EnsureSearchLabels(ctx); err != nil {
 		t.Fatal(err)
 	}
 	ask("member", "/tag?fields=id&search="+neturl.QueryEscape("学"), &byTranslation)
 	if !slices.Equal(ids(byTranslation), []string{"g2"}) {
-		t.Errorf("after the view was made again: %v", ids(byTranslation))
+		t.Errorf("after the view was upgraded: %v", ids(byTranslation))
 	}
 
 	// Before its description index is built, description= says so rather

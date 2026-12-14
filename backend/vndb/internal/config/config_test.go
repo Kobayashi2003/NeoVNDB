@@ -53,6 +53,7 @@ func TestLoadValidatesBounds(t *testing.T) {
 		{"NEOVNDB_IMAGE_MAX_BYTES", "0"},
 		{"NEOVNDB_GUARD_MAX_LOSS", "-0.1"},
 		{"NEOVNDB_GUARD_MAX_LOSS", "1.5"},
+		{"NEOVNDB_GUARD_MAX_LOSS", "NaN"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.key+"="+tc.val, func(t *testing.T) {

@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 	"sync"
+	"time"
 
 	"github.com/kobayashi/neovndb/internal/api/character"
 	"github.com/kobayashi/neovndb/internal/api/producer"
@@ -137,11 +138,26 @@ func (s *Server) Routes(admin http.Handler) http.Handler {
 	return logging(s.log, recovering(s.log, s.masked(mux)))
 }
 
-// Close stops background tasks and releases what the server owns; the store is the caller's.
+// Close stops background tasks (bounded by ShutdownTimeout when set) and
+// releases what the server owns; the store is the caller's.
 func (s *Server) Close() error {
 	if s.cancel != nil {
 		s.cancel()
 	}
-	s.bg.Wait()
+	done := make(chan struct{})
+	go func() {
+		s.bg.Wait()
+		close(done)
+	}()
+	if limit := s.cfg.ShutdownTimeout; limit > 0 {
+		timer := time.NewTimer(limit)
+		select {
+		case <-done:
+		case <-timer.C:
+		}
+		timer.Stop()
+	} else {
+		<-done
+	}
 	return s.cache.Close()
 }

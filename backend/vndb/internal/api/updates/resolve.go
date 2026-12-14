@@ -213,8 +213,9 @@ func buildTimelineQuery(spec *Spec, sourceIDs []int32, masked bool) timelineQuer
 		}
 		if spec.NoMTL && len(spec.Langs) == 0 {
 			// Exclude pure-MTL releases without rejecting multi-language releases
-			// that carry official human titles alongside an unrelated MTL row.
-			conds = append(conds, "EXISTS (SELECT 1 FROM releases_titles rt WHERE rt.id = t.id AND NOT rt.mtl)")
+			// that carry official human titles alongside an unrelated MTL row,
+			// or sparse releases that have no releases_titles rows at all.
+			conds = append(conds, "(NOT EXISTS (SELECT 1 FROM releases_titles rt WHERE rt.id = t.id AND rt.mtl) OR EXISTS (SELECT 1 FROM releases_titles rt WHERE rt.id = t.id AND NOT rt.mtl))")
 		}
 		if len(spec.Langs) > 0 {
 			conds = append(conds, fmt.Sprintf(

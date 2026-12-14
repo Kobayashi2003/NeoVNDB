@@ -88,11 +88,13 @@ function Get-EnvValue {
             Select-Object -First 1
         if ($line) {
             $raw = $line.Matches[0].Groups[1].Value.Trim()
-            if ($raw.Length -ge 2 -and (($raw.StartsWith('"') -and $raw.EndsWith('"')) -or ($raw.StartsWith("'") -and $raw.EndsWith("'")))) {
-                return $raw.Substring(1, $raw.Length - 2)
+            if ($raw -match '^"([^"]*)"(?:\s*#.*)?$' -or $raw -match "^'([^']*)'(?:\s*#.*)?$") {
+                $val = $Matches[1]
+                if ($val -ne '') { return $val }
+                return $Fallback
             }
-            # Unquoted values may carry an inline comment after whitespace.
-            $raw = ($raw -replace '\s+#.*$', '').Trim()
+            # Unquoted values may carry an inline comment (at start or after whitespace).
+            $raw = ($raw -replace '(?:^|\s+)#.*$', '').Trim()
             if ($raw -ne '') { return $raw }
         }
     }

@@ -73,15 +73,6 @@ SELECT num, width, height, c_sexual_avg, c_violence_avg, c_votecount
   FROM images
  WHERE kind = 'cv' AND num = ANY(@nums::int[]);
 
--- name: VNDevelopers :many
--- c_developers is a cached array on the row, so the producers come back in one
--- lookup rather than through the releases.
-SELECT v.id AS vn_id, p.id, p.name, p.latin
-  FROM vn v
-  JOIN producers p ON p.id = ANY(v.c_developers)
- WHERE v.id = ANY(@ids::int[])
- ORDER BY v.id, p.name;
-
 -- name: VNScreenshotList :many
 -- The dump carries no ordering column for screenshots, so the image id is the
 -- only stable order available.

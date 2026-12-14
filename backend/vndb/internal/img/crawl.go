@@ -26,7 +26,7 @@ type Crawler struct {
 	store *Store
 	// fetch brings one image in the way a reader's miss does, so the two never
 	// fetch, and write, the same image at once.
-	fetch func(Ref) ([]byte, error)
+	fetch func(context.Context, Ref) ([]byte, error)
 	// Known lists what vndb has, from the database; the crawler itself stays
 	// free of it.
 	Known func(ctx context.Context) ([]Known, error)
@@ -38,7 +38,7 @@ type Crawler struct {
 	gone map[Ref]bool
 }
 
-func NewCrawler(store *Store, fetch func(Ref) ([]byte, error), log *slog.Logger) *Crawler {
+func NewCrawler(store *Store, fetch func(context.Context, Ref) ([]byte, error), log *slog.Logger) *Crawler {
 	return &Crawler{store: store, fetch: fetch, log: log, gone: map[Ref]bool{}}
 }
 
@@ -97,10 +97,13 @@ func (c *Crawler) Run(ctx context.Context) (Report, error) {
 			report.Left = len(missing) - report.Fetched - gone
 			return report, ctx.Err()
 		}
-		switch _, err := c.fetch(r); {
+		switch _, err := c.fetch(ctx, r); {
 		case errors.Is(err, ErrMissing):
 			c.gone[r] = true
 			gone++
+		case ctx.Err() != nil:
+			report.Left = len(missing) - report.Fetched - gone
+			return report, ctx.Err()
 		case err != nil:
 			c.log.Warn("crawling", "image", r.String(), "err", err)
 		default:

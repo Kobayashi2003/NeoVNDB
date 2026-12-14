@@ -445,13 +445,16 @@ func (s *Store) HasWithheld(ctx context.Context) (bool, error) {
 }
 
 // EnsureSearchLabels gives the live generation the search_labels view every
-// search reads, when it is from before the view: a view is a definition, made
-// in an instant, and without it every search would fail until the next import.
-// Nothing to do without a live generation.
+// search reads, or upgrades an older view lacking target_lang: a view is a
+// definition, made in an instant, and without it every search would fail until
+// the next import. Nothing to do without a live generation.
 func (s *Store) EnsureSearchLabels(ctx context.Context) error {
 	var live, has bool
-	err := s.pool.QueryRow(ctx, `SELECT to_regnamespace($1) IS NOT NULL, to_regclass($2) IS NOT NULL`,
-		SchemaLive, pgx.Identifier{SchemaLive, "search_labels"}.Sanitize()).Scan(&live, &has)
+	err := s.pool.QueryRow(ctx, `
+		SELECT to_regnamespace($1) IS NOT NULL,
+		       EXISTS (SELECT 1 FROM information_schema.columns
+		                WHERE table_schema = $1 AND table_name = 'search_labels' AND column_name = 'target_lang')`,
+		SchemaLive).Scan(&live, &has)
 	if err != nil || !live || has {
 		return err
 	}

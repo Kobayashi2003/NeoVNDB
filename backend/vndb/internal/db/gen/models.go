@@ -250,11 +250,12 @@ type SearchCache struct {
 }
 
 type SearchLabel struct {
-	EntityType string `db:"entity_type" json:"entity_type"`
-	ID         int32  `db:"id" json:"id"`
-	Subid      *int32 `db:"subid" json:"subid"`
-	Prio       int16  `db:"prio" json:"prio"`
-	Label      string `db:"label" json:"label"`
+	EntityType string  `db:"entity_type" json:"entity_type"`
+	ID         int32   `db:"id" json:"id"`
+	Subid      *int32  `db:"subid" json:"subid"`
+	Prio       int16   `db:"prio" json:"prio"`
+	Label      string  `db:"label" json:"label"`
+	TargetLang *string `db:"target_lang" json:"target_lang"`
 }
 
 type SearchText struct {

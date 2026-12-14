@@ -9,7 +9,6 @@ import (
 	"bytes"
 	"context"
 	"errors"
-	"image/jpeg"
 	"log/slog"
 	"net/http"
 	"strings"
@@ -91,7 +90,7 @@ func (s *Server) Wait() { s.bg.Wait() }
 // reader's miss does: through the same flight, so the two never fetch one
 // image at once, and the same source and its limit on concurrent fetches.
 func (s *Server) Crawler(perRun int, delay time.Duration) *Crawler {
-	c := NewCrawler(s.mirror, s.fetch, s.log)
+	c := NewCrawler(s.mirror, s.fetchContext, s.log)
 	c.PerRun, c.Delay = perRun, delay
 	return c
 }
@@ -126,11 +125,9 @@ func (s *Server) handle(w http.ResponseWriter, r *http.Request) {
 		// a 302 -> 404 every hour after `gone` expires.
 		if ref.Kind == "cv.t" {
 			if base, ok := baseOf(ref); ok {
-				if data, err := s.mirror.Read(base); err == nil {
-					if cfg, err := jpeg.DecodeConfig(bytes.NewReader(data)); err == nil && cfg.Width <= coverThumbnailWidth {
-						serve(w, r, data)
-						return
-					}
+				if data, narrow, err := s.mirror.ReadIfNarrow(base, coverThumbnailWidth); err == nil && narrow {
+					serve(w, r, data)
+					return
 				}
 			}
 		}

@@ -54,9 +54,15 @@ func runServe(ctx context.Context, args []string) error {
 
 	bgCtx, stopBG := context.WithCancel(ctx)
 	var bg sync.WaitGroup
+	var update *admin.Job
 	defer func() {
 		stopBG()
-		waitGroup(&bg, cfg.ShutdownTimeout)
+		waitTimeout(cfg.ShutdownTimeout, func() {
+			bg.Wait()
+			if update != nil {
+				update.Wait()
+			}
+		})
 	}()
 
 	bg.Add(1)
@@ -86,7 +92,7 @@ func runServe(ctx context.Context, args []string) error {
 	// One job for the schedule and the admin page's button, so the two never
 	// run at once and the page shows either. Each run takes the settings in
 	// force when it starts.
-	update := admin.NewJob(func(ctx context.Context, out io.Writer) (any, error) {
+	update = admin.NewJob(func(ctx context.Context, out io.Writer) (any, error) {
 		return nil, updateOnce(ctx, out, live.Get().Apply(cfg), store, false)
 	})
 	live.Watch(func(settings.Serve) { update.Replan() })
@@ -130,10 +136,10 @@ func runServe(ctx context.Context, args []string) error {
 	}, cfg.ShutdownTimeout, log)
 }
 
-func waitGroup(wg *sync.WaitGroup, limit time.Duration) {
+func waitTimeout(limit time.Duration, wait func()) {
 	done := make(chan struct{})
 	go func() {
-		wg.Wait()
+		wait()
 		close(done)
 	}()
 	if limit <= 0 {

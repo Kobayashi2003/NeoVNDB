@@ -24,6 +24,8 @@ type Builder struct {
 	Budget *int
 	// Whether the request is masked, for a filter whose column differs then.
 	Masked bool
+	// TransLang scopes translated tag/trait labels in search_labels.
+	TransLang string
 	// How many relations deep these conditions are (Limits.MaxRelationDepth).
 	depth int
 }
@@ -42,7 +44,10 @@ func (b *Builder) unwithheld(typ, id string) string {
 
 // builder starts the conditions of req.
 func builder(req *Request) *Builder {
-	return &Builder{Limits: req.Limits, Types: req.cat, Budget: req.budget, Masked: req.Masked}
+	return &Builder{
+		Limits: req.Limits, Types: req.cat, Budget: req.budget,
+		Masked: req.Masked, TransLang: req.TransLang,
+	}
 }
 
 // Masked is open for a reader who sees everything and masked for one under
@@ -110,7 +115,10 @@ func (b *Builder) AnyOf(value string, one func(*Builder, string) error) error {
 // sub is a builder whose conditions can be combined rather than ANDed. Args are
 // shared so placeholder numbering stays in step.
 func (b *Builder) sub() *Builder {
-	return &Builder{Args: b.Args, Limits: b.Limits, Types: b.Types, Budget: b.Budget, Masked: b.Masked, depth: b.depth}
+	return &Builder{
+		Args: b.Args, Limits: b.Limits, Types: b.Types, Budget: b.Budget,
+		Masked: b.Masked, TransLang: b.TransLang, depth: b.depth,
+	}
 }
 
 func (b *Builder) SQL() string {

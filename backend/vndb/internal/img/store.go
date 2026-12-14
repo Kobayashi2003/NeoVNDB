@@ -3,6 +3,7 @@ package img
 import (
 	"errors"
 	"fmt"
+	"image/jpeg"
 	"io"
 	"os"
 	"path/filepath"
@@ -27,6 +28,32 @@ func (s *Store) Read(ref Ref) ([]byte, error) {
 		return nil, ErrMissing
 	}
 	return b, err
+}
+
+// ReadIfNarrow returns ref's bytes only when it is already on disk and its
+// JPEG header reports a width <= maxWidth, avoiding loading multi-MB wide
+// images into memory just to inspect their dimensions.
+func (s *Store) ReadIfNarrow(ref Ref, maxWidth int) ([]byte, bool, error) {
+	f, err := os.Open(s.Path(ref))
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, false, ErrMissing
+	}
+	if err != nil {
+		return nil, false, err
+	}
+	defer f.Close()
+	cfg, err := jpeg.DecodeConfig(f)
+	if err != nil || cfg.Width > maxWidth {
+		return nil, false, err
+	}
+	if _, err := f.Seek(0, io.SeekStart); err != nil {
+		return nil, false, err
+	}
+	data, err := io.ReadAll(f)
+	if err != nil {
+		return nil, false, err
+	}
+	return data, true, nil
 }
 
 // Write is atomic for readers (temporary file, then rename), since the edge

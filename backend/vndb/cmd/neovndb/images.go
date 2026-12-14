@@ -54,22 +54,27 @@ func runImages(ctx context.Context, args []string) error {
 
 	bgCtx, stopBG := context.WithCancel(ctx)
 	var bg sync.WaitGroup
+	var mirror *img.Server
+	var crawl *admin.Job
 	defer func() {
 		stopBG()
-		waitGroup(&bg, cfg.ShutdownTimeout)
+		waitTimeout(cfg.ShutdownTimeout, func() {
+			bg.Wait()
+			if crawl != nil {
+				crawl.Wait()
+			}
+			if mirror != nil {
+				mirror.Wait()
+			}
+		})
 	}()
 
-	mirror := img.NewServer(cfg, log)
+	mirror = img.NewServer(cfg, log)
 	mirror.Behind(bgCtx)
-	bg.Add(1)
-	go func() {
-		defer bg.Done()
-		mirror.Wait()
-	}()
 	crawler := mirror.Crawler(cfg.ImageCrawlPerRun, cfg.ImageCrawlDelay)
 	// The schedule and the admin page's button share one job. Each run takes
 	// the settings in force when it starts.
-	crawl := admin.NewJob(func(ctx context.Context, _ io.Writer) (any, error) {
+	crawl = admin.NewJob(func(ctx context.Context, _ io.Writer) (any, error) {
 		s := live.Get()
 		crawler.PerRun, crawler.Delay = s.CrawlPerRun, time.Duration(s.CrawlDelay)
 		report, err := crawlOnce(ctx, cfg, crawler, log)

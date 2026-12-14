@@ -327,48 +327,6 @@ func (q *Queries) VNCharacterListAllAges(ctx context.Context, ids []int32) ([]VN
 	return items, nil
 }
 
-const vNDevelopers = `-- name: VNDevelopers :many
-SELECT v.id AS vn_id, p.id, p.name, p.latin
-  FROM vn v
-  JOIN producers p ON p.id = ANY(v.c_developers)
- WHERE v.id = ANY($1::int[])
- ORDER BY v.id, p.name
-`
-
-type VNDevelopersRow struct {
-	VnID  int32   `db:"vn_id" json:"vn_id"`
-	ID    int32   `db:"id" json:"id"`
-	Name  string  `db:"name" json:"name"`
-	Latin *string `db:"latin" json:"latin"`
-}
-
-// c_developers is a cached array on the row, so the producers come back in one
-// lookup rather than through the releases.
-func (q *Queries) VNDevelopers(ctx context.Context, ids []int32) ([]VNDevelopersRow, error) {
-	rows, err := q.db.Query(ctx, vNDevelopers, ids)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []VNDevelopersRow{}
-	for rows.Next() {
-		var i VNDevelopersRow
-		if err := rows.Scan(
-			&i.VnID,
-			&i.ID,
-			&i.Name,
-			&i.Latin,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const vNEditionList = `-- name: VNEditionList :many
 SELECT id AS vn_id, eid, lang, official, name
   FROM vn_editions

@@ -232,7 +232,7 @@ func Load() (*Config, error) {
 	if c.DumpKeep < 0 {
 		e.errs = append(e.errs, fmt.Errorf("NEOVNDB_DUMP_KEEP=%d: must not be negative", c.DumpKeep))
 	}
-	if c.GuardMaxLoss < 0 || c.GuardMaxLoss > 1 {
+	if !(c.GuardMaxLoss >= 0 && c.GuardMaxLoss <= 1) {
 		e.errs = append(e.errs, fmt.Errorf("NEOVNDB_GUARD_MAX_LOSS=%v: must be between 0 and 1", c.GuardMaxLoss))
 	}
 	if c.ImageMaxBytes <= 0 {
