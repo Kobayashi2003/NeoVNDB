@@ -15,7 +15,7 @@ export { useViewer };
 export function ViewerRendered({ value, children }: { value: Viewer; children: React.ReactNode }) {
   return (
     <ViewerContext value={value}>
-      <FollowSession />
+      <FollowSession rendered={value} />
       <FollowSite rendered={value} />
       {children}
     </ViewerContext>
@@ -24,17 +24,21 @@ export function ViewerRendered({ value, children }: { value: Viewer; children: R
 
 /** Signing in or out changes what the read API shows, but the layout that
  *  asked is kept across navigations: the server tree is drawn again, as the
- *  new viewer. Not on the first answer, which only confirms the cookie the
- *  page was drawn with. */
-function FollowSession() {
+ *  new viewer. Not on the first answer when it only confirms the cookie the
+ *  page was drawn with -- except when a guest signs in before that first
+ *  answer returns (`unknown -> in` while rendered as a guest). */
+function FollowSession({ rendered }: { rendered: Viewer }) {
   const { status } = useSession();
   const router = useRouter();
   const seen = useRef(status);
   useEffect(() => {
     const was = seen.current;
     seen.current = status;
-    if (was !== 'unknown' && status !== 'unknown' && was !== status) router.refresh();
-  }, [status, router]);
+    if (was === status || status === 'unknown') return;
+    if (was !== 'unknown' || (status === 'in' && rendered.reason === 'guest')) {
+      router.refresh();
+    }
+  }, [status, rendered.reason, router]);
   return null;
 }
 
@@ -44,21 +48,23 @@ function FollowSession() {
 function FollowSite({ rendered }: { rendered: Viewer }) {
   const pathname = usePathname();
   const router = useRouter();
+  const { masked, reason } = rendered;
   // The page drawn first is already current; and one redraw per page at most,
   // so an answer that keeps disagreeing (a failed ask reads as unmasked) does
-  // not redraw it over and over.
+  // not redraw it over and over. Marked only once the request settles so
+  // Strict Mode cleanups do not swallow the probe.
   const asked = useRef(pathname);
   useEffect(() => {
     if (asked.current === pathname) return;
-    asked.current = pathname;
     let live = true;
     void viewer().then(now => {
-      if (live && (now.masked !== rendered.masked || now.reason !== rendered.reason))
-        router.refresh();
+      if (!live) return;
+      asked.current = pathname;
+      if (now.masked !== masked || now.reason !== reason) router.refresh();
     });
     return () => {
       live = false;
     };
-  }, [pathname, rendered, router]);
+  }, [pathname, masked, reason, router]);
   return null;
 }

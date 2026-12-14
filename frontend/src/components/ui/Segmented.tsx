@@ -26,6 +26,9 @@ export function Segmented<T extends string>({
   /** While what it sets is being saved. */
   disabled?: boolean;
 }) {
+  const activeIndex = options.findIndex(o => o.value === value);
+  const focusable = activeIndex === -1 ? 0 : activeIndex;
+
   return (
     <div
       role="radiogroup"
@@ -37,12 +40,13 @@ export function Segmented<T extends string>({
         className,
       )}
     >
-      {options.map(option => (
+      {options.map((option, i) => (
         <button
           key={option.value}
           type="button"
           role="radio"
           aria-checked={value === option.value}
+          tabIndex={i === focusable ? 0 : -1}
           disabled={disabled}
           onClick={() => onChange(option.value)}
           className={cn(

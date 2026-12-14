@@ -30,20 +30,6 @@ export const ENUMS = {
     oth: 'Other',
   },
 
-  /* VN-to-VN relationship kinds (VNDB `relations.relation`) */
-  RELATION: {
-    ser: 'Same series',
-    char: 'Shares characters',
-    alt: 'Alternative version',
-    preq: 'Prequel',
-    seq: 'Sequel',
-    side: 'Side story',
-    par: 'Parent story',
-    set: 'Same setting',
-    fan: 'Fandisc',
-    orig: 'Original game',
-  },
-
   /* Physical media (VNDB `release.media.medium`) */
   MEDIUM: {
     blr: 'Blu-ray disc',
@@ -303,8 +289,7 @@ export function enumLabel<G extends EnumGroup>(group: G, key: string | number): 
   return enumMap(group)[key] ?? String(key);
 }
 
-/** How one visual novel relates to another. Not in the shared enum table
- *  because the dump stores the code and nothing else. */
+/** How one visual novel relates to another (VNDB `relations.relation`). */
 export const VN_RELATION: Record<string, string> = {
   seq: 'Sequel',
   preq: 'Prequel',

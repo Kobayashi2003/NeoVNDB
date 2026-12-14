@@ -28,13 +28,15 @@ export function SelectBar({
   busy: boolean;
   error: string | null;
   onAll: () => void;
-  onMove: (to: number) => void;
-  onRemove: () => void;
+  onMove: (to: number) => void | Promise<unknown>;
+  onRemove: () => void | Promise<unknown>;
   onClose: () => void;
 }) {
   const [picking, setPicking] = useState(false);
   const [confirming, setConfirming] = useState(false);
-  const { box, panel: menu } = useMenu(picking, setPicking);
+  const showMenu = picking && chosen > 0 && !busy;
+  const showConfirm = confirming && (chosen > 0 || busy);
+  const { box, panel: menu } = useMenu(showMenu, setPicking);
 
   return (
     <ActionBar
@@ -50,7 +52,7 @@ export function SelectBar({
           type="button"
           onClick={() => setPicking(o => !o)}
           disabled={chosen === 0 || busy || lists.length === 0}
-          aria-expanded={picking}
+          aria-expanded={showMenu}
           title={lists.length === 0 ? 'No other list of this kind' : 'Move to another list'}
           className="flex h-7 items-center gap-1.5 rounded-full px-3 text-xs transition-colors hover:bg-white/10 disabled:opacity-40"
         >
@@ -58,7 +60,7 @@ export function SelectBar({
           <span className="hidden sm:inline">Move</span>
         </button>
 
-        {picking && (
+        {showMenu && (
           // Upward: the bar sits at the foot of the screen.
           <MenuPanel ref={menu} above scroll>
             <MenuLabel>Move to</MenuLabel>
@@ -68,7 +70,7 @@ export function SelectBar({
                 type="button"
                 onClick={() => {
                   setPicking(false);
-                  onMove(list.id);
+                  void onMove(list.id);
                 }}
                 className={menuItem()}
               >
@@ -80,7 +82,7 @@ export function SelectBar({
         )}
       </div>
 
-      {confirming ? (
+      {showConfirm ? (
         // Asked in place, like deleting a list is. What goes is only a
         // mark, but it is still a thing the reader chose to keep.
         <>
@@ -88,9 +90,12 @@ export function SelectBar({
           <span className="px-1 text-xs text-muted">Remove {chosen}?</span>
           <button
             type="button"
-            onClick={() => {
-              setConfirming(false);
-              onRemove();
+            onClick={async () => {
+              try {
+                await onRemove();
+              } finally {
+                setConfirming(false);
+              }
             }}
             disabled={chosen === 0 || busy}
             aria-label="Yes, remove them"
@@ -105,8 +110,9 @@ export function SelectBar({
           <button
             type="button"
             onClick={() => setConfirming(false)}
+            disabled={busy}
             aria-label="Keep them"
-            className="rounded-full p-2 text-muted transition-colors hover:bg-white/10 hover:text-white"
+            className="flex size-7 items-center justify-center rounded-full text-muted transition-colors hover:bg-white/10 hover:text-white disabled:opacity-40"
           >
             <X className="h-4 w-4" aria-hidden />
           </button>

@@ -22,11 +22,12 @@ export function RatingsBar({
   busy: boolean;
   error: string | null;
   onAll: () => void;
-  onRate: (value: number) => void;
-  onClear: () => void;
+  onRate: (value: number) => void | Promise<unknown>;
+  onClear: () => void | Promise<unknown>;
   onClose: () => void;
 }) {
   const [confirming, setConfirming] = useState(false);
+  const showConfirm = confirming && (chosen > 0 || busy);
 
   return (
     <ActionBar
@@ -45,7 +46,7 @@ export function RatingsBar({
           <button
             key={n}
             type="button"
-            onClick={() => onRate(n)}
+            onClick={() => void onRate(n)}
             disabled={chosen === 0 || busy}
             aria-label={`Rate them ${n}`}
             className="h-7 w-6 rounded-full text-xs font-semibold tabular-nums sm:w-7 transition-colors hover:bg-white/10 disabled:opacity-40"
@@ -55,15 +56,18 @@ export function RatingsBar({
         ))}
       </div>
 
-      {confirming ? (
+      {showConfirm ? (
         <>
           {/* The count, since some of them may be on other pages. */}
           <span className="px-1 text-xs text-muted">Clear {chosen}?</span>
           <button
             type="button"
-            onClick={() => {
-              setConfirming(false);
-              onClear();
+            onClick={async () => {
+              try {
+                await onClear();
+              } finally {
+                setConfirming(false);
+              }
             }}
             disabled={chosen === 0 || busy}
             aria-label="Yes, clear their ratings"
@@ -78,8 +82,9 @@ export function RatingsBar({
           <button
             type="button"
             onClick={() => setConfirming(false)}
+            disabled={busy}
             aria-label="Keep their ratings"
-            className="rounded-full p-2 text-muted transition-colors hover:bg-white/10 hover:text-white"
+            className="flex size-7 items-center justify-center rounded-full text-muted transition-colors hover:bg-white/10 hover:text-white disabled:opacity-40"
           >
             <X className="h-4 w-4" aria-hidden />
           </button>

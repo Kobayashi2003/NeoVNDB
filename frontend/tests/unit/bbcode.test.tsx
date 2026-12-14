@@ -86,6 +86,19 @@ describe('BBCode', () => {
     expect(hidden).not.toContain('href');
     expect(hidden).not.toContain('[url');
   });
+
+  it('renders quotes inside spoilers and emphasis inline rather than nesting blockquote', () => {
+    const insideSpoiler = html('[spoiler][quote]nested[/quote][/spoiler]');
+    expect(insideSpoiler).not.toContain('<blockquote');
+    expect(insideSpoiler).toContain('nested');
+    const shownSpoiler = renderToStaticMarkup(
+      <SpoilerScope level={2}>
+        <BBCode text="[spoiler][quote]nested[/quote][/spoiler]" />
+      </SpoilerScope>,
+    );
+    expect(shownSpoiler).not.toContain('<blockquote');
+    expect(shownSpoiler).toContain('nested');
+  });
 });
 
 describe('plain', () => {

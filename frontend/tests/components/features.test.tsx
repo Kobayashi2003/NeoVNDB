@@ -7,6 +7,7 @@ import { GraphPanel } from '@/components/graph/GraphPanel';
 import { ConditionBuilder } from '@/components/list/conditions/ConditionBuilder';
 import { SearchField } from '@/components/layout/SearchField';
 import { RatingStars } from '@/components/user/RatingStars';
+import { SelectBar } from '@/components/user/SelectBar';
 import { SexLine } from '@/components/ui/SexLine';
 import { readSex } from '@/lib/characters';
 
@@ -334,6 +335,99 @@ describe('RatingStars', () => {
     writes[0].resolve();
     await waitFor(() => expect(writes.map(w => w.rating)).toEqual([5, 2]));
     writes[1].resolve();
+  });
+
+  it('never lets a slow initial read overwrite a rating that already committed', async () => {
+    let finishRead!: (rating: number | null) => void;
+    let putCount = 0;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+        const url = new URL(String(input), 'http://x');
+        if (url.pathname === '/userserve/session') {
+          return new Response(JSON.stringify({ user: { id: 1, username: 'reader' } }));
+        }
+        if ((init?.method ?? 'GET') === 'GET' && url.pathname === '/userserve/ratings/v19') {
+          const rating = await new Promise<number | null>(r => {
+            finishRead = r;
+          });
+          return new Response(JSON.stringify({ rating }));
+        }
+        if (init?.method === 'PUT' && url.pathname === '/userserve/ratings/v19') {
+          putCount++;
+          if (putCount === 1) return new Response(null, { status: 204 });
+          return new Response(JSON.stringify({ error: 'Down.' }), { status: 503 });
+        }
+        return new Response(null, { status: 404 });
+      }),
+    );
+
+    render(<RatingStars id="v19" />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Rate 5 of 5' }));
+    await waitFor(() => expect(putCount).toBe(1));
+
+    // Initial read settles LATE with old value 2; committed must stay 5.
+    finishRead(2);
+    await new Promise(r => setTimeout(r, 0));
+
+    // Next click fails -> must roll back to committed 5, NOT stale 2.
+    await userEvent.click(screen.getByRole('button', { name: 'Rate 1 of 5' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Down.');
+    expect(screen.getByRole('button', { name: 'Clear your rating' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Rate 4 of 5' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+  });
+});
+
+describe('SelectBar', () => {
+  it('keeps the confirmation visible with a busy state while onRemove is in flight', async () => {
+    let finishRemove!: () => void;
+    const onRemove = vi.fn(
+      () =>
+        new Promise<void>(resolve => {
+          finishRemove = resolve;
+        }),
+    );
+    const { rerender } = render(
+      <SelectBar
+        chosen={2}
+        pageSize={2}
+        allOnPage
+        lists={[]}
+        busy={false}
+        error={null}
+        onAll={vi.fn()}
+        onMove={vi.fn()}
+        onRemove={onRemove}
+        onClose={vi.fn()}
+      />,
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: /Remove/ }));
+    expect(screen.getByText('Remove 2?')).toBeVisible();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Yes, remove them' }));
+    rerender(
+      <SelectBar
+        chosen={2}
+        pageSize={2}
+        allOnPage
+        lists={[]}
+        busy
+        error={null}
+        onAll={vi.fn()}
+        onMove={vi.fn()}
+        onRemove={onRemove}
+        onClose={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole('button', { name: 'Yes, remove them' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Keep them' })).toBeDisabled();
+
+    finishRemove();
+    await waitFor(() => expect(screen.queryByText('Remove 2?')).not.toBeInTheDocument());
   });
 });
 

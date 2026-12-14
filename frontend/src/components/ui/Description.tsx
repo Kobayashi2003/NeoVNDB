@@ -4,9 +4,9 @@
 'use client';
 
 import { BBCode } from '@/components/ui/BBCode';
-import { usePrefs } from '@/hooks/usePrefs';
+import { usePref } from '@/hooks/usePrefs';
 
 export function Description({ text, translation }: { text: string; translation?: string | null }) {
-  const { original } = usePrefs();
+  const original = usePref('original');
   return <BBCode text={original && translation ? translation : text} />;
 }

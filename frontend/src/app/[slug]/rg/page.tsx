@@ -195,7 +195,7 @@ function StepLink({
   );
   if (!href) {
     return (
-      <span aria-disabled aria-label={label} className={cn(style, 'text-faint')}>
+      <span aria-hidden className={cn(style, 'text-faint')}>
         {children}
       </span>
     );

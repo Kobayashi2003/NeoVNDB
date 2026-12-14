@@ -5,7 +5,8 @@
 
 import { useEffect, type RefObject } from 'react';
 
-const ITEMS = 'a[href], button:not([disabled]), input:not([disabled]):not([type=hidden])';
+const ITEMS =
+  'a[href]:not([tabindex="-1"]), button:not([disabled]):not([tabindex="-1"]), input:not([disabled]):not([type=hidden]):not([tabindex="-1"])';
 
 export function useArrowKeys(
   open: boolean,

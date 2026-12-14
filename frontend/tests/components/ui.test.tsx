@@ -247,6 +247,8 @@ describe('small pieces', () => {
       />,
     );
     expect(screen.getByRole('radio', { name: 'A' })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByRole('radio', { name: 'A' })).toHaveAttribute('tabindex', '0');
+    expect(screen.getByRole('radio', { name: 'B' })).toHaveAttribute('tabindex', '-1');
     await userEvent.click(screen.getByRole('radio', { name: 'B' }));
     expect(change).toHaveBeenCalledWith('b');
   });
@@ -288,6 +290,8 @@ describe('small pieces', () => {
       />,
     );
     expect(screen.getByRole('tab', { name: /all/i })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tab', { name: /all/i })).toHaveAttribute('tabindex', '0');
+    expect(screen.getByRole('tab', { name: 'Main' })).toHaveAttribute('tabindex', '-1');
     await userEvent.click(screen.getByRole('tab', { name: 'Main' }));
     expect(change).toHaveBeenCalledWith('b');
   });
@@ -511,6 +515,18 @@ describe('Tooltip', () => {
     fireEvent.touchStart(screen.getByText('ja'));
     expect(screen.getByRole('tooltip')).toHaveTextContent('Japanese');
     fireEvent.touchStart(screen.getByText('elsewhere'));
+    expect(screen.queryByRole('tooltip')).toBeNull();
+  });
+
+  it('closes on Escape (WCAG 1.4.13)', () => {
+    render(
+      <Tooltip label="Japanese">
+        <span>ja</span>
+      </Tooltip>,
+    );
+    fireEvent.mouseEnter(screen.getByText('ja'));
+    expect(screen.getByRole('tooltip')).toHaveTextContent('Japanese');
+    fireEvent.keyDown(window, { key: 'Escape' });
     expect(screen.queryByRole('tooltip')).toBeNull();
   });
 });

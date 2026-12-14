@@ -49,11 +49,13 @@ function announce(): void {
 }
 
 function hold(user: User | null): void {
+  const prevId = current.user?.id ?? null;
   current = user ? { status: 'in', user } : OUT;
   remember(user);
   linkPrefs(!!user);
-  // Whoever signs in next must not see the last reader's lists, even briefly.
-  if (!user) forgetCollections();
+  // Whoever signs in next -- including switching accounts directly via /login --
+  // must not see the last reader's lists, even briefly.
+  if (!user || (prevId !== null && prevId !== user.id)) forgetCollections();
   announce();
 }
 

@@ -8,6 +8,7 @@ const ITEMS = 'button:not([disabled]), a[href]';
 
 export function rowKeys({ choose = false }: { choose?: boolean } = {}) {
   return (e: KeyboardEvent<HTMLElement>) => {
+    if (e.defaultPrevented) return;
     const keys = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'];
     if (!keys.includes(e.key) || e.altKey || e.ctrlKey || e.metaKey) return;
     const items = [...e.currentTarget.querySelectorAll<HTMLElement>(ITEMS)];

@@ -14,8 +14,12 @@ export function still(name: string): CSSProperties {
 }
 
 const REWORDED = Symbol.for('neovndb.reworded');
+const WATCHERS = Symbol.for('neovndb.vtWatchers');
 const ABORTED = 'Transition was aborted because of invalid state';
-const watchers = new Set<(transition: ViewTransition) => void>();
+type Watcher = (transition: ViewTransition) => void;
+const watchers: Set<Watcher> = ((globalThis as Record<symbol, Set<Watcher> | undefined>)[
+  WATCHERS
+] ??= new Set<Watcher>());
 
 /** Runs `notify` each time a view transition starts on a patched document. */
 export function onViewTransition(notify: (transition: ViewTransition) => void): () => void {

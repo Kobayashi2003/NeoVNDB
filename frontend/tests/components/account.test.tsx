@@ -133,6 +133,39 @@ describe('ViewMenu', () => {
       screen.getByRole('button', { name: 'What to show (more than the safest is on)' }),
     ).toBeInTheDocument();
   });
+
+  it('moves vertically between controls on ArrowDown without mutating Segmented radios', async () => {
+    const was = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetParent')!;
+    Object.defineProperty(HTMLElement.prototype, 'offsetParent', {
+      configurable: true,
+      get() {
+        return this.parentElement;
+      },
+    });
+    onTestFinished(() => {
+      Object.defineProperty(HTMLElement.prototype, 'offsetParent', was);
+    });
+
+    // Reset prefs back to defaults via cookie before rendering.
+    document.cookie = `${PREFS_COOKIE}=; path=/; max-age=0`;
+    render(<ViewMenu />);
+    await userEvent.click(screen.getByRole('button', { name: /What to show/ }));
+
+    // Ensure sexual is Safe before testing keyboard navigation.
+    const safe = screen.getByRole('radio', { name: 'Safe' });
+    await userEvent.click(safe);
+    safe.focus();
+
+    // ArrowDown must move focus to Violent content's active radio (Tame), NOT
+    // double-step into Suggestive/Explicit and mutate sexual content.
+    await userEvent.keyboard('{ArrowDown}');
+    expect(safe).toHaveAttribute('aria-checked', 'true');
+    expect(document.activeElement).toBe(screen.getByRole('radio', { name: 'Tame' }));
+
+    // ArrowRight inside Violent content selects Violent.
+    await userEvent.keyboard('{ArrowRight}');
+    expect(screen.getByRole('radio', { name: /violent/i })).toHaveAttribute('aria-checked', 'true');
+  });
 });
 
 describe('menus', () => {

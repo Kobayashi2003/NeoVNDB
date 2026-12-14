@@ -3,7 +3,7 @@
 'use client';
 
 import { display } from '@/lib/format';
-import { usePrefs } from '@/hooks/usePrefs';
+import { usePref } from '@/hooks/usePrefs';
 
 export function Name({
   name,
@@ -15,6 +15,6 @@ export function Name({
   /** Shown when the entity has neither, which for a few rows it does not. */
   fallback?: string;
 }) {
-  const { original: prefer } = usePrefs();
+  const prefer = usePref('original');
   return <>{display(name, original, prefer) || fallback || ''}</>;
 }

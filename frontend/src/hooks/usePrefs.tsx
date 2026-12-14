@@ -121,6 +121,22 @@ export function useStoredPrefs(): Prefs {
   return useSyncExternalStore(subscribe, snapshot, () => rendered);
 }
 
+/** Subscribe to a single preference key (respecting site-wide all-ages masking
+ *  on `sexual` and `violence`) so leaf components like `<Name>` and closed
+ *  header controls skip re-renders when unrelated preferences change. */
+export function usePref<K extends keyof Prefs>(key: K): Prefs[K] {
+  const rendered = useContext(Rendered);
+  const value = useSyncExternalStore(
+    subscribe,
+    () => snapshot()[key],
+    () => rendered[key],
+  );
+  const { masked } = useViewer();
+  if (masked && key === 'sexual') return 'safe' as Prefs[K];
+  if (masked && key === 'violence') return 'tame' as Prefs[K];
+  return value;
+}
+
 export function usePrefs(): PrefsControl {
   const { masked } = useViewer();
   const saved = useStoredPrefs();

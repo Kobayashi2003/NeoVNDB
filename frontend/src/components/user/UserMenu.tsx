@@ -58,9 +58,15 @@ function SignInLink() {
     <Link
       href="/login"
       onClick={e => {
-        if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
         e.preventDefault();
-        router.push(`/login?next=${encodeURIComponent(location.pathname + location.search)}`);
+        const path = location.pathname.replace(/\/+$/, '');
+        if (path === '/login' || path === '/register') {
+          router.push(`/login${location.search}`);
+          return;
+        }
+        const here = location.pathname + location.search + location.hash;
+        router.push(`/login?next=${encodeURIComponent(here)}`);
       }}
       className={pill({ className: 'w-16 shrink-0 justify-center' })}
     >

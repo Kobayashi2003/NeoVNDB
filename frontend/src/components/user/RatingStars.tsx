@@ -14,26 +14,28 @@ const STARS = [1, 2, 3, 4, 5];
 export function RatingStars({ id }: { id: string }) {
   const session = useSession();
   const signedIn = session.status === 'in';
+  const scope = signedIn ? `${session.user?.id ?? ''}:${id}` : '';
 
-  // Keyed by `id` so switching items drops stale state immediately without
-  // synchronous setState inside an effect.
+  // Keyed by `scope` so switching items or accounts drops stale state
+  // immediately without synchronous setState inside an effect.
   const [state, setState] = useState<{
-    id: string;
+    scope: string;
     mine: number | null;
     trouble: string | null;
-  }>({ id, mine: null, trouble: null });
+  }>({ scope, mine: null, trouble: null });
   const [hover, setHover] = useState(0);
 
-  const mine = state.id === id ? state.mine : null;
-  const trouble = state.id === id ? state.trouble : null;
+  const mine = state.scope === scope ? state.mine : null;
+  const trouble = state.scope === scope ? state.trouble : null;
 
   // Monotonic sequence gates stale initial reads and error rollbacks; `chain`
   // serialises server writes so rapid clicks always land in click order.
   const seq = useRef(0);
   const epoch = useRef(0);
   const chain = useRef(Promise.resolve());
-  const latest = useRef<{ id: string; value: number | null }>({ id, value: null });
-  const committed = useRef<{ id: string; value: number | null }>({ id, value: null });
+  const latest = useRef<{ scope: string; value: number | null }>({ scope, value: null });
+  const committed = useRef<{ scope: string; value: number | null }>({ scope, value: null });
+  const writeCommitted = useRef(false);
   const mounted = useRef(true);
 
   useEffect(() => {
@@ -46,16 +48,22 @@ export function RatingStars({ id }: { id: string }) {
   useEffect(() => {
     const base = ++seq.current;
     const itemEpoch = ++epoch.current;
-    latest.current = { id, value: null };
-    committed.current = { id, value: null };
+    latest.current = { scope, value: null };
+    committed.current = { scope, value: null };
+    writeCommitted.current = false;
     if (!signedIn) return;
     readRating(id).then(
       got => {
         if (!mounted.current || epoch.current !== itemEpoch) return;
-        committed.current = { id, value: got };
+        // Only capture the initial server value if no subsequent write has
+        // already committed on this item, so a slow initial read can never
+        // overwrite a newer committed rating.
+        if (!writeCommitted.current) {
+          committed.current = { scope, value: got };
+        }
         if (seq.current === base) {
-          latest.current = { id, value: got };
-          setState({ id, mine: got, trouble: null });
+          latest.current = { scope, value: got };
+          setState({ scope, mine: got, trouble: null });
         }
       },
       () => {
@@ -63,32 +71,33 @@ export function RatingStars({ id }: { id: string }) {
         // trying to set one will say so out loud if it is still broken.
       },
     );
-  }, [signedIn, id]);
+  }, [signedIn, id, scope]);
 
   if (!signedIn) return null;
 
   function choose(star: number) {
-    const current = latest.current.id === id ? latest.current.value : null;
+    const current = latest.current.scope === scope ? latest.current.value : null;
     const next = star === current ? null : star;
     const callSeq = ++seq.current;
     const itemEpoch = epoch.current;
-    latest.current = { id, value: next };
+    latest.current = { scope, value: next };
     // Moved first: a star that waits for a round trip before lighting reads as
     // one that did not register the click.
-    setState({ id, mine: next, trouble: null });
+    setState({ scope, mine: next, trouble: null });
 
     chain.current = chain.current.then(async () => {
       try {
         if (next === null) await clearRating(id);
         else await setRating(id, next);
         if (epoch.current === itemEpoch) {
-          committed.current = { id, value: next };
+          writeCommitted.current = true;
+          committed.current = { scope, value: next };
         }
       } catch (err) {
         if (!mounted.current || seq.current !== callSeq || epoch.current !== itemEpoch) return;
-        const rollback = committed.current.id === id ? committed.current.value : null;
-        latest.current = { id, value: rollback };
-        setState({ id, mine: rollback, trouble: errorText(err) });
+        const rollback = committed.current.scope === scope ? committed.current.value : null;
+        latest.current = { scope, value: rollback };
+        setState({ scope, mine: rollback, trouble: errorText(err) });
       }
     });
   }

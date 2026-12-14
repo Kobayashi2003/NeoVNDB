@@ -1,9 +1,11 @@
 /** @vitest-environment jsdom */
-import { act, render, renderHook, screen } from '@testing-library/react';
+import { act, render, renderHook, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { CollectionButton } from '@/components/user/CollectionButton';
 import { CollectionsPanel } from '@/components/user/CollectionsPanel';
 import { forgetCollections, refreshCollections, useCollections } from '@/hooks/useCollections';
+import { useSession } from '@/hooks/useSession';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -183,5 +185,151 @@ describe('CollectionsPanel', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByRole('link', { name: 'Playing' })).toBeVisible();
     expect(listCalls).toBe(2);
+  });
+});
+
+describe('CollectionButton & account switching', () => {
+  it('guards against late reveal, serialises rapid toggles, and keeps newly created lists on addMark failure', async () => {
+    forgetCollections();
+    let revealResolve!: () => void;
+    let collectionsCalls = 0;
+    const markOps: Array<{ method: string; resolve: () => void; reject: () => void }> = [];
+    let failAddToCreated = false;
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+        const url = new URL(String(input), 'http://x');
+        const method = init?.method ?? 'GET';
+        if (url.pathname === '/userserve/session') {
+          return new Response(
+            JSON.stringify({ user: { id: 1, username: 'reader', is_admin: false } }),
+          );
+        }
+        if (url.pathname === '/userserve/holding/v17') {
+          return new Response(JSON.stringify({ collections: [] }));
+        }
+        if (method === 'GET' && url.pathname === '/userserve/collections') {
+          collectionsCalls++;
+          if (collectionsCalls === 2) {
+            await new Promise<void>(r => {
+              revealResolve = r;
+            });
+          }
+          return new Response(
+            JSON.stringify({
+              results: [{ id: 10, type: 'v', name: 'Playing', count: 5, created_at: '' }],
+            }),
+          );
+        }
+        if (method === 'POST' && url.pathname === '/userserve/collections') {
+          return new Response(
+            JSON.stringify({ id: 20, type: 'v', name: 'Backlog', count: 0, created_at: '' }),
+            { status: 201 },
+          );
+        }
+        if (url.pathname === '/userserve/collections/20/marks/v17' && method === 'PUT') {
+          if (failAddToCreated) {
+            return new Response(JSON.stringify({ error: 'Mark failed.' }), { status: 500 });
+          }
+          return new Response(null, { status: 204 });
+        }
+        if (url.pathname === '/userserve/collections/10/marks/v17') {
+          const ok = await new Promise<boolean>(r => {
+            markOps.push({ method, resolve: () => r(true), reject: () => r(false) });
+          });
+          return ok
+            ? new Response(null, { status: 204 })
+            : new Response(JSON.stringify({ error: 'Write failed.' }), { status: 500 });
+        }
+        return new Response(JSON.stringify({ preferences: null }));
+      }),
+    );
+
+    render(<CollectionButton id="v17" />);
+    const toggleBtn = await screen.findByRole('button', { name: 'Save' });
+
+    // First open loads Playing (count 5).
+    await userEvent.click(toggleBtn);
+    const playing = await screen.findByRole('button', { name: /Playing/ });
+    expect(playing).toHaveTextContent('5');
+
+    // Close and re-open: second reveal hangs while user clicks Playing twice rapidly (add -> remove).
+    await userEvent.click(toggleBtn);
+    await userEvent.click(toggleBtn);
+    const row = screen.getByRole('button', { name: /Playing/ });
+    await userEvent.click(row);
+    await userEvent.click(row);
+
+    // Only the first PUT is in flight; second waits in the per-list serialised chain.
+    expect(markOps.map(op => op.method)).toEqual(['PUT']);
+
+    // Stale second reveal finishes now; must NOT overwrite newer toggle state.
+    revealResolve();
+    await act(async () => {});
+
+    // Finish PUT (ok) then fail DELETE -> rolls back cleanly to committed ON (count 6).
+    markOps[0].resolve();
+    await waitFor(() => expect(markOps.map(op => op.method)).toEqual(['PUT', 'DELETE']));
+    markOps[1].reject();
+
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Write failed.'));
+    expect(screen.getByRole('button', { name: /Playing/ })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: /Playing/ })).toHaveTextContent('6');
+
+    // Creating a new list whose follow-up addMark fails still surfaces the created list (count 0).
+    failAddToCreated = true;
+    await userEvent.click(screen.getByRole('button', { name: /New list/i }));
+    await userEvent.type(screen.getByRole('textbox'), 'Backlog{Enter}');
+    expect(await screen.findByRole('button', { name: /Backlog/ })).toHaveTextContent('0');
+    expect(screen.getByRole('alert')).toHaveTextContent('Mark failed.');
+  });
+
+  it('drops cached collections immediately when switching directly to another account', async () => {
+    forgetCollections();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+        const path = new URL(String(input), 'http://x').pathname;
+        if (path === '/userserve/session') {
+          return new Response(
+            JSON.stringify({ user: { id: 1, username: 'alice', is_admin: false } }),
+          );
+        }
+        if (path === '/userserve/collections') {
+          return new Response(
+            JSON.stringify({
+              results: [{ id: 1, type: 'v', name: 'Alice list', count: 2, created_at: '' }],
+            }),
+          );
+        }
+        if (path === '/userserve/login' && init?.method === 'POST') {
+          return new Response(
+            JSON.stringify({
+              id: 2,
+              username: 'bob',
+              email: null,
+              is_admin: false,
+              created_at: '',
+            }),
+          );
+        }
+        return new Response(JSON.stringify({ preferences: null }));
+      }),
+    );
+
+    const { result: sessionHook } = renderHook(() => useSession());
+    const { result: listsHook } = renderHook(() => useCollections(false));
+    await waitFor(() => expect(sessionHook.current.status).toBe('in'));
+    await act(async () => {
+      await refreshCollections();
+    });
+    expect(listsHook.current.lists?.[0].name).toBe('Alice list');
+
+    // Directly sign in as Bob without signing out first: Alice's lists must disappear immediately.
+    await act(async () => {
+      await sessionHook.current.signIn('bob', 'secret-123');
+    });
+    expect(listsHook.current.lists).toBeNull();
   });
 });

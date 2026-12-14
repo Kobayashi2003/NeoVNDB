@@ -20,14 +20,18 @@ export function TabBar({
   active: string;
   onChange: (value: string) => void;
 }) {
+  const activeIndex = tabs.findIndex(t => t.value === active);
+  const focusable = activeIndex === -1 ? 0 : activeIndex;
+
   return (
     <div className="flex flex-wrap gap-1" role="tablist" onKeyDown={rowKeys({ choose: true })}>
-      {tabs.map(tab => (
+      {tabs.map((tab, i) => (
         <button
           key={tab.value}
           type="button"
           role="tab"
           aria-selected={active === tab.value}
+          tabIndex={i === focusable ? 0 : -1}
           onClick={() => onChange(tab.value)}
           className={pill({ tone: active === tab.value ? 'on' : 'quiet', className: 'gap-1.5' })}
         >

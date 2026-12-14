@@ -140,6 +140,10 @@ const SettingsHeader = memo(function SettingsHeader({
   );
 });
 
+const MemoPreferences = memo(PreferencesSection);
+const MemoSync = memo(SyncSection);
+const MemoAccount = memo(AccountSection);
+
 const SECTION_CLASS =
   'scroll-mt-[calc(var(--header-h)+4rem)] lg:scroll-mt-[calc(var(--header-h)+1.5rem)]';
 
@@ -369,13 +373,13 @@ export function SettingsShell({
 
           <div className="flex min-w-0 flex-1 flex-col gap-10">
             <section id="preferences" className={SECTION_CLASS}>
-              <PreferencesSection />
+              <MemoPreferences />
             </section>
             <section id="sync" className={SECTION_CLASS}>
-              <SyncSection />
+              <MemoSync />
             </section>
             <section id="account" className={SECTION_CLASS}>
-              <AccountSection />
+              <MemoAccount />
             </section>
           </div>
         </div>

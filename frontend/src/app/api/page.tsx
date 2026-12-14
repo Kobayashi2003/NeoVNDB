@@ -2,9 +2,12 @@
  *  that serve requests, so what this page lists is what a request can use.
  *  Filter labels and value forms come from the condition builder's list. */
 import type { Metadata } from 'next';
+import Link from 'next/link';
+import { TriangleAlert } from 'lucide-react';
 import { openapi, type FieldSchema, type OpenAPI, type Operation } from '@/lib/api';
 import { conditionOf, type Condition } from '@/lib/conditions';
 import { LIST, TYPES } from '@/lib/list';
+import { Notice, noticeAction } from '@/components/ui/Notice';
 import { surface } from '@/components/ui/Surface';
 
 export const metadata: Metadata = { title: 'API - NeoVNDB' };
@@ -24,8 +27,20 @@ export default async function ApiPage() {
     doc = await openapi();
   } catch {
     return (
-      <main className="mx-auto w-full max-w-page px-4 py-8 text-sm text-muted">
-        The API is not answering, so it cannot describe itself right now.
+      <main className="mx-auto w-full max-w-page px-4">
+        <Notice
+          icon={TriangleAlert}
+          title="API reference unavailable"
+          tone="trouble"
+          page
+          actions={
+            <Link href="/" className={noticeAction(true)}>
+              Front page
+            </Link>
+          }
+        >
+          The read API is not answering, so it cannot describe itself right now.
+        </Notice>
       </main>
     );
   }

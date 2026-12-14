@@ -57,8 +57,8 @@ export function AuthForm({ mode, next }: { mode: 'login' | 'register'; next?: st
       } else {
         await session.signIn(username, password);
       }
-      // Nothing is rendered from the session on the server, so there is no
-      // stale markup to throw away -- only somewhere to be.
+      // FollowSession (hooks/useViewer.tsx) refreshes the root layout's viewer
+      // mask once the session flips to signed in; here we only move on.
       router.push(carry ?? '/');
     } catch (err) {
       setError(errorText(err));

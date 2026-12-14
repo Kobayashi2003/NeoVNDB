@@ -1,4 +1,5 @@
 /** @vitest-environment jsdom */
+import { StrictMode } from 'react';
 import { act, render, renderHook, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -117,6 +118,32 @@ describe('the administrator changing all-ages mode', () => {
     expect(router.refresh).toHaveBeenCalledTimes(1);
     // Still drawn unmasked (the refresh is a mock): not redrawn again on the spot.
     rerender(<p />);
+    await act(async () => {});
+    expect(router.refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it('still detects all-ages mode changes under React StrictMode', async () => {
+    const fetch = apis(() => ({}));
+    fetch.mockImplementation(async (input: string | URL | Request) =>
+      String(input).includes('/meta/viewer')
+        ? new Response(JSON.stringify({ masked: true, reason: 'site' }))
+        : new Response('{"user":null}'),
+    );
+    const { rerender } = render(
+      <StrictMode>
+        <ViewerRendered value={{ masked: false, reason: null }}>
+          <p />
+        </ViewerRendered>
+      </StrictMode>,
+    );
+    at.path = '/v';
+    rerender(
+      <StrictMode>
+        <ViewerRendered value={{ masked: false, reason: null }}>
+          <p />
+        </ViewerRendered>
+      </StrictMode>,
+    );
     await act(async () => {});
     expect(router.refresh).toHaveBeenCalledTimes(1);
   });

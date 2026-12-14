@@ -19,8 +19,8 @@ import { SortLinks } from '@/components/results/SortLinks';
 import { Selectable, SelectButton } from '@/components/ui/Selection';
 import { useNavigate } from '@/hooks/useNavigate';
 import { useShelfChoice, type Choosing } from '@/hooks/useShelfChoice';
+import { Callout } from '@/components/ui/Callout';
 import { ControlLabel } from '@/components/ui/ControlLabel';
-import { InlineAlert } from '@/components/ui/InlineAlert';
 import { Notice, noticeAction } from '@/components/ui/Notice';
 import { StickyBar } from '@/components/ui/StickyBar';
 import { Placeholder } from '@/components/ui/Surface';
@@ -55,6 +55,10 @@ interface Held extends ShelfPage {
   /** The entity type the held rows belong to, so switching type tabs never
    *  feeds rows of one type into another type's cards or rows. */
   type: string;
+  /** The source set (`list:id` / `ratings:type`) these rows belong to, so
+   *  switching between two collections of the same type never displays stale
+   *  rows from the previous list if the new read fails. */
+  sourceKey: string;
 }
 
 export function ShelfPanel({
@@ -115,7 +119,7 @@ export function ShelfPanel({
   const [held, setHeld] = useState<Held | null>(null);
   const [error, setError] = useState<{ key: string; message: string } | null>(null);
   const [mine, setMine] = useState(0);
-  const current = held?.type === type ? held : null;
+  const current = held?.type === type && held?.sourceKey === sourceKey ? held : null;
   const rows = current?.rows ?? [];
   const here = rows.map(r => r.id);
   const choice = useShelfChoice(sourceKey, here, () => setMine(n => n + 1));
@@ -136,7 +140,7 @@ export function ShelfPanel({
           navigate.replace(withParams(path, params, { page: last === 1 ? null : String(last) }));
           return;
         }
-        setHeld({ ...got, key: want, type });
+        setHeld({ ...got, key: want, type, sourceKey });
         setError(null);
       },
       err => {
@@ -263,7 +267,11 @@ export function ShelfPanel({
               {own.map(s => s.label.toLowerCase()).join(' and ')} work.
             </p>
           )}
-          {activeError && <InlineAlert>{activeError}</InlineAlert>}
+          {activeError && (
+            <Callout layout="banner" onRetry={() => setMine(n => n + 1)}>
+              {activeError}
+            </Callout>
+          )}
 
           {rows.length === 0 ? (
             <p className="text-sm text-muted">
