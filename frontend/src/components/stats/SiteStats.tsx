@@ -23,8 +23,8 @@ import {
 import { ROLE_ORDER } from '@/lib/characters';
 import { cn } from '@/lib/utils';
 import { usePrefs } from '@/hooks/usePrefs';
-import type { Column } from '@/components/dashboard/Columns';
-import type { Ranked } from '@/components/dashboard/Ranking';
+import type { Column } from '@/components/charts/Columns';
+import type { Ranked } from '@/components/charts/Ranking';
 import { ControlLabel } from '@/components/ui/ControlLabel';
 import { Group, GROUP } from '@/components/ui/Group';
 import { SectionNav } from '@/components/ui/SectionNav';

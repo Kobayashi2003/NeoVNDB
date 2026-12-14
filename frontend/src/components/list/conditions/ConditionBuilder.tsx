@@ -190,8 +190,21 @@ function usePreview(
 ): { text: string; failed: boolean } {
   const [answer, setAnswer] = useState<{ for: string; text: string; failed: boolean } | null>(null);
 
+  // Include both `type` and every non-`f` toolbar filter in the cache key so
+  // changing another filter immediately marks the previous count stale.
+  const other = filtersOf(params);
+  delete other.f;
+  const reqKey =
+    expression === null
+      ? null
+      : JSON.stringify([
+          type,
+          Object.entries(other).sort(([a], [b]) => a.localeCompare(b)),
+          expression,
+        ]);
+
   useEffect(() => {
-    if (expression === null) return;
+    if (reqKey === null || expression === null) return;
     let live = true;
     const timer = setTimeout(() => {
       // The address's own f= is what is being edited: the draft replaces it.
@@ -200,12 +213,11 @@ function usePreview(
       if (expression) filters.f = expression;
       list(LIST[type].type, { fields: 'id', limit: 1, filters }).then(
         page =>
-          live &&
-          setAnswer({ for: expression, text: `${commas(page.count)} matches`, failed: false }),
+          live && setAnswer({ for: reqKey, text: `${commas(page.count)} matches`, failed: false }),
         e =>
           live &&
           setAnswer({
-            for: expression,
+            for: reqKey,
             text: e instanceof ApiError && e.status === 400 ? e.message : 'Could not count',
             failed: true,
           }),
@@ -215,10 +227,10 @@ function usePreview(
       live = false;
       clearTimeout(timer);
     };
-  }, [type, params, expression]);
+  }, [reqKey, type, params, expression]);
 
-  if (expression === null) return { text: '', failed: false };
-  return answer?.for === expression
+  if (reqKey === null) return { text: '', failed: false };
+  return answer?.for === reqKey
     ? { text: answer.text, failed: answer.failed }
     : { text: 'Counting…', failed: false };
 }

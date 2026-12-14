@@ -7,6 +7,7 @@ import { Mirror } from '@/components/admin/Mirror';
 import { ALL_AGES_FIELDS, SERVE_FIELDS, SettingsCard } from '@/components/admin/Settings';
 import { Translations } from '@/components/admin/Translations';
 import type { Account, ServeSettings } from '@/lib/admin';
+import { UserError } from '@/lib/user';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -83,6 +84,70 @@ describe('Mirror', () => {
     const alerts = screen.getAllByText('Read API offline.');
     expect(alerts).toHaveLength(2);
     expect(screen.getAllByRole('button', { name: 'Try again' })).toHaveLength(2);
+  });
+
+  it('polls mirror and image statuses sequentially without polling backups while a job runs', async () => {
+    vi.useFakeTimers();
+    try {
+      let mirrorCalls = 0;
+      let backupCalls = 0;
+      let resolveSlowPoll!: () => void;
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async (input: RequestInfo | URL) => {
+          const path = new URL(String(input), 'http://x').pathname;
+          if (path === '/vndbserve/admin/status') {
+            mirrorCalls++;
+            if (mirrorCalls === 2) {
+              await new Promise<void>(r => {
+                resolveSlowPoll = r;
+              });
+            }
+            return Response.json({
+              database: { server: 'PG', bytes: 1024 },
+              generations: [],
+              ddl_stale: false,
+              archives: [],
+              dump_keep: 2,
+              update: { running: mirrorCalls < 2, output: [] },
+              schedule: { every: '0s', retry_after: '0s' },
+              translations: { lang: 'ja', terms: 0, passages: 0 },
+              all_ages: { v: 0, r: 0, c: 0, g: 0, i: 0 },
+            });
+          }
+          if (path === '/imgserve/admin/status') {
+            return Response.json({
+              crawl: { running: false, output: [] },
+              schedule: { every: '0s', per_run: 0, delay: '0s' },
+              miss: 'redirect',
+            });
+          }
+          if (path === '/userserve/admin/backups') {
+            backupCalls++;
+            return Response.json({ every: '0s', check_every: '0s', keep: 0, results: [] });
+          }
+          return Response.json({ values: {}, env: {}, changed: [] });
+        }),
+      );
+
+      render(<Mirror />);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(mirrorCalls).toBe(1);
+      expect(backupCalls).toBe(1);
+
+      // First 2s poll starts and hangs past multiple 2s ticks: must NOT overlap.
+      await vi.advanceTimersByTimeAsync(6000);
+      expect(mirrorCalls).toBe(2);
+      expect(backupCalls).toBe(1);
+
+      resolveSlowPoll();
+      await vi.advanceTimersByTimeAsync(2500);
+      // Job finished on poll 2 -> no third poll, backups still untouched.
+      expect(mirrorCalls).toBe(2);
+      expect(backupCalls).toBe(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 
@@ -273,5 +338,80 @@ describe('Accounts', () => {
     const row = await screen.findByRole('row', { name: /keeper/ });
     expect(within(row).getByText('you')).toBeInTheDocument();
     expect(screen.getAllByRole('columnheader')).toHaveLength(7);
+  });
+
+  it('offers Try again on initial load failure and recovers', async () => {
+    let calls = 0;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        calls++;
+        if (calls === 1) {
+          return new Response(JSON.stringify({ error: 'Users service down.' }), { status: 503 });
+        }
+        return Response.json({ results: [me] });
+      }),
+    );
+    render(<Accounts self={1} />);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Users service down.');
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByRole('row', { name: /keeper/ })).toBeInTheDocument();
+    expect(calls).toBe(2);
+  });
+});
+
+describe('SettingsCard & Translations retry recovery', () => {
+  it('recovers from initial load failure in SettingsCard and Translations', async () => {
+    let settingsCalls = 0;
+    const env: ServeSettings = {
+      update_every: '24h0m0s',
+      update_retry_after: '1h0m0s',
+      dump_keep: 2,
+      guard_max_loss: 0.02,
+      all_ages: false,
+    };
+    const { unmount } = render(
+      <SettingsCard
+        title="All ages"
+        fields={ALL_AGES_FIELDS}
+        read={async () => {
+          settingsCalls++;
+          if (settingsCalls === 1) throw new UserError(503, 'Settings unreachable.');
+          return { values: env, env, changed: [] };
+        }}
+        change={async () => ({ values: env, env, changed: [] })}
+        onSaved={() => {}}
+      />,
+    );
+    expect(await screen.findByRole('alert')).toHaveTextContent('Settings unreachable.');
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(
+      await screen.findByRole('radiogroup', { name: 'Who sees only what is for all ages' }),
+    ).toBeInTheDocument();
+    unmount();
+
+    let transCalls = 0;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        transCalls++;
+        if (transCalls === 1) {
+          return new Response(JSON.stringify({ error: 'Corpus unavailable.' }), { status: 503 });
+        }
+        return Response.json({
+          results: [],
+          count: 0,
+          page_size: 50,
+          total: 0,
+          missing_names: 0,
+          missing_descriptions: 0,
+        });
+      }),
+    );
+    render(<Translations />);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Corpus unavailable.');
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText('Nothing here.')).toBeVisible();
+    expect(transCalls).toBe(2);
   });
 });

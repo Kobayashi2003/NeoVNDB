@@ -108,7 +108,11 @@ export function useUpdatesFeed({
   const listCache = useRef(new WeakMap<Collection[], Map<number, Promise<CachedList>>>());
 
   const [held, setHeld] = useState<FeedResult | null>(null);
-  const [error, setError] = useState<{ key: string; message: string } | null>(null);
+  const [error, setError] = useState<{ key: string; attempt: number; message: string } | null>(
+    null,
+  );
+  const [attempt, setAttempt] = useState(0);
+  const retry = useCallback(() => setAttempt(n => n + 1), []);
 
   // Per-feed tracking for on-demand chunk loading without re-fetching resolved
   // collection IDs or looping failed chunks on scroll.
@@ -291,7 +295,7 @@ export function useUpdatesFeed({
         setError(null);
       },
       err => {
-        if (live) setError({ key: want, message: messageOf(err) });
+        if (live) setError({ key: want, attempt, message: messageOf(err) });
       },
     );
 
@@ -302,7 +306,7 @@ export function useUpdatesFeed({
     // (when hideOwned is active), and every filter/view field; unrelated list
     // refreshes leave `want` stable and keep the scrolled timeline intact.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [want]);
+  }, [want, attempt]);
 
   const loadChunk = useCallback((chunkIndex: number, retry = false) => {
     const base = baseRef.current;
@@ -355,8 +359,9 @@ export function useUpdatesFeed({
   return {
     held,
     stale: !!held && !!want && held.key !== want,
-    error: want && error?.key === want ? error.message : null,
+    error: want && error?.key === want && error?.attempt === attempt ? error.message : null,
     hasOwnedTargets: ownedTargetLists.length > 0,
     loadChunk,
+    retry,
   };
 }

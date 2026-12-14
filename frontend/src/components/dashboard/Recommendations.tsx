@@ -14,7 +14,7 @@ import type { Holdings } from '@/hooks/useHoldings';
 import { Callout } from '@/components/ui/Callout';
 import { Results, ResultsWaiting } from '@/components/results/Results';
 import type { VNRow } from '@/lib/types';
-import { Block, Plot } from './Block';
+import { Block, Plot } from '@/components/charts/Block';
 
 const COUNT = 12;
 
@@ -31,8 +31,11 @@ export function Recommendations({
   const from = scope.map(e => ({ id: e.id, weight: weight(e.rating) }));
   const key = from.map(f => `${f.id}:${f.weight}`).join(',');
   const [got, setGot] = useState<{ key: string; picks: Pick[]; rows: VNRow[] } | null>(null);
-  const [failed, setFailed] = useState(false);
+  // Keyed on `key` so changing the dashboard scope immediately clears an error
+  // from the previous scope without synchronous setState in an effect.
+  const [failedKey, setFailedKey] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const failed = failedKey === key;
 
   useEffect(() => {
     if (!key) return;
@@ -62,9 +65,9 @@ export function Recommendations({
       next => {
         if (!live) return;
         setGot({ key, ...next });
-        setFailed(false);
+        setFailedKey(null);
       },
-      () => live && setFailed(true),
+      () => live && setFailedKey(key),
     );
     return () => {
       live = false;
@@ -91,7 +94,7 @@ export function Recommendations({
           tone="danger"
           title="Recommendations could not be loaded"
           onRetry={() => {
-            setFailed(false);
+            setFailedKey(null);
             setAttempt(n => n + 1);
           }}
           className="min-h-48"

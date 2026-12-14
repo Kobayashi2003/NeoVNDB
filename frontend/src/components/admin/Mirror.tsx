@@ -106,23 +106,49 @@ export function Mirror() {
   const refresh = () => setReads(n => n + 1);
 
   useEffect(() => {
-    let live = true;
-    Promise.all([read(mirrorStatus), read(imageStatus), read(readBackups)]).then(([m, i, b]) => {
-      if (!live) return;
+    const ac = new AbortController();
+    Promise.all([
+      read(() => mirrorStatus(ac.signal)),
+      read(() => imageStatus(ac.signal)),
+      read(() => readBackups(ac.signal)),
+    ]).then(([m, i, b]) => {
+      if (ac.signal.aborted) return;
       setMirror(m);
       setImages(i);
       setSaved(b);
     });
     return () => {
-      live = false;
+      ac.abort();
     };
   }, [reads]);
 
   const running = !!mirror?.value?.update.running || !!images?.value?.crawl.running;
   useEffect(() => {
     if (!running) return;
-    const timer = setInterval(() => setReads(n => n + 1), FOLLOW_MS);
-    return () => clearInterval(timer);
+    const ac = new AbortController();
+    let timer: ReturnType<typeof setTimeout> | null = null;
+
+    // Schedule the next poll only after the current round settles so slow
+    // endpoints never pile up or discard in-flight answers. Backups do not
+    // move during mirror/crawl jobs, so only poll the two job statuses here.
+    const poll = () => {
+      timer = setTimeout(async () => {
+        const [m, i] = await Promise.all([
+          read(() => mirrorStatus(ac.signal)),
+          read(() => imageStatus(ac.signal)),
+        ]);
+        if (ac.signal.aborted) return;
+        setMirror(m);
+        setImages(i);
+        if (m.value?.update.running || i.value?.crawl.running) poll();
+      }, FOLLOW_MS);
+    };
+
+    poll();
+    return () => {
+      if (timer) clearTimeout(timer);
+      ac.abort();
+    };
   }, [running]);
 
   async function act(change: () => Promise<unknown>) {

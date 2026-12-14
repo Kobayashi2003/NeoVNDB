@@ -6,7 +6,7 @@
 import Link from 'next/link';
 import { disagreements, type Detail, type Entry } from '@/lib/dashboard';
 import { display, score } from '@/lib/format';
-import { Block, Plot } from './Block';
+import { Block, Plot } from '@/components/charts/Block';
 
 const N = 4;
 /** Where each of the reader's ratings lands on the track. */

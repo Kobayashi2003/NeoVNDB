@@ -58,7 +58,13 @@ export function ModeMenu({ node, onRemove }: { node: Group; onRemove?: () => voi
         <button
           key={m.value}
           type="button"
-          onClick={() => edit(node.key, n => ({ ...(n as Group), and: m.and, not: m.not }), null)}
+          onClick={() =>
+            edit(
+              node.key,
+              n => ({ ...(n as Group), and: m.and, not: m.not }),
+              node.items.length === 0 ? `add${node.key}` : null,
+            )
+          }
           className={menuItem()}
         >
           <MenuMark kind="radio" on={m === mode} />

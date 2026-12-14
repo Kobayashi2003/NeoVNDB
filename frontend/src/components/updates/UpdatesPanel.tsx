@@ -30,7 +30,7 @@ import { still } from '@/lib/viewTransitions';
 import { refreshCollections, useCollections } from '@/hooks/useCollections';
 import { useNavigate } from '@/hooks/useNavigate';
 import { useSession } from '@/hooks/useSession';
-import { InlineAlert } from '@/components/ui/InlineAlert';
+import { Callout } from '@/components/ui/Callout';
 import { Notice, noticeAction } from '@/components/ui/Notice';
 import { pill } from '@/components/ui/Pill';
 import { TabBar } from '@/components/ui/TabBar';
@@ -112,7 +112,10 @@ function UpdatesBody({
 }) {
   const navigate = useNavigate();
   const path = scopePath(scope);
-  const { held, stale, error, hasOwnedTargets, loadChunk } = useUpdatesFeed({ lists, state });
+  const { held, stale, error, hasOwnedTargets, loadChunk, retry } = useUpdatesFeed({
+    lists,
+    state,
+  });
 
   const bodyRef = useRef<HTMLDivElement | null>(null);
   const controlsBarRef = useRef<HTMLDivElement | null>(null);
@@ -267,7 +270,11 @@ function UpdatesBody({
             Hiding up to the latest {commas(MAX_IDS)} saved entries.
           </p>
         )}
-        {error && <InlineAlert>{error}</InlineAlert>}
+        {error && (
+          <Callout layout="banner" onRetry={retry}>
+            {error}
+          </Callout>
+        )}
 
         {!held ? (
           !error && (

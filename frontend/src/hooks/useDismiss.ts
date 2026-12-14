@@ -5,20 +5,29 @@
 
 import { useEffect, useRef } from 'react';
 
-export function useDismiss<T extends HTMLElement>(open: boolean, close: () => void) {
+export function useDismiss<T extends HTMLElement>(
+  open: boolean,
+  close: () => void,
+  /** Optional predicate for targets outside `inside` whose own click handler
+   *  will take over (e.g. a sibling popover trigger in the same builder). */
+  ignore?: (target: Node) => boolean,
+) {
   const inside = useRef<T>(null);
-  // Kept in a ref so the listeners are bound once per opening rather than once
+  // Kept in refs so the listeners are bound once per opening rather than once
   // per render: callers pass a fresh closure every time.
   const latest = useRef(close);
+  const latestIgnore = useRef(ignore);
 
   useEffect(() => {
     latest.current = close;
+    latestIgnore.current = ignore;
   });
 
   useEffect(() => {
     if (!open) return;
     const away = (e: PointerEvent) => {
-      if (!inside.current?.contains(e.target as Node)) latest.current();
+      const target = e.target as Node;
+      if (!inside.current?.contains(target) && !latestIgnore.current?.(target)) latest.current();
     };
     // In the capture phase and marked handled: one Escape closes the nearest
     // thing, this popover, and not also what it was opened over (a selection).

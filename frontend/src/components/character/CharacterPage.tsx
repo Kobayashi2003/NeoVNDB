@@ -30,7 +30,7 @@ export function CharacterPage({
   parent: { character: Instance; instances: Instance[] } | null;
 }) {
   const { original, explicit } = usePrefs();
-  const extent = characterSpoilerExtent(character, explicit);
+  const extent = characterSpoilerExtent(character, explicit, parent);
   const spoiler = useSpoilerLevel(extent.minor, extent.major);
   const works = byWork(character.vns);
 

@@ -94,6 +94,7 @@ export const GraphLine = memo(function GraphLine({ id, data, style, markerEnd }:
         onPointerMove={move}
         onPointerUp={up}
         onPointerCancel={cancel}
+        onLostPointerCapture={cancel}
       />
       {data?.showLabel && (
         <EdgeLabelRenderer>

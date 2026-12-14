@@ -65,6 +65,11 @@ export function Translations() {
   // never rendered or saved under the newly chosen category while switching.
   const [held, setHeld] = useState<{ category: Category; data: TranslatablePage } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [reads, setReads] = useState(0);
+  const retry = () => {
+    setError(null);
+    setReads(n => n + 1);
+  };
 
   useEffect(() => {
     let live = true;
@@ -81,7 +86,7 @@ export function Translations() {
     return () => {
       live = false;
     };
-  }, [category, page, missing, asked]);
+  }, [category, page, missing, asked, reads]);
 
   const current = held?.category === category ? held.data : null;
   const pages = current ? Math.max(1, Math.ceil(current.count / current.page_size)) : 1;
@@ -145,7 +150,7 @@ export function Translations() {
           export the corpus to keep them in the repository as internal/trans/init.json.
         </p>
       )}
-      <Failure text={error} />
+      <Failure text={error} onRetry={retry} />
       {!current && !error && <EntriesWaiting />}
 
       {current && current.results.length === 0 && (

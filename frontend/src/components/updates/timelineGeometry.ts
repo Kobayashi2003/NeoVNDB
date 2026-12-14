@@ -254,7 +254,13 @@ export function measureRenderedChunks(
   const out: [number, MeasuredChunk][] = [];
   for (let c = startChunk; c <= endChunk; c++) {
     const st = chunks.get(c);
-    if (st?.status !== 'ready' || st.entries.length === 0) continue;
+    if (st?.status !== 'ready') continue;
+    // An all-withheld ready chunk renders nothing: record 0 height so its
+    // estimated height never stays behind as a ghost spacer.
+    if (st.entries.length === 0) {
+      out.push([c, { height: 0, merged: true }]);
+      continue;
+    }
     const firstIdx = st.entries[0].index;
     const lastIdx = st.entries[st.entries.length - 1].index;
     const startEl = findLandingElement(root, firstIdx);

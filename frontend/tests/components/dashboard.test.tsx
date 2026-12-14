@@ -2,13 +2,14 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
-import { Block, Plot } from '@/components/dashboard/Block';
-import { Columns, type Column } from '@/components/dashboard/Columns';
+import { Block, Plot } from '@/components/charts/Block';
+import { Columns, type Column } from '@/components/charts/Columns';
 import { Dashboard } from '@/components/dashboard/Dashboard';
-import { Grow } from '@/components/dashboard/Grow';
-import { Ranking, share } from '@/components/dashboard/Ranking';
+import { Grow } from '@/components/charts/Grow';
+import { Ranking, share } from '@/components/charts/Ranking';
 import { Calendar } from '@/components/dashboard/Calendar';
 import { Recommendations } from '@/components/dashboard/Recommendations';
+import { TitleList } from '@/components/dashboard/TitleList';
 import { calendar } from '@/lib/dashboard';
 
 describe('Calendar', () => {
@@ -36,6 +37,22 @@ describe('Calendar', () => {
       delete (HTMLElement.prototype as { scrollLeft?: number }).scrollLeft;
       if (was) Object.defineProperty(Element.prototype, 'scrollLeft', was);
     }
+  });
+
+  it('keeps a picked day enabled to clear even if its count drops to 0', async () => {
+    const onPick = vi.fn();
+    render(
+      <Calendar
+        weeks={calendar([], '2026-04-01', 2)}
+        unit="titles"
+        picked="2026-04-01"
+        onPick={onPick}
+      />,
+    );
+    const pickedDay = screen.getByRole('button', { name: '2026-04-01: 0 titles' });
+    expect(pickedDay).toBeEnabled();
+    await userEvent.click(pickedDay);
+    expect(onPick).toHaveBeenCalledWith(undefined);
   });
 });
 
@@ -276,5 +293,23 @@ describe('Dashboard partial failure recovery', () => {
       ).not.toBeInTheDocument(),
     );
     expect(await screen.findByRole('link', { name: /KID/ })).toBeVisible();
+  });
+
+  it('renders static fallback rows in TitleList instead of permanent skeletons for settled missing entries', () => {
+    render(
+      <TitleList
+        scope={[
+          { id: 'v10', at: '2026-02-01', rating: 5 },
+          { id: 'v11', at: '2026-02-02', rating: null },
+          { id: 'v12', at: '2026-02-03', rating: null },
+        ]}
+        details={new Map()}
+        rowState={id => (id === 'v10' ? 'unavailable' : id === 'v11' ? 'failed' : 'unloaded')}
+        came="Added"
+      />,
+    );
+    expect(screen.getByRole('link', { name: /v10/ })).toHaveTextContent('Unavailable');
+    expect(screen.getByRole('link', { name: /v11/ })).toHaveTextContent('Could not load');
+    expect(screen.getByRole('link', { name: /v12/ })).toHaveTextContent('Outside latest 1,000');
   });
 });

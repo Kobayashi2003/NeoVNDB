@@ -45,8 +45,8 @@ import { Callout } from '@/components/ui/Callout';
 import { Notice, noticeAction } from '@/components/ui/Notice';
 import { StickyBar } from '@/components/ui/StickyBar';
 import { Placeholder, surface } from '@/components/ui/Surface';
-import { Block, Plot } from './Block';
-import { Columns } from './Columns';
+import { Block, Plot } from '@/components/charts/Block';
+import { Columns } from '@/components/charts/Columns';
 import { Calendar } from './Calendar';
 import { Summary } from './Summary';
 import { Disagreements } from './Disagreements';
@@ -111,9 +111,14 @@ function Board({ waiting }: { waiting: boolean }) {
       ratings,
     );
   }, [held, source, ratings]);
+  const availableYears = useMemo(() => years(entries), [entries]);
+  // Switching to a source without the previously picked year clamps back to
+  // All time cleanly rather than leaving the Over menu blank.
+  const activeRange: Range =
+    range === 'all' || range === '12m' || availableYears.includes(Number(range)) ? range : 'all';
   const scope = useMemo(
-    () => inRange(entries, range, today).sort((a, b) => b.at.localeCompare(a.at)),
-    [entries, range, today],
+    () => inRange(entries, activeRange, today).sort((a, b) => b.at.localeCompare(a.at)),
+    [entries, activeRange, today],
   );
   const requested = useMemo(() => scope.slice(0, MAX_IDS).map(e => e.id), [scope]);
   const {
@@ -165,7 +170,8 @@ function Board({ waiting }: { waiting: boolean }) {
     );
   }
 
-  const grain = chosen && grains(range).includes(chosen) ? chosen : defaultGrain(range, entries);
+  const grain =
+    chosen && grains(activeRange).includes(chosen) ? chosen : defaultGrain(activeRange, entries);
   const pick =
     <F extends Facet>(facet: F) =>
     (value: Picks[F]) =>
@@ -179,6 +185,12 @@ function Board({ waiting }: { waiting: boolean }) {
   const pending = (id: string) => !answered.has(id) && !failedDetails.has(id);
   const counting = stale || ids.some(pending);
   const requestedSet = new Set(requested);
+  const rowState = (id: string) => {
+    if (failedDetails.has(id)) return 'failed' as const;
+    if (answered.has(id)) return 'unavailable' as const;
+    if (!requestedSet.has(id)) return 'unloaded' as const;
+    return 'loading' as const;
+  };
   const waitingFor = (list: Entry[]) => {
     const asked = list.filter(e => requestedSet.has(e.id));
     return (
@@ -204,7 +216,7 @@ function Board({ waiting }: { waiting: boolean }) {
   const ranges: MenuChoice<Range>[] = [
     { value: 'all', label: 'All time' },
     { value: '12m', label: 'The last 12 months' },
-    ...years(entries).map(y => ({ value: `${y}` as Range, label: String(y), group: 'Years' })),
+    ...availableYears.map(y => ({ value: `${y}` as Range, label: String(y), group: 'Years' })),
   ];
 
   return (
@@ -225,6 +237,7 @@ function Board({ waiting }: { waiting: boolean }) {
               choices={sources}
               onChange={s => {
                 setSource(s);
+                setChosen(null);
                 setPicks({});
               }}
             />
@@ -233,7 +246,7 @@ function Board({ waiting }: { waiting: boolean }) {
             <ControlLabel>Over</ControlLabel>
             <ChoiceMenu
               label="Over"
-              value={range}
+              value={activeRange}
               choices={ranges}
               onChange={r => {
                 setRange(r);
@@ -251,7 +264,7 @@ function Board({ waiting }: { waiting: boolean }) {
                 setChosen(g);
                 setPicks(now => ({ ...now, added: undefined }));
               }}
-              options={grains(range).map(g => ({ value: g, label: GRAIN[g] }))}
+              options={grains(activeRange).map(g => ({ value: g, label: GRAIN[g] }))}
             />
           </div>
         </div>
@@ -308,14 +321,14 @@ function Board({ waiting }: { waiting: boolean }) {
             <Plot view={grain === 'day' ? 'calendar' : 'columns'}>
               {grain === 'day' ? (
                 <Calendar
-                  weeks={calendar(dates, bounds(range, today).to)}
+                  weeks={calendar(dates, bounds(activeRange, today).to)}
                   unit="titles"
                   picked={picks.added}
                   onPick={pick('added')}
                 />
               ) : (
                 <Columns
-                  data={columnsOf(dates, grain, bounds(range, today))}
+                  data={columnsOf(dates, grain, bounds(activeRange, today))}
                   unit="titles"
                   label={`Titles by ${grain} ${came.toLowerCase()}`}
                   picked={picks.added}
@@ -383,6 +396,7 @@ function Board({ waiting }: { waiting: boolean }) {
         <TitleList
           scope={picked}
           details={details}
+          rowState={rowState}
           came={came}
           className="max-h-[36rem] xl:sticky xl:top-[calc(var(--header-h)+var(--bar-h)+1.5rem)] xl:max-h-[calc(100dvh-var(--header-h)-var(--bar-h)-2.5rem)]"
         />

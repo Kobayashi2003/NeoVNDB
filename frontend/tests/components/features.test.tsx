@@ -222,6 +222,32 @@ describe('ConditionBuilder', () => {
     expect(screen.getByRole('alert')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Apply' })).toBeDisabled();
   });
+
+  it('keeps an empty subgroup alive when changing its mode', async () => {
+    serve({ 'GET /vndbserve/vn': () => ({ results: [], count: 1, more: false }) });
+    render(<ConditionBuilder type="v" path="/v" params={{}} current="olang=ja" />);
+    await userEvent.click(screen.getByRole('button', { name: 'Add a condition' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Group of conditions' }));
+
+    // Open the new empty subgroup's mode menu ("any") and switch it to "none".
+    await userEvent.click(screen.getByRole('button', { name: /^any$/i }));
+    await userEvent.click(screen.getByRole('button', { name: /none\s*no condition matches/i }));
+
+    // The empty subgroup must still exist with mode "none" ready to add conditions.
+    expect(screen.getByRole('button', { name: /^none$/i })).toBeInTheDocument();
+  });
+
+  it('resets ordered enum >= to = when selecting a second choice', async () => {
+    serve({ 'GET /vndbserve/vn': () => ({ results: [], count: 1, more: false }) });
+    render(<ConditionBuilder type="v" path="/v" params={{}} current="length>=3" />);
+    await userEvent.click(screen.getByRole('button', { name: /^Length:/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Short' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Done' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Apply' }));
+    expect(router.push).toHaveBeenLastCalledWith(
+      `/v?${new URLSearchParams({ f: 'length="3,2"' })}`,
+    );
+  });
 });
 
 describe('SearchField', () => {

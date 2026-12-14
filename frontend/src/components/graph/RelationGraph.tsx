@@ -317,7 +317,7 @@ function Canvas({
     if (!choosing) return;
     if (!activeStart || activeStart === n.id) {
       setStart(activeStart ? null : n.id);
-      setNote(activeStart ? 'Pick where the path starts.' : 'Now pick where it ends.');
+      setNote(null);
       return;
     }
     const found = pathUnion(part.edges, activeStart, n.id);
@@ -337,7 +337,7 @@ function Canvas({
     } else {
       setChoosing(true);
       setFocus(null);
-      setNote('Pick where the path starts.');
+      setNote(null);
     }
   };
 
@@ -378,10 +378,18 @@ function Canvas({
     const n = graph.nodes.find(x => x.id === id);
     return n ? display(n.title, n.original, original) || id : id;
   };
-  const layoutFailed = !note && failed && !!laid;
+  const layoutFailed = failed && !!laid;
+  // Derive the choosing prompt from `activeStart` so filtering away the picked
+  // start immediately reverts the prompt to asking for a start node.
+  const choosingNote = choosing
+    ? activeStart
+      ? 'Now pick where it ends.'
+      : 'Pick where the path starts.'
+    : null;
   const status =
-    note ??
     (layoutFailed ? 'Re-layout failed — showing previous graph.' : null) ??
+    choosingNote ??
+    note ??
     (lit && focus ? describe(focus, laid, titleOf) : null);
 
   return (

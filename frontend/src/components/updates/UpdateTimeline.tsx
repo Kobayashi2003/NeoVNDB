@@ -80,6 +80,7 @@ export function UpdateTimeline({
   // deeper chunks never shifts unmeasured spacers above the viewport.
   const [baselineItemHeight, setBaselineItemHeight] = useState<number | null>(null);
   const prevColsRef = useRef(layout.cols);
+  const prevWidthRef = useRef(layout.width);
 
   const [windowRange, setWindowRange] = useState<[number, number]>(() => [
     0,
@@ -250,8 +251,9 @@ export function UpdateTimeline({
     const updateLayout = () => {
       const w = root.clientWidth || 960;
       const cols = gridColsFor(window.innerWidth, target);
-      if (cols !== prevColsRef.current) {
+      if (cols !== prevColsRef.current || Math.abs(w - prevWidthRef.current) >= 24) {
         prevColsRef.current = cols;
+        prevWidthRef.current = w;
         setMeasured(cur => (cur.size === 0 ? cur : new Map()));
         setBaselineItemHeight(null);
       }
@@ -285,6 +287,18 @@ export function UpdateTimeline({
       expectedScrollTopRef.current = null;
     };
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.defaultPrevented) return;
+      const el = e.target;
+      if (
+        el instanceof HTMLElement &&
+        (el.isContentEditable ||
+          el.tagName === 'INPUT' ||
+          el.tagName === 'TEXTAREA' ||
+          el.tagName === 'SELECT' ||
+          el.closest('[data-scrubber], [role="menu"], [role="radiogroup"], [role="tablist"]'))
+      ) {
+        return;
+      }
       if (
         e.key === 'ArrowDown' ||
         e.key === 'ArrowUp' ||

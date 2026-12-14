@@ -3,7 +3,7 @@
 
 import { enumLabel } from './enums';
 import { allowedTraits } from './traits';
-import type { Appearance, Character, CharacterDetail, Trait } from './types';
+import type { Appearance, Character, CharacterDetail, Instance, Trait } from './types';
 
 export interface SexReading {
   /** Always the apparent code. */
@@ -49,10 +49,10 @@ function spoiledSex(c: Pick<Character, 'sex' | 'spoil_sex' | 'gender' | 'spoil_g
   );
 }
 
-/** Whether anything is hidden at each spoiler level, counting spoiler traits
- *  and spoiled sexes: left out, a cast whose only secret was one had no
- *  control to reveal it. Sexual traits are left out: they are gated by the
- *  content level instead. */
+/** Whether anything is hidden at each spoiler level on the expanded character
+ *  cards, counting spoiler traits, spoiler aliases, spoiler markup, and spoiled
+ *  sexes/genders. Sexual traits are left out: they are gated by the content
+ *  level instead. */
 export function spoilerExtent(
   characters: Character[],
   explicit: boolean,
@@ -62,10 +62,27 @@ export function spoilerExtent(
   for (const c of characters) {
     if (c.spoiler === 1) minor = true;
     if (c.spoiler === 2 || hasSpoilerMarkup(c.description) || spoiledSex(c)) major = true;
+    for (const a of c.aliases) {
+      if (a.spoiler === 1) minor = true;
+      if (a.spoiler === 2) major = true;
+    }
     for (const t of allowedTraits(c.traits, explicit)) {
       if (t.spoiler === 1) minor = true;
       if (t.spoiler === 2) major = true;
     }
+    if (minor && major) break;
+  }
+  return { minor, major };
+}
+
+/** Spoiler extent for the VN page's compact character tile grid, which only
+ *  renders tile visibility (`c.spoiler`) and `readSex(sex, spoil_sex)`. */
+export function tileSpoilerExtent(characters: Character[]): { minor: boolean; major: boolean } {
+  let minor = false;
+  let major = false;
+  for (const c of characters) {
+    if (c.spoiler === 1) minor = true;
+    if (c.spoiler === 2 || (!!c.sex && spoils(c.spoil_sex, c.sex))) major = true;
     if (minor && major) break;
   }
   return { minor, major };
@@ -179,25 +196,29 @@ export function roleRank(role: string): number {
 }
 
 /** Spoiler extent for the character page's single control: traits, vns,
- *  instances, aliases and spoiled sex/gender. */
+ *  instances (including sibling instances via `parent`), aliases and spoiled
+ *  sex/gender. */
 export function characterSpoilerExtent(
   character: CharacterDetail,
   explicit: boolean,
+  parent?: { character: Instance; instances: Instance[] } | null,
 ): { minor: boolean; major: boolean } {
+  const group = parent
+    ? parent.instances
+        .filter(i => i.id !== character.id)
+        .map(i => Math.max(parent.character.spoiler, i.spoiler))
+    : character.instances.map(i => i.spoiler);
+  const parentSpoiler = parent ? parent.character.spoiler : character.instance_of_spoiler;
   const levels: number[] = [
     ...allowedTraits(character.traits, explicit).map(t => t.spoiler),
     ...byWork(character.vns).map(v => v.spoiler),
-    ...character.instances.map(i => i.spoiler),
+    ...group,
     ...character.aliases.map(a => a.spoiler),
   ];
-  if (
-    hasSpoilerMarkup(character.description) ||
-    spoiledSex(character) ||
-    character.instance_of_spoiler === 2
-  ) {
+  if (hasSpoilerMarkup(character.description) || spoiledSex(character) || parentSpoiler === 2) {
     levels.push(2);
   }
-  if (character.instance_of_spoiler === 1) levels.push(1);
+  if (parentSpoiler === 1) levels.push(1);
 
   return { minor: levels.includes(1), major: levels.includes(2) };
 }

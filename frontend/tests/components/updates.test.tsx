@@ -578,4 +578,118 @@ describe('UpdatesPanel', () => {
     expect(badges[2]).toHaveClass('text-red-400');
     expect(badges[3]).toHaveClass('text-red-400');
   });
+
+  it('shows a Callout banner with Try again when feed fetch fails and recovers on retry', async () => {
+    mockSession = {
+      status: 'in',
+      user: { id: 1, username: 'reader', email: null, is_admin: false, created_at: '' },
+    };
+    let updatesCalls = 0;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string | URL | Request) => {
+        const path = new URL(String(input), 'http://x').pathname;
+        if (path === '/userserve/collections') {
+          return json({
+            results: [{ id: 10, type: 'p', name: 'Studios', count: 1, created_at: '2026-01-01' }],
+          });
+        }
+        if (path === '/userserve/collections/10/items') {
+          return json({ items: [{ id: 'p24', marked_at: '2026-01-01', rating: null }], count: 1 });
+        }
+        if (path === '/vndbserve/updates') {
+          updatesCalls++;
+          if (updatesCalls === 1) {
+            return json({ error: 'Updates endpoint unavailable.' }, 503);
+          }
+          return json({ results: [], count: 0, more: false, buckets: [] });
+        }
+        return json({ results: [], count: 0, more: false });
+      }),
+    );
+
+    render(<UpdatesPanel scope={{ kind: 'list', id: 10 }} params={{}} />);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Updates endpoint unavailable.');
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(
+      await screen.findByText(/Nothing upcoming matches the current date precision\./),
+    ).toBeVisible();
+    expect(updatesCalls).toBe(2);
+  });
+
+  it('keeps UpdatesScrubber keyboard jumps alive without UpdateTimeline cancelling them', async () => {
+    mockSession = {
+      status: 'in',
+      user: { id: 1, username: 'reader', email: null, is_admin: false, created_at: '' },
+    };
+    const offsets: number[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+        const url = new URL(String(input), 'http://x');
+        if (url.pathname === '/userserve/collections') {
+          return json({
+            results: [{ id: 10, type: 'p', name: 'Studios', count: 1, created_at: '2026-01-01' }],
+          });
+        }
+        if (url.pathname === '/userserve/collections/10/items') {
+          return json({ items: [{ id: 'p24', marked_at: '2026-01-01', rating: null }], count: 1 });
+        }
+        if (url.pathname === '/vndbserve/updates') {
+          const body = JSON.parse(String(init?.body)) as { offset?: number };
+          offsets.push(body.offset ?? 0);
+          const off = body.offset ?? 0;
+          return json({
+            results: [
+              {
+                id: `v${off + 1}`,
+                date: off === 0 ? '2026-05-01' : '2024-05-01',
+                created: '2026-01-01',
+                because: [],
+                total_reasons: 0,
+              },
+            ],
+            count: 48,
+            more: off === 0,
+            buckets: [
+              { key: '2026', label: '2026', offset: 0, count: 24 },
+              { key: '2024', label: '2024', offset: 24, count: 24 },
+            ],
+          });
+        }
+        if (url.pathname === '/vndbserve/vn') {
+          const ids = (url.searchParams.get('id') ?? '').split(',').filter(Boolean);
+          return json({
+            results: ids.map(id => ({
+              id,
+              title: `Novel ${id}`,
+              alttitle: null,
+              released: '2026-05-01',
+              rating: 80,
+              votecount: 10,
+              length: 2,
+              length_minutes: null,
+              languages: ['ja'],
+              platforms: ['win'],
+              image: null,
+            })),
+            count: ids.length,
+            more: false,
+          });
+        }
+        return json({ results: [], count: 0, more: false });
+      }),
+    );
+
+    render(<UpdatesPanel scope={{ kind: 'list', id: 10 }} params={{}} />);
+    const y2026 = await screen.findByRole('button', { name: '2026 (24)' });
+    y2026.focus();
+    await userEvent.keyboard('{ArrowDown}');
+
+    await waitFor(() => expect(offsets).toContain(24));
+    expect(screen.getByRole('button', { name: '2024 (24)' })).toHaveAttribute(
+      'aria-current',
+      'true',
+    );
+  });
 });

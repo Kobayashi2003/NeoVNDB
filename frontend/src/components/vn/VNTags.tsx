@@ -15,9 +15,10 @@ const CATEGORIES = ['cont', 'ero', 'tech'] as const;
 
 export function VNTags({ tags }: { tags: Tag[] }) {
   const { explicit, original } = usePrefs();
+  const visible = explicit ? tags : tags.filter(t => t.category !== 'ero');
   const spoiler = useSpoilerLevel(
-    tags.some(t => t.spoiler === 1),
-    tags.some(t => t.spoiler === 2),
+    visible.some(t => t.spoiler === 1),
+    visible.some(t => t.spoiler === 2),
   );
 
   return (

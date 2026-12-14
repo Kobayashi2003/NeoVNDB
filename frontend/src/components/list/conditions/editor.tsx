@@ -130,7 +130,16 @@ export function Editor({
             type="button"
             className={menuItem()}
             onClick={() => {
-              if (m.has === nested) return set({ op: m.op }, m.has ? null : undefined);
+              if (m.has === nested) {
+                return set(
+                  { op: m.op },
+                  typeof node.value !== 'string' && node.value.items.length === 0
+                    ? `add${node.value.key}`
+                    : m.has
+                      ? null
+                      : undefined,
+                );
+              }
               if (m.has) {
                 const inner = group();
                 return set({ op: m.op, value: inner }, `add${inner.key}`);
@@ -228,10 +237,13 @@ function Value({
       const q = term.trim().toLowerCase();
       const shown = cond.choices.filter(c => c.label.toLowerCase().includes(q));
       const chosen = values(value);
-      const toggle = (v: string) =>
-        set({
-          value: (chosen.includes(v) ? chosen.filter(c => c !== v) : [...chosen, v]).join(','),
-        });
+      const toggle = (v: string) => {
+        const next = chosen.includes(v) ? chosen.filter(c => c !== v) : [...chosen, v];
+        const change: Partial<Leaf> = { value: next.join(',') };
+        // Ordered enums only support `=` / `!=` once more than one value is chosen.
+        if (next.length > 1 && node.op !== '=' && node.op !== '!=') change.op = '=';
+        set(change);
+      };
       return (
         <>
           {cond.choices.length > 8 && (

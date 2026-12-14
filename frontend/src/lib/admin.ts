@@ -2,10 +2,17 @@
  *  the edge lets a request through only with an administrator's cookie. */
 import { UserError } from '@/lib/user';
 
-async function call<T>(base: string, method: string, path: string, body?: unknown): Promise<T> {
+async function call<T>(
+  base: string,
+  method: string,
+  path: string,
+  body?: unknown,
+  signal?: AbortSignal,
+): Promise<T> {
   const res = await fetch(base + path, {
     method,
     credentials: 'same-origin',
+    signal,
     headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
@@ -18,12 +25,12 @@ async function call<T>(base: string, method: string, path: string, body?: unknow
   return answer as T;
 }
 
-const mirror = <T>(method: string, path: string, body?: unknown) =>
-  call<T>('/vndbserve', method, path, body);
-const images = <T>(method: string, path: string, body?: unknown) =>
-  call<T>('/imgserve', method, path, body);
-const users = <T>(method: string, path: string, body?: unknown) =>
-  call<T>('/userserve', method, path, body);
+const mirror = <T>(method: string, path: string, body?: unknown, signal?: AbortSignal) =>
+  call<T>('/vndbserve', method, path, body, signal);
+const images = <T>(method: string, path: string, body?: unknown, signal?: AbortSignal) =>
+  call<T>('/imgserve', method, path, body, signal);
+const users = <T>(method: string, path: string, body?: unknown, signal?: AbortSignal) =>
+  call<T>('/userserve', method, path, body, signal);
 
 /** A long task on a schedule, as a service reports it. */
 export interface Job<R = unknown> {
@@ -137,7 +144,8 @@ export interface TranslatablePage {
 
 export type Category = 'tag' | 'trait';
 
-export const mirrorStatus = () => mirror<MirrorStatus>('GET', '/admin/status');
+export const mirrorStatus = (signal?: AbortSignal) =>
+  mirror<MirrorStatus>('GET', '/admin/status', undefined, signal);
 export const startUpdate = () => mirror<Job>('POST', '/admin/update');
 export const rollback = () => mirror<{ live: string }>('POST', '/admin/rollback');
 /** Builds the live generation's all-ages list from what it holds. */
@@ -166,13 +174,15 @@ export const serveSettings = () => mirror<Settings<ServeSettings>>('GET', '/admi
 export const changeServeSettings = (change: Partial<ServeSettings>) =>
   mirror<Settings<ServeSettings>>('PATCH', '/admin/settings', change);
 
-export const imageStatus = () => images<ImageStatus>('GET', '/admin/status');
+export const imageStatus = (signal?: AbortSignal) =>
+  images<ImageStatus>('GET', '/admin/status', undefined, signal);
 export const startCrawl = () => images<Job<CrawlReport>>('POST', '/admin/crawl');
 export const imageSettings = () => images<Settings<ImageSettings>>('GET', '/admin/settings');
 export const changeImageSettings = (change: Partial<ImageSettings>) =>
   images<Settings<ImageSettings>>('PATCH', '/admin/settings', change);
 
-export const backups = () => users<Backups>('GET', '/admin/backups');
+export const backups = (signal?: AbortSignal) =>
+  users<Backups>('GET', '/admin/backups', undefined, signal);
 export const backUp = () => users<Backups>('POST', '/admin/backups');
 
 export const accounts = () =>

@@ -146,6 +146,9 @@ export function Overview({
       onPointerCancel={e => {
         if (dragging.current?.pointerId === e.pointerId) dragging.current = null;
       }}
+      onLostPointerCapture={e => {
+        if (dragging.current?.pointerId === e.pointerId) dragging.current = null;
+      }}
     >
       {drawing}
       <rect

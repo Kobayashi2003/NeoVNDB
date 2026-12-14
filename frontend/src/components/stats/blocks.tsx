@@ -7,9 +7,9 @@ import type { Counted } from '@/lib/api';
 import { commas } from '@/lib/format';
 import { byYear, filled, median, months, stepped, total, years } from '@/lib/siteStats';
 import { cn } from '@/lib/utils';
-import { Block, Plot } from '@/components/dashboard/Block';
-import { Columns, type Column } from '@/components/dashboard/Columns';
-import { Ranking, type Ranked } from '@/components/dashboard/Ranking';
+import { Block, Plot } from '@/components/charts/Block';
+import { Columns, type Column } from '@/components/charts/Columns';
+import { Ranking, type Ranked } from '@/components/charts/Ranking';
 import { ChoiceMenu } from '@/components/ui/ChoiceMenu';
 import { Segmented } from '@/components/ui/Segmented';
 

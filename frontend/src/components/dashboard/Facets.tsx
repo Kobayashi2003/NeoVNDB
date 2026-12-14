@@ -10,9 +10,9 @@ import { display } from '@/lib/format';
 import { enumLabel } from '@/lib/enums';
 import { ChoiceMenu } from '@/components/ui/ChoiceMenu';
 import { Segmented } from '@/components/ui/Segmented';
-import { Block, Plot } from './Block';
-import { Columns, type Column } from './Columns';
-import { Ranking } from './Ranking';
+import { Block, Plot } from '@/components/charts/Block';
+import { Columns, type Column } from '@/components/charts/Columns';
+import { Ranking } from '@/components/charts/Ranking';
 
 /** The credited roles worth a choice, in the order vndb lists them. */
 const ROLES: { value: string; label: string }[] = [

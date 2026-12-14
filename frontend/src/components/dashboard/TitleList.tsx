@@ -24,14 +24,25 @@ type Order = 'latest' | 'mine' | 'theirs';
 /** Every row this tall, so one still being fetched holds its place. */
 const ROW = 'flex h-14 items-center gap-2.5 px-3';
 
+export type TitleRowState = 'loading' | 'failed' | 'unavailable' | 'unloaded';
+
+const MISSING_LABEL: Record<Exclude<TitleRowState, 'loading'>, string> = {
+  failed: 'Could not load',
+  unavailable: 'Unavailable',
+  unloaded: 'Outside latest 1,000',
+};
+
 export function TitleList({
   scope,
   details,
+  rowState,
   came,
   className,
 }: {
   scope: Entry[];
   details: Map<string, Detail>;
+  /** Status of an entry whose `details` row has not arrived yet. */
+  rowState?: (id: string) => TitleRowState;
   came: string;
   className?: string;
 }) {
@@ -116,7 +127,12 @@ export function TitleList({
                       </li>
                     )}
                     <li className="border-b border-white/5 last:border-0">
-                      <TitleRow entry={e} detail={details.get(e.id)} came={came} />
+                      <TitleRow
+                        entry={e}
+                        detail={details.get(e.id)}
+                        state={rowState ? rowState(e.id) : 'loading'}
+                        came={came}
+                      />
                     </li>
                   </Fragment>
                 );
@@ -138,17 +154,55 @@ export function TitleList({
   );
 }
 
-function TitleRow({ entry, detail, came }: { entry: Entry; detail?: Detail; came: string }) {
+function TitleRow({
+  entry,
+  detail,
+  state,
+  came,
+}: {
+  entry: Entry;
+  detail?: Detail;
+  state: TitleRowState;
+  came: string;
+}) {
   const { original, sexual, violence } = usePrefs();
   if (!detail) {
-    return (
-      <div className={cn(ROW, 'skeleton-stage')}>
-        <Placeholder tone="well" className="aspect-[2/3] w-8 shrink-0 rounded" />
-        <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-          <Placeholder className="h-3 w-3/4 rounded" />
-          <Placeholder className="h-2.5 w-1/3 rounded" />
+    if (state === 'loading') {
+      return (
+        <div className={cn(ROW, 'skeleton-stage')}>
+          <Placeholder tone="well" className="aspect-[2/3] w-8 shrink-0 rounded" />
+          <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+            <Placeholder className="h-3 w-3/4 rounded" />
+            <Placeholder className="h-2.5 w-1/3 rounded" />
+          </div>
         </div>
-      </div>
+      );
+    }
+    return (
+      <Link
+        href={`/${entry.id}`}
+        className={cn(ROW, 'group transition-colors hover:bg-surface-hover', ROW_FOCUS)}
+      >
+        <span
+          className="flex aspect-[2/3] w-8 shrink-0 items-center justify-center rounded bg-well text-3xs font-mono text-subtle"
+          aria-hidden
+        >
+          —
+        </span>
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span className="truncate font-mono text-xs text-muted transition-colors group-hover:text-accent">
+            {entry.id}
+          </span>
+          <span className="flex items-center gap-2 text-2xs tabular-nums text-subtle">
+            {entry.rating !== null && <span className="text-accent">★{entry.rating}</span>}
+            <span className="truncate">{MISSING_LABEL[state]}</span>
+            <span className="ml-auto shrink-0">
+              <span className="sr-only">{came} </span>
+              {entry.at.slice(0, 10)}
+            </span>
+          </span>
+        </span>
+      </Link>
     );
   }
   const name = display(detail.title, detail.alttitle, original) || detail.id;

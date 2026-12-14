@@ -112,6 +112,11 @@ export function UpdatesScrubber({
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!draggingRef.current) return;
+    // Mouse button released outside the rail before drag capture engaged.
+    if (e.pointerType === 'mouse' && (e.buttons & 1) === 0) {
+      finishDrag(e, true);
+      return;
+    }
     if (!dragMovedRef.current && Math.abs(e.clientY - dragStartYRef.current) > 4) {
       dragMovedRef.current = true;
       e.currentTarget.setPointerCapture?.(e.pointerId);
@@ -171,6 +176,7 @@ export function UpdatesScrubber({
     if (next < 0 || next === index) return;
 
     e.preventDefault();
+    e.stopPropagation();
     const target = buckets[next];
     if (!target) return;
     const btn = trackRef.current?.querySelector<HTMLButtonElement>(
@@ -201,6 +207,7 @@ export function UpdatesScrubber({
         onPointerMove={handlePointerMove}
         onPointerUp={e => finishDrag(e, false)}
         onPointerCancel={e => finishDrag(e, true)}
+        onLostPointerCapture={e => finishDrag(e, true)}
         onMouseLeave={() => setHoveredKey(null)}
         className={cn(
           'relative flex max-h-[calc(100vh-var(--header-h,3.25rem)-var(--controls-h,42px)-8rem)] w-full touch-none flex-col border-l border-white/10',

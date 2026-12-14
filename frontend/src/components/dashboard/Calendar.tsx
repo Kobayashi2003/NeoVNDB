@@ -61,7 +61,7 @@ export function Calendar({
                   <button
                     key={d.key}
                     type="button"
-                    disabled={d.count === 0}
+                    disabled={d.count === 0 && d.key !== picked}
                     aria-pressed={d.key === picked}
                     aria-label={`${d.key}: ${d.count} ${unit}`}
                     onClick={() => onPick(d.key === picked ? undefined : d.key)}

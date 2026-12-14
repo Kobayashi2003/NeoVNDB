@@ -27,21 +27,30 @@ export function CharacterInstances({
   spoiler: SpoilerControl;
 }) {
   // The one this page is an instance of has a spoiler level too: that this
-  // character is secretly that one can be the twist.
-  const all = parent ? [parent, ...instances] : instances;
-  const shown = instances.filter(c => c.spoiler <= spoiler.level);
+  // character is secretly that one can be the twist. On a secret child page,
+  // siblings are gated by the parent link as well so they never leak the group,
+  // and the page itself is excluded from hidden counts.
+  const effectiveSpoiler = (c: Instance) =>
+    parent ? Math.max(parent.spoiler, c.spoiler) : c.spoiler;
+  const shown = instances.filter(c => effectiveSpoiler(c) <= spoiler.level);
   const parentShown = parent !== null && parent.spoiler <= spoiler.level;
-  const hiddenMinor = all.filter(c => c.spoiler === 1 && spoiler.level < 1).length;
-  const hiddenMajor = all.filter(c => c.spoiler === 2 && spoiler.level < 2).length;
+  const others: { spoiler: number }[] = [
+    ...(parent ? [{ spoiler: parent.spoiler }] : []),
+    ...instances.filter(c => c.id !== currentId).map(c => ({ spoiler: effectiveSpoiler(c) })),
+  ];
+  const hiddenMinor = others.filter(c => c.spoiler === 1 && spoiler.level < 1).length;
+  const hiddenMajor = others.filter(c => c.spoiler === 2 && spoiler.level < 2).length;
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-3 xl:grid-cols-4">
-        {parentShown && <InstanceTile character={parent} currentId={currentId} isParent />}
-        {shown.map(c => (
-          <InstanceTile key={c.id} character={c} currentId={currentId} />
-        ))}
-      </div>
+      {(parentShown || shown.length > 0) && (
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-3 xl:grid-cols-4">
+          {parentShown && <InstanceTile character={parent} currentId={currentId} isParent />}
+          {shown.map(c => (
+            <InstanceTile key={c.id} character={c} currentId={currentId} />
+          ))}
+        </div>
+      )}
 
       {(hiddenMinor > 0 || hiddenMajor > 0) && (
         <div className="flex flex-wrap gap-1.5">

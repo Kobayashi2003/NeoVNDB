@@ -4,6 +4,7 @@
 
 import { useEffect, useState } from 'react';
 import { cn } from '@/lib/utils';
+import { ALERT_STYLES } from '@/lib/feedback';
 import type { ImageSettings, ServeSettings, Settings } from '@/lib/admin';
 import { errorText } from '@/lib/user';
 import { Segmented } from '@/components/ui/Segmented';
@@ -180,6 +181,11 @@ export function SettingsCard<T extends object>({
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [trouble, setTrouble] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [reads, setReads] = useState(0);
+  const retry = () => {
+    setTrouble(null);
+    setReads(n => n + 1);
+  };
 
   const take = (s: Settings<T>) => {
     setSettings(s);
@@ -193,18 +199,19 @@ export function SettingsCard<T extends object>({
         if (!live) return;
         setSettings(s);
         setDraft(draftOf(fields, s));
+        setTrouble(null);
       },
       err => live && setTrouble(errorText(err)),
     );
     return () => {
       live = false;
     };
-  }, [read, fields]);
+  }, [read, fields, reads]);
 
   if (!settings) {
     return trouble ? (
       <Card title={title} className={className}>
-        <Failure text={trouble} />
+        <Failure text={trouble} onRetry={retry} />
       </Card>
     ) : (
       <SettingsWaiting title={title} rows={fields.length} intro={!!intro} className={className} />
@@ -307,7 +314,9 @@ export function SettingsCard<T extends object>({
                 {changed && (
                   <>
                     {' '}
-                    <span className="text-amber-300">Set here; .env says {fromEnv}.</span>{' '}
+                    <span className={ALERT_STYLES.warning.text}>
+                      Set here; .env says {fromEnv}.
+                    </span>{' '}
                     <button
                       type="button"
                       disabled={busy}

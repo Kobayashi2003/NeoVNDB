@@ -28,7 +28,8 @@ export function update(node: Node, key: number, fn: (n: Node) => Node | null): N
 export function prune(node: Node, keep: string | null, top = false): Node | null {
   if (node.kind === 'group') {
     const items = node.items.flatMap(item => prune(item, keep) ?? []);
-    if (items.length === 0 && !top && keep !== `add${node.key}`) return null;
+    if (items.length === 0 && !top && keep !== `add${node.key}` && keep !== `mode${node.key}`)
+      return null;
     return { ...node, items };
   }
   if (keep === `leaf${node.key}`) return node;
@@ -77,11 +78,17 @@ export function Popover({
 }) {
   const { opened, open } = useBuilder();
   const isOpen = opened === id;
-  const box = useDismiss<HTMLSpanElement>(isOpen, () => open(null));
+  const box = useDismiss<HTMLSpanElement>(
+    isOpen,
+    () => open(null),
+    // Moving directly to another popover trigger in this builder lets its click
+    // switch `opened` atomically instead of pruning an empty group on pointerdown.
+    target => target instanceof Element && !!target.closest('[data-builder-popover]'),
+  );
   const panel = useKeptOnScreen<HTMLDivElement>(isOpen);
   useArrowKeys(isOpen, box, panel);
   return (
-    <span ref={box} className="relative inline-flex">
+    <span ref={box} data-builder-popover className="relative inline-flex">
       {trigger(isOpen, () => open(isOpen ? null : id))}
       {isOpen && (
         <MenuPanel ref={panel} className={wide ? 'w-72' : 'w-56'}>

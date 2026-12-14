@@ -226,7 +226,20 @@ describe('CharacterTraits', () => {
       { id: 'i2', name: 'Kind', group_name: 'Personality', spoiler: 0, lie: false },
       { id: 'i1', name: 'Brown', group_name: 'Hair', spoiler: 0, lie: true },
     ].map(t => ({ ...t, translation: null, group_translation: null }));
-    render(<CharacterTraits traits={traits} spoiler={{ level: 0, setLevel: () => {} } as never} />);
+    render(
+      <CharacterTraits
+        traits={traits}
+        spoiler={{
+          level: 0,
+          set: () => {},
+          cycle: () => {},
+          any: false,
+          label: 'Hide spoilers',
+          tone: 'none',
+          className: '',
+        }}
+      />,
+    );
     const groups = screen.getAllByText(/^(Hair|Personality)$/).map(p => p.textContent);
     expect(groups).toEqual(['Hair', 'Personality']);
     expect(screen.getByRole('link', { name: 'Brown' })).toHaveClass('line-through');

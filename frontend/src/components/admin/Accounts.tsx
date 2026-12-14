@@ -68,12 +68,18 @@ export function Accounts({ self }: { self: number }) {
   const [reads, setReads] = useState(0);
   const [busy, setBusy] = useState(false);
   const [deleting, setDeleting] = useState<number | null>(null);
+  const retry = () => {
+    setError(null);
+    setReads(n => n + 1);
+  };
 
   useEffect(() => {
     let live = true;
     accounts().then(
       got => {
-        if (live) setList(got);
+        if (!live) return;
+        setList(got);
+        setError(null);
       },
       err => {
         if (live) setError(errorText(err));
@@ -97,7 +103,7 @@ export function Accounts({ self }: { self: number }) {
     setReads(n => n + 1);
   }
 
-  if (!list) return error ? <Failure text={error} /> : <AccountsWaiting />;
+  if (!list) return error ? <Failure text={error} onRetry={retry} /> : <AccountsWaiting />;
 
   return (
     <div className="flex flex-col gap-3">

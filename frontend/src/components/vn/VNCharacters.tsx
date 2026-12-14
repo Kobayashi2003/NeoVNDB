@@ -7,9 +7,8 @@
 import { useState } from 'react';
 import { cn } from '@/lib/utils';
 import { enumLabel } from '@/lib/enums';
-import { ROLE_ORDER, spoilerExtent } from '@/lib/characters';
+import { ROLE_ORDER, tileSpoilerExtent } from '@/lib/characters';
 import { useSpoilerLevel } from '@/hooks/useSpoilerLevel';
-import { usePrefs } from '@/hooks/usePrefs';
 import { TabBar, type Tab } from '@/components/ui/TabBar';
 import { SpoilerReveals } from '@/components/ui/SpoilerReveals';
 import { VNCharacterTile } from './VNCharacterTile';
@@ -18,10 +17,9 @@ import type { Character } from '@/lib/types';
 const ALL = 'all';
 
 export function VNCharacters({ characters }: { characters: Character[] }) {
-  const { explicit } = usePrefs();
   const [role, setRole] = useState(ALL);
 
-  const extent = spoilerExtent(characters, explicit);
+  const extent = tileSpoilerExtent(characters);
   const spoiler = useSpoilerLevel(extent.minor, extent.major);
 
   // Role counts ignore the spoiler level: a tab that changed its number as

@@ -6,10 +6,27 @@ import { createElement, type AnchorHTMLAttributes } from 'react';
 import { router } from './router';
 
 // Next's Link needs the app router mounted around it; a page under test is
-// not, and what a test cares about is where the link goes.
+// not, and what a test cares about is where the link goes. Strip Next-only
+// props so jsdom renders a clean <a> without React DOM warnings.
+const NEXT_LINK_PROPS = new Set([
+  'prefetch',
+  'replace',
+  'scroll',
+  'shallow',
+  'passHref',
+  'locale',
+  'legacyBehavior',
+]);
 vi.mock('next/link', () => ({
-  default: ({ href, ...rest }: AnchorHTMLAttributes<HTMLAnchorElement> & { href: string }) =>
-    createElement('a', { href, ...rest }),
+  default: ({
+    href,
+    ...rest
+  }: AnchorHTMLAttributes<HTMLAnchorElement> & { href: string } & Record<string, unknown>) => {
+    const domProps = Object.fromEntries(
+      Object.entries(rest).filter(([k]) => !NEXT_LINK_PROPS.has(k)),
+    );
+    return createElement('a', { href, ...domProps });
+  },
 }));
 
 vi.mock('next/navigation', async () => ({
