@@ -354,66 +354,78 @@ describe('small pieces', () => {
   });
 
   it('renders copyable reference chips on trouble notices', async () => {
-    const writeText = vi.fn().mockResolvedValue(undefined);
-    Object.defineProperty(navigator, 'clipboard', {
-      value: { writeText },
-      configurable: true,
-    });
-    render(
-      <Notice
-        icon={TriangleAlert}
-        title="Something went wrong"
-        tone="trouble"
-        code="Ref · 42"
-        copyCode="42"
-      >
-        Broken.
-      </Notice>,
-    );
-    expect(screen.getByText('Ref · 42')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Copy' }));
-    expect(writeText).toHaveBeenCalledWith('42');
-    expect(screen.getByRole('button', { name: 'Copied' })).toBeInTheDocument();
+    const origClipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+    try {
+      const writeText = vi.fn().mockResolvedValue(undefined);
+      Object.defineProperty(navigator, 'clipboard', {
+        value: { writeText },
+        configurable: true,
+      });
+      render(
+        <Notice
+          icon={TriangleAlert}
+          title="Something went wrong"
+          tone="trouble"
+          code="Ref · 42"
+          copyCode="42"
+        >
+          Broken.
+        </Notice>,
+      );
+      expect(screen.getByText('Ref · 42')).toBeInTheDocument();
+      await userEvent.click(screen.getByRole('button', { name: 'Copy' }));
+      expect(writeText).toHaveBeenCalledWith('42');
+      expect(screen.getByRole('button', { name: 'Copied' })).toBeInTheDocument();
+    } finally {
+      if (origClipboard) Object.defineProperty(navigator, 'clipboard', origClipboard);
+      else Reflect.deleteProperty(navigator, 'clipboard');
+    }
   });
 
   it('does not claim Copied when clipboard API is absent or rejects', async () => {
-    Object.defineProperty(navigator, 'clipboard', {
-      value: undefined,
-      configurable: true,
-    });
-    const { rerender } = render(
-      <Notice
-        icon={TriangleAlert}
-        title="Something went wrong"
-        tone="trouble"
-        code="Ref · 7"
-        copyCode="7"
-      >
-        Broken.
-      </Notice>,
-    );
-    await userEvent.click(screen.getByRole('button', { name: 'Copy' }));
-    expect(screen.getByRole('button', { name: 'Copy' })).toBeInTheDocument();
+    const origClipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+    try {
+      Object.defineProperty(navigator, 'clipboard', {
+        value: undefined,
+        configurable: true,
+      });
+      const { rerender } = render(
+        <Notice
+          icon={TriangleAlert}
+          title="Something went wrong"
+          tone="trouble"
+          code="Ref · 7"
+          copyCode="7"
+        >
+          Broken.
+        </Notice>,
+      );
+      await userEvent.click(screen.getByRole('button', { name: 'Copy' }));
+      expect(screen.getByRole('button', { name: 'Copy' })).toBeInTheDocument();
 
-    const failingWrite = vi.fn().mockRejectedValue(new Error('denied'));
-    Object.defineProperty(navigator, 'clipboard', {
-      value: { writeText: failingWrite },
-      configurable: true,
-    });
-    rerender(
-      <Notice
-        icon={TriangleAlert}
-        title="Something went wrong"
-        tone="trouble"
-        code="Ref · 8"
-        copyCode="8"
-      >
-        Broken.
-      </Notice>,
-    );
-    await userEvent.click(screen.getByRole('button', { name: 'Copy' }));
-    expect(failingWrite).toHaveBeenCalledWith('8');
-    expect(screen.getByRole('button', { name: 'Copy' })).toBeInTheDocument();
+      const failingWrite = vi.fn().mockRejectedValue(new Error('denied'));
+      Object.defineProperty(navigator, 'clipboard', {
+        value: { writeText: failingWrite },
+        configurable: true,
+      });
+      rerender(
+        <Notice
+          icon={TriangleAlert}
+          title="Something went wrong"
+          tone="trouble"
+          code="Ref · 8"
+          copyCode="8"
+        >
+          Broken.
+        </Notice>,
+      );
+      await userEvent.click(screen.getByRole('button', { name: 'Copy' }));
+      expect(failingWrite).toHaveBeenCalledWith('8');
+      expect(screen.getByRole('button', { name: 'Copy' })).toBeInTheDocument();
+    } finally {
+      if (origClipboard) Object.defineProperty(navigator, 'clipboard', origClipboard);
+      else Reflect.deleteProperty(navigator, 'clipboard');
+    }
   });
 
   it('renders unified Callout banners and panels with Try again recovery', async () => {

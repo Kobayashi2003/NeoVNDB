@@ -40,9 +40,20 @@ const SETTINGS_SECTIONS: readonly SectionSpec[] = [
 /** Extra slack (px) below each section's computed `scroll-margin-top` so the
  *  heading counts as active the moment it settles under the sticky bar. */
 const READING_SLACK_PX = 24;
-/** Holds the clicked anchor active while smooth-scrolling so intermediate
- *  sections (or `atBottom` on short pages) do not steal the highlight. */
-const JUMP_LOCK_MS = 650;
+/** Programmatic `scrollIntoView` settling windows: while settling, scroll
+ *  events from the jump itself keep the clicked anchor pinned. Once settled,
+ *  resizes still preserve the pinned anchor while real user scrolling releases it. */
+const SMOOTH_SETTLE_MS = 1000;
+const INSTANT_SETTLE_MS = 120;
+
+const SCROLL_KEYS = new Set(['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' ']);
+
+function isEditableTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  if (target.isContentEditable) return true;
+  const tag = target.tagName;
+  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+}
 
 function isPlainClick(e: React.MouseEvent): boolean {
   return e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey;
@@ -140,8 +151,9 @@ export function SettingsShell({
 } = {}) {
   const sessionStatus = useSession().status;
   const [active, setActive] = useState<SettingsSection>(initialSection ?? 'preferences');
-  const jumpLock = useRef<{ id: SettingsSection; until: number } | null>(null);
+  const pinned = useRef<{ id: SettingsSection; until: number } | null>(null);
   const initialTarget = useRef<SettingsSection | null>(initialSection);
+  const prevSession = useRef(sessionStatus);
   const userInteracted = useRef(false);
 
   const scrollToSection = useCallback((id: SettingsSection, instant = false) => {
@@ -149,9 +161,10 @@ export function SettingsShell({
     const target = document.getElementById(id);
     if (!target) return;
     const reduced = instant || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    // Always hold a short lock (cleared immediately on wheel/touch/keyboard)
-    // so an instant or reduced-motion jump to `#sync` isn't stolen by `atBottom`.
-    jumpLock.current = { id, until: Date.now() + JUMP_LOCK_MS };
+    // Pin the requested anchor across programmatic scroll events and future
+    // resizes so short pages (`atBottom`) never steal `#sync` or `#account`;
+    // real user scrolling releases the pin immediately.
+    pinned.current = { id, until: Date.now() + (reduced ? INSTANT_SETTLE_MS : SMOOTH_SETTLE_MS) };
     target.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
   }, []);
 
@@ -182,14 +195,7 @@ export function SettingsShell({
 
   // Scroll-spy + initial `#hash` / legacy `?tab=` positioning + `hashchange`.
   useEffect(() => {
-    const read = () => {
-      const lock = jumpLock.current;
-      if (lock && Date.now() < lock.until) {
-        setActive(lock.id);
-        return;
-      }
-      jumpLock.current = null;
-
+    const computeActive = (): SettingsSection => {
       let current: SettingsSection = SETTINGS_SECTIONS[0].id;
       for (const spec of SETTINGS_SECTIONS) {
         const el = document.getElementById(spec.id);
@@ -201,17 +207,52 @@ export function SettingsShell({
         window.scrollY > 0 &&
         window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2;
       if (atBottom) current = SETTINGS_SECTIONS[SETTINGS_SECTIONS.length - 1].id;
-      setActive(current);
+      return current;
+    };
+
+    const readFromScroll = () => {
+      const lock = pinned.current;
+      if (lock) {
+        if (Date.now() < lock.until) {
+          setActive(lock.id);
+          return;
+        }
+        // A real scroll event after programmatic settling (e.g. scrollbar drag).
+        pinned.current = null;
+      }
+      setActive(computeActive());
+    };
+
+    const readFromResize = () => {
+      // Window resizes are not user scrolling: preserve an explicitly pinned anchor.
+      if (pinned.current) {
+        setActive(pinned.current.id);
+        return;
+      }
+      setActive(computeActive());
+    };
+
+    const onScrollEnd = () => {
+      // Programmatic scroll settled: next real scroll can release the pin immediately,
+      // while resizes still preserve the pinned section.
+      if (pinned.current) pinned.current.until = 0;
     };
 
     const releaseLock = () => {
       userInteracted.current = true;
-      jumpLock.current = null;
+      pinned.current = null;
+    };
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (!SCROLL_KEYS.has(e.key) || isEditableTarget(e.target)) return;
+      releaseLock();
     };
 
     const onHashChange = () => {
-      const target = parseSettingsSection(window.location.hash.replace(/^#/, ''));
+      const raw = window.location.hash.replace(/^#/, '');
+      const target = raw === '' ? 'preferences' : parseSettingsSection(raw);
       if (target) {
+        userInteracted.current = true;
         setActive(target);
         scrollToSection(target, false);
       }
@@ -223,33 +264,39 @@ export function SettingsShell({
     if (target && target !== 'preferences') {
       scrollToSection(target, true);
     }
-    const raf = window.requestAnimationFrame(read);
+    const raf = window.requestAnimationFrame(readFromResize);
 
-    window.addEventListener('scroll', read, { passive: true });
-    window.addEventListener('resize', read, { passive: true });
+    window.addEventListener('scroll', readFromScroll, { passive: true });
+    window.addEventListener('resize', readFromResize, { passive: true });
+    window.addEventListener('scrollend', onScrollEnd, { passive: true });
     window.addEventListener('hashchange', onHashChange);
     window.addEventListener('wheel', releaseLock, { passive: true });
     window.addEventListener('touchstart', releaseLock, { passive: true });
-    window.addEventListener('keydown', releaseLock, { passive: true });
+    window.addEventListener('keydown', onKeyDown, { passive: true });
     return () => {
       window.cancelAnimationFrame(raf);
-      window.removeEventListener('scroll', read);
-      window.removeEventListener('resize', read);
+      window.removeEventListener('scroll', readFromScroll);
+      window.removeEventListener('resize', readFromResize);
+      window.removeEventListener('scrollend', onScrollEnd);
       window.removeEventListener('hashchange', onHashChange);
       window.removeEventListener('wheel', releaseLock);
       window.removeEventListener('touchstart', releaseLock);
-      window.removeEventListener('keydown', releaseLock);
+      window.removeEventListener('keydown', onKeyDown);
     };
   }, [initialSection, scrollToSection]);
 
-  // Once session resolves (replacing taller waiting skeletons with real cards
-  // or compact guest prompts), re-align an untouched initial deep-link target.
+  // Once an initial `'unknown'` session resolves (replacing taller waiting
+  // skeletons with real cards or compact guest prompts), re-align an untouched
+  // initial deep-link target once.
   useEffect(() => {
-    if (sessionStatus === 'unknown' || userInteracted.current) return;
+    const wasUnknown = prevSession.current === 'unknown';
+    prevSession.current = sessionStatus;
+    if (!wasUnknown || sessionStatus === 'unknown' || userInteracted.current) return;
     const target = initialTarget.current;
-    if (target && target !== 'preferences') {
-      scrollToSection(target, true);
-    }
+    if (!target || target === 'preferences') return;
+    scrollToSection(target, true);
+    const raf = window.requestAnimationFrame(() => setActive(target));
+    return () => window.cancelAnimationFrame(raf);
   }, [sessionStatus, scrollToSection]);
 
   return (

@@ -104,7 +104,11 @@ export function SyncSection() {
             </p>
           </div>
           <Switch
-            checked={sync.enabled || sync.status === 'conflict'}
+            checked={
+              sync.enabled ||
+              sync.status === 'conflict' ||
+              (sync.status === 'saving' && sync.cloud !== null)
+            }
             onChange={toggleSync}
             disabled={busy}
             label="Sync preferences to my account"
@@ -148,17 +152,21 @@ export function SyncSection() {
               </>
             }
           >
-            <ul className="flex flex-col gap-1">
-              {conflictKeys.map(key => (
-                <li key={key} className="flex flex-wrap gap-x-1.5">
-                  <span className="font-medium text-white">{PREF_LABELS[key]}:</span>
-                  <span className="text-muted">
-                    this device {formatPrefValue(key, prefs[key])} vs cloud{' '}
-                    {formatPrefValue(key, sync.cloud![key])}
-                  </span>
-                </li>
-              ))}
-            </ul>
+            {conflictKeys.length > 0 ? (
+              <ul className="flex flex-col gap-1">
+                {conflictKeys.map(key => (
+                  <li key={key} className="flex flex-wrap gap-x-1.5">
+                    <span className="font-medium text-white">{PREF_LABELS[key]}:</span>
+                    <span className="text-muted">
+                      this device {formatPrefValue(key, prefs[key])} vs cloud{' '}
+                      {formatPrefValue(key, sync.cloud![key])}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-muted">This device now matches your cloud copy.</p>
+            )}
           </Callout>
         )}
 
@@ -173,9 +181,13 @@ export function SyncSection() {
               ? 'Checking cloud copy…'
               : sync.status === 'saving'
                 ? 'Saving to account…'
-                : sync.enabled
-                  ? formatSyncedAt(sync.lastSyncedAt)
-                  : 'Sync paused on this browser (cloud copy stays untouched)'}
+                : sync.enabled && sync.status === 'error'
+                  ? sync.lastSyncedAt === null
+                    ? 'Not synced yet'
+                    : `Sync failed · ${formatSyncedAt(sync.lastSyncedAt)}`
+                  : sync.enabled
+                    ? formatSyncedAt(sync.lastSyncedAt)
+                    : 'Sync paused on this browser (cloud copy stays untouched)'}
           </span>
 
           <button

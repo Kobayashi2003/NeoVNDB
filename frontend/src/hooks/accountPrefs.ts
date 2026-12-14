@@ -113,7 +113,8 @@ function attachWriter(mine: number): void {
 }
 
 function onStorage(e: StorageEvent): void {
-  if (e.key !== PREFS_SYNC_STORAGE) return;
+  if (e.storageArea && e.storageArea !== window.localStorage) return;
+  if (e.key !== null && e.key !== PREFS_SYNC_STORAGE) return;
   const next = readSyncEnabled();
   if (next === ensureState().enabled) return;
   if (!next) {
@@ -216,6 +217,27 @@ export function disablePrefsSync(): void {
   setState({ enabled: false, status: 'idle', cloud: null, error: null });
 }
 
+/** Finalises an explicit local upload (`enablePrefsSync` on an empty cloud or
+ *  `resolvePrefsConflict('local')`), immediately queueing a follow-up write if
+ *  the reader edited preferences while the initial upload was in flight. */
+function finishLocalUpload(mine: number, sent: Prefs): void {
+  writeSyncEnabled(true);
+  attachWriter(mine);
+  const latest = currentPrefs();
+  if (!prefsEqual(latest, sent)) {
+    setState({ enabled: true, status: 'saving', cloud: null, error: null });
+    void enqueueWrite?.(latest);
+    return;
+  }
+  setState({
+    enabled: true,
+    status: 'synced',
+    cloud: null,
+    lastSyncedAt: Date.now(),
+    error: null,
+  });
+}
+
 /** Turns sync on for this browser. If the account already holds a different
  *  copy, pauses in `conflict` so the reader picks which side wins. */
 export async function enablePrefsSync(): Promise<void> {
@@ -229,17 +251,10 @@ export async function enablePrefsSync(): Promise<void> {
     if (mine !== generation) return;
 
     if (saved === null) {
-      await saveAccountPrefs(currentPrefs());
+      const sent = currentPrefs();
+      await saveAccountPrefs(sent);
       if (mine !== generation) return;
-      writeSyncEnabled(true);
-      attachWriter(mine);
-      setState({
-        enabled: true,
-        status: 'synced',
-        cloud: null,
-        lastSyncedAt: Date.now(),
-        error: null,
-      });
+      finishLocalUpload(mine, sent);
       return;
     }
 
@@ -292,17 +307,10 @@ export async function resolvePrefsConflict(choice: 'cloud' | 'local' | 'cancel')
 
   setState({ status: 'saving', error: null });
   try {
-    await saveAccountPrefs(currentPrefs());
+    const sent = currentPrefs();
+    await saveAccountPrefs(sent);
     if (mine !== generation) return;
-    writeSyncEnabled(true);
-    attachWriter(mine);
-    setState({
-      enabled: true,
-      status: 'synced',
-      cloud: null,
-      lastSyncedAt: Date.now(),
-      error: null,
-    });
+    finishLocalUpload(mine, sent);
   } catch (err) {
     if (mine !== generation) return;
     setState({ enabled: false, status: 'error', cloud: null, error: errorText(err) });

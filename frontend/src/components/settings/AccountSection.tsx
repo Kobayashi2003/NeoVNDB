@@ -75,7 +75,7 @@ export function AccountSection() {
         </div>
         <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-5 gap-y-1.5 text-xs">
           <dt className="text-subtle">Email</dt>
-          <dd className="break-words text-body">
+          <dd className="min-w-0 [overflow-wrap:anywhere] text-body">
             {user.email ?? <span className="text-muted">None</span>}
           </dd>
           <dt className="text-subtle">Joined</dt>
@@ -294,6 +294,7 @@ function DeleteForm() {
         </button>
         <button
           type="button"
+          disabled={busy}
           onClick={() => {
             setOpen(false);
             setError(null);

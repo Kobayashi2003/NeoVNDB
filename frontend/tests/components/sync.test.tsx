@@ -237,4 +237,88 @@ describe('preferences on the account', () => {
     expect(sync.current.status).toBe('synced');
     expect(currentPrefs().spoiler).toBe(2);
   });
+
+  it('re-enables sync when another tab clears localStorage (StorageEvent key === null)', async () => {
+    read.mockResolvedValue({ ...DEFAULTS, spoiler: 1 });
+    const { result: sync } = renderHook(() => usePrefsSync());
+    linkPrefs(true);
+    await settle();
+
+    act(() => disablePrefsSync());
+    expect(sync.current.enabled).toBe(false);
+    read.mockClear();
+
+    window.localStorage.clear();
+    act(() => {
+      window.dispatchEvent(new StorageEvent('storage', { key: null }));
+    });
+    await settle();
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(sync.current.enabled).toBe(true);
+    expect(sync.current.status).toBe('synced');
+  });
+
+  it('queues a follow-up upload if preferences change while an explicit local upload is in flight', async () => {
+    const { result: prefs } = renderHook(() => usePrefs());
+    const { result: sync } = renderHook(() => usePrefsSync());
+
+    // 1. enablePrefsSync() when cloud has no copy yet.
+    read.mockResolvedValueOnce({ ...DEFAULTS });
+    linkPrefs(true);
+    await settle();
+    act(() => disablePrefsSync());
+    read.mockResolvedValueOnce(null);
+
+    let finishFirst!: () => void;
+    save.mockImplementationOnce(
+      () =>
+        new Promise<void>(resolve => {
+          finishFirst = resolve;
+        }),
+    );
+
+    const enabling = enablePrefsSync();
+    await settle();
+    // Edit preferences while the initial upload is still awaiting saveAccountPrefs.
+    act(() => prefs.current.set({ original: true }));
+    await act(async () => {
+      finishFirst();
+      await enabling;
+    });
+    await settle();
+
+    expect(save).toHaveBeenCalledTimes(2);
+    expect(save.mock.calls.at(-1)?.[0]).toMatchObject({ original: true });
+    expect(sync.current.status).toBe('synced');
+
+    // 2. resolvePrefsConflict('local') with a concurrent edit in flight.
+    save.mockClear();
+    act(() => disablePrefsSync());
+    read.mockResolvedValueOnce({ ...DEFAULTS, original: false });
+    await act(async () => {
+      await enablePrefsSync();
+    });
+    expect(sync.current.status).toBe('conflict');
+
+    let finishConflictUpload!: () => void;
+    save.mockImplementationOnce(
+      () =>
+        new Promise<void>(resolve => {
+          finishConflictUpload = resolve;
+        }),
+    );
+
+    const resolving = resolvePrefsConflict('local');
+    await settle();
+    act(() => prefs.current.set({ graphYears: true }));
+    await act(async () => {
+      finishConflictUpload();
+      await resolving;
+    });
+    await settle();
+
+    expect(save).toHaveBeenCalledTimes(2);
+    expect(save.mock.calls.at(-1)?.[0]).toMatchObject({ original: true, graphYears: true });
+    expect(sync.current.status).toBe('synced');
+  });
 });

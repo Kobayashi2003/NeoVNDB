@@ -1,5 +1,5 @@
 /** @vitest-environment jsdom */
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SettingsShell } from '@/components/settings/SettingsShell';
@@ -248,7 +248,7 @@ describe('SettingsShell', () => {
     expect(router.push).not.toHaveBeenCalled();
     unmount();
 
-    // Direct #sync hash also scrolls to #sync on mount.
+    // Direct #sync hash also scrolls to #sync on mount and lights it in the sidebar.
     scrollSpy.mockClear();
     window.history.replaceState(null, '', '/settings#sync');
     render(
@@ -258,7 +258,117 @@ describe('SettingsShell', () => {
     );
     await waitFor(() => expect(scrollSpy).toHaveBeenCalled());
     expect(scrollSpy.mock.instances[0]).toBe(document.getElementById('sync'));
+    const nav2 = screen.getByRole('navigation', { name: 'Settings' });
+    await waitFor(() =>
+      expect(nav2.querySelector('a[href="#sync"]')).toHaveAttribute('aria-current', 'location'),
+    );
+
+    // Non-scroll keys (Tab) and resizes must keep #sync pinned instead of letting atBottom steal it.
+    fireEvent.keyDown(window, { key: 'Tab' });
+    fireEvent(window, new Event('resize'));
+    expect(nav2.querySelector('a[href="#sync"]')).toHaveAttribute('aria-current', 'location');
+
+    // Browser Back returning to empty hash resets active section to Preferences.
+    scrollSpy.mockClear();
+    window.history.replaceState(null, '', '/settings');
+    act(() => {
+      window.dispatchEvent(new HashChangeEvent('hashchange'));
+    });
+    expect(nav2.querySelector('a[href="#preferences"]')).toHaveAttribute(
+      'aria-current',
+      'location',
+    );
+    expect(scrollSpy).toHaveBeenCalled();
+    expect(scrollSpy.mock.instances[0]).toBe(document.getElementById('preferences'));
     scrollSpy.mockRestore();
+  });
+
+  it('re-aligns untouched #account deep-link once session finishes loading', async () => {
+    const scrollSpy = vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(() => {});
+    mockSession = { ...signedOutSession(), status: 'unknown' };
+    window.history.replaceState(null, '', '/settings#account');
+
+    const { rerender } = render(
+      <ViewerContext value={{ masked: false, reason: null }}>
+        <SettingsShell />
+      </ViewerContext>,
+    );
+    await waitFor(() => expect(scrollSpy).toHaveBeenCalledTimes(1));
+
+    // Simulate slow session resolution collapsing skeletons back to scrollY = 0.
+    scrollSpy.mockClear();
+    mockSession = signedOutSession();
+    rerender(
+      <ViewerContext value={{ masked: false, reason: null }}>
+        <SettingsShell />
+      </ViewerContext>,
+    );
+    await waitFor(() => expect(scrollSpy).toHaveBeenCalledTimes(1));
+    expect(scrollSpy.mock.instances[0]).toBe(document.getElementById('account'));
+    const nav = screen.getByRole('navigation', { name: 'Settings' });
+    await waitFor(() =>
+      expect(nav.querySelector('a[href="#account"]')).toHaveAttribute('aria-current', 'location'),
+    );
+    scrollSpy.mockRestore();
+  });
+
+  it('shows Not synced yet on initial sync error and a clean match notice if conflict clears live', async () => {
+    // 1. Initial link failure must NOT claim "Synced with your account".
+    mockAccountPrefs.mockRejectedValueOnce(new Error('user service down'));
+    linkPrefs(true);
+
+    const { unmount } = render(
+      <ViewerContext value={{ masked: false, reason: null }}>
+        <SettingsShell />
+      </ViewerContext>,
+    );
+    expect(await screen.findByText('user service down')).toBeVisible();
+    expect(screen.getByText('Not synced yet')).toBeVisible();
+    expect(screen.queryByText('Synced with your account')).not.toBeInTheDocument();
+    unmount();
+
+    // 2. Editing preferences back to match cloud during an open conflict avoids an empty list.
+    mockAccountPrefs.mockResolvedValue({ ...DEFAULTS, original: false });
+    linkPrefs(true);
+    await waitFor(() => expect(mockAccountPrefs).toHaveBeenCalled());
+    disablePrefsSync();
+    adoptPrefs({ ...DEFAULTS, original: true });
+
+    render(
+      <ViewerContext value={{ masked: false, reason: null }}>
+        <SettingsShell />
+      </ViewerContext>,
+    );
+    await userEvent.click(screen.getByRole('switch', { name: 'Sync preferences to my account' }));
+    expect(await screen.findByText(/Original script:/)).toBeVisible();
+
+    await userEvent.click(screen.getByRole('switch', { name: 'Original script' }));
+    expect(await screen.findByText('This device now matches your cloud copy.')).toBeVisible();
+  });
+
+  it('disables DeleteForm Cancel button while account deletion is in flight', async () => {
+    let finishDelete!: () => void;
+    const deleteAccount = vi.fn(
+      () =>
+        new Promise<void>(resolve => {
+          finishDelete = resolve;
+        }),
+    );
+    mockSession = signedInSession({ deleteAccount });
+
+    render(
+      <ViewerContext value={{ masked: false, reason: null }}>
+        <SettingsShell />
+      </ViewerContext>,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Delete account…' }));
+    await userEvent.type(screen.getByLabelText('Password'), 'secret-123');
+    await userEvent.click(screen.getByRole('button', { name: 'Delete my account' }));
+
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled();
+    await act(async () => {
+      finishDelete();
+    });
   });
 
   it('diffs unmasked stored content preferences during sync conflicts under site-wide all-ages masking', async () => {
